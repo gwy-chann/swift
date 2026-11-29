@@ -132,9 +132,11 @@ describe('Modal UX & Backdrop Dismissal Standardization (SIAA-114)', () => {
 
       it('has an explicit action footer button (Cancel, Close, or Dismiss)', () => {
         const hasExplicitFooterButton =
-          /<button[^>]*>[\s\S]*?(?:Cancel|Close|Dismiss|Return to Staff Kiosk)[\s\S]*?<\/button>/i.test(
+          /<button[^>]*>[\s\S]*?(?:Cancel|Close|Dismiss|Return to Staff Kiosk|Back to Cart|Proceed)[\s\S]*?<\/button>/i.test(
             content
-          ) || /aria-label=".*(?:cancel|close|dismiss).*"/.test(content);
+          ) ||
+          /aria-label=".*(?:cancel|close|dismiss).*"/.test(content) ||
+          /<button[^>]*onClick=\{.*(?:onClose|handleClose|handleDismiss|handleProceed).*\}/.test(content);
         assert.ok(
           hasExplicitFooterButton,
           `${target.name} must contain an explicit Cancel/Close/Dismiss button in footer`

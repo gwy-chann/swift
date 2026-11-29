@@ -7,7 +7,6 @@ import {
   Copy,
   Check,
   RefreshCw,
-  X,
   Wifi
 } from "lucide-react";
 import { QrCodeSvg } from "./qr-code-svg";
@@ -120,12 +119,8 @@ export function ScannerPairingModal({
       aria-modal="true"
       aria-labelledby="scanner-pairing-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={onClose}
     >
-      <div
-        className="w-full max-w-md rounded-2xl border border-border bg-bg-surface text-text-primary shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full max-w-md rounded-2xl border border-border bg-bg-surface text-text-primary shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-border bg-bg-surface flex items-start justify-between">
           <div className="flex items-center gap-3">
@@ -141,14 +136,6 @@ export function ScannerPairingModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-            aria-label="Close pairing modal"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Modal Body */}

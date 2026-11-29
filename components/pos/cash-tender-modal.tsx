@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Banknote, X, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Banknote, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import {
   calculateCashTender,
   generateQuickDenominations,
@@ -89,7 +89,6 @@ export function CashTenderModal({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-150"
-        onClick={onClose}
         aria-hidden="true"
       />
 
@@ -107,14 +106,6 @@ export function CashTenderModal({
               <p className="text-xs text-text-muted">Fast-lane change calculator & validation</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close payment modal"
-            className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Modal Body */}

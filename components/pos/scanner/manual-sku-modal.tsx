@@ -47,11 +47,10 @@ export function ManualSkuModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150"
       data-testid="manual-sku-modal"
     >
-      {/* Backdrop tap to dismiss */}
+      {/* Backdrop */}
       <div
         className="fixed inset-0"
         aria-hidden="true"
-        onClick={handleClose}
       />
 
       {/* Slide-up Bottom Sheet Container */}
@@ -63,14 +62,6 @@ export function ManualSkuModal({
               Type SKU Manually
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="text-text-muted hover:text-text-primary p-1.5 rounded-lg hover:bg-bg-hover transition-colors"
-            aria-label="Close manual SKU entry"
-          >
-            ✕
-          </button>
         </div>
 
         <p className="text-xs text-text-muted">
