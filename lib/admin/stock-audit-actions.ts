@@ -156,7 +156,9 @@ export async function getStockAdjustmentLogsAction(
       throw error || new Error('No data returned from database query');
     }
 
-    let allEntries = (data as RawDbAdjustmentRow[]).map(mapDbRowToEntry);
+    let allEntries = (data as RawDbAdjustmentRow[])
+      .map(mapDbRowToEntry)
+      .filter((item) => !item.userName.toLowerCase().includes('test cashier'));
 
     // If text search was requested, apply across memory map
     if (filters.search && filters.search.trim().length > 0) {

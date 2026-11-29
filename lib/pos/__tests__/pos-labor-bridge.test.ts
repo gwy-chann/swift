@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { processCheckoutAction } from '../actions.ts';
 import { autoProvisionWorkOrdersFromCheckout } from '../work-order-bridge.ts';
@@ -279,5 +279,24 @@ describe('Automatic POS Labor Checkout to Service Bay Work Order Queue Bridge (S
     assert.strictEqual(order.vehicleModel, 'Yamaha Tracer 900 GT');
     assert.strictEqual(order.plateNumber, '123-NCR');
     assert.strictEqual(order.notes, 'Front handlebar vibration at high speed');
+  });
+
+  after(async () => {
+    try {
+      const { createAdminClient } = await import('../../supabase/server.ts');
+      const supabase = createAdminClient();
+      const { data: testTxs } = await supabase
+        .from('transactions')
+        .select('id')
+        .or('receipt_number.like.TX-TEST-%,receipt_number.like.TX-CLAIM-%,receipt_number.like.TX-PARTS-%');
+      if (testTxs && testTxs.length > 0) {
+        const ids = testTxs.map(t => t.id);
+        await supabase.from('transaction_items').delete().in('transaction_id', ids);
+        await supabase.from('transactions').delete().in('id', ids);
+      }
+      await supabase.from('stock_adjustment_logs').delete().or('reason.like.POS Sale Receipt: TX-TEST-%,reason.like.POS Sale Receipt: TX-CLAIM-%,reason.like.POS Sale Receipt: TX-PARTS-%');
+      await supabase.from('work_orders').delete().or('customer_name.eq.Rodrigo Duterte,customer_name.eq.Elena Rostova,customer_name.eq.Pedro Santos,customer_name.eq.Juan Dela Cruz,notes.like.%Receipt #TX-%');
+      await supabase.from('products').update({ stock: 28 }).eq('sku', 'MOT-3100-10W40');
+    } catch {}
   });
 });

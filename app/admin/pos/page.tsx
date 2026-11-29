@@ -37,12 +37,12 @@ function getScannerButtonClass(state: string): string {
 
 function getScannerButtonLabel(state: string, latencyMs?: number): string {
   if (state === "CONNECTED") {
-    return `📱 Phone Connected (${latencyMs ?? 15}ms)`;
+    return `Phone Connected (${latencyMs ?? 15}ms)`;
   }
   if (state === "WAITING_FOR_DEVICE") {
-    return "📱 Waiting for Phone...";
+    return "Waiting for Phone...";
   }
-  return "📱 Pair Phone Scanner";
+  return "Pair Phone Scanner";
 }
 
 export default function AdminPosPage() {

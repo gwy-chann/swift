@@ -52,10 +52,6 @@ export function evaluatePosCheckoutAuthorization(
     };
   }
 
-  if (context.hasOneTimeManagerOverride) {
-    return { allowed: true };
-  }
-
   const role = (context.currentStaffRole || '').toLowerCase();
   const isAuthorizedRole = role === 'cashier' || role === 'admin';
 

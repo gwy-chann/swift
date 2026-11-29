@@ -70,7 +70,7 @@ describe('Staff POS Checkout Authorization & Action Guards (SIAA-84)', () => {
       }
     });
 
-    it('allows mechanic when hasOneTimeManagerOverride is true', () => {
+    it('denies mechanic even when hasOneTimeManagerOverride is set (no elevation override allowed)', () => {
       const context: PosCheckoutGuardContext = {
         isShiftActive: true,
         shiftStatus: 'on_shift',
@@ -81,7 +81,10 @@ describe('Staff POS Checkout Authorization & Action Guards (SIAA-84)', () => {
       };
 
       const result = evaluatePosCheckoutAuthorization(context);
-      assert.deepEqual(result, { allowed: true });
+      assert.equal(result.allowed, false);
+      if (!result.allowed) {
+        assert.equal(result.reason, 'UNAUTHORIZED_ROLE');
+      }
     });
 
     it('rejects when cart is empty before checking role', () => {

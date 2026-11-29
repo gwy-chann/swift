@@ -14,15 +14,41 @@ describe('Admin On-Shift Mechanic Dispatch Actions (SIAA-101)', () => {
   });
 
   describe('fetchOnShiftMechanicsAction', () => {
-    it('returns available on-shift mechanics with active status', async () => {
+    it('returns empty array when no mechanics are currently clocked in (on shift)', async () => {
       const result = await fetchOnShiftMechanicsAction();
       assert.strictEqual(result.success, true);
-      assert.ok(result.data && result.data.length > 0);
+      assert.ok(Array.isArray(result.data));
+      assert.strictEqual(result.data.length, 0);
+    });
 
-      const dante = result.data.find((m) => m.name === 'Dante Reyes');
-      assert.ok(dante, 'Dante Reyes should be listed as on-shift');
-      assert.strictEqual(dante.role, 'mechanic');
-      assert.strictEqual(dante.status, 'on_shift');
+    it('returns available on-shift mechanics with active status when clocked in', async () => {
+      const { createAdminClient } = await import('../../supabase/server.ts');
+      const supabase = createAdminClient();
+      const { data: shift } = await supabase
+        .from('staff_shifts')
+        .insert({
+          profile_id: 'd0000000-0000-0000-0000-000000000003',
+          staff_name: 'Dante Reyes',
+          status: 'on_shift',
+          clock_in: new Date().toISOString(),
+        })
+        .select()
+        .single();
+
+      try {
+        const result = await fetchOnShiftMechanicsAction();
+        assert.strictEqual(result.success, true);
+        assert.ok(result.data && result.data.length > 0);
+
+        const dante = result.data.find((m) => m.name === 'Dante Reyes');
+        assert.ok(dante, 'Dante Reyes should be listed as on-shift');
+        assert.strictEqual(dante.role, 'mechanic');
+        assert.strictEqual(dante.status, 'on_shift');
+      } finally {
+        if (shift) {
+          await supabase.from('staff_shifts').delete().eq('id', shift.id);
+        }
+      }
     });
   });
 

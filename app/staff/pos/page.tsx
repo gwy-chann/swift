@@ -2,14 +2,14 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Smartphone, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, AlertTriangle, CheckCircle2, Smartphone, RefreshCw } from "lucide-react";
 import { useInventoryStore } from "@/lib/store/inventory-store";
 import { useCartStore } from "@/lib/store/cart-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 import { getRolePrimaryRoute } from "@/lib/staff/navigation";
 import { ManagerOverrideModal } from "@/components/staff/pos/manager-override-modal";
 import { UnauthorizedRoleModal } from "@/components/pos/unauthorized-role-modal";
-import { PosManagerOverrideModal } from "@/components/pos/manager-override-modal";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
 import { ActiveShiftGuardModal } from "@/components/pos/active-shift-guard-modal";
@@ -45,12 +45,12 @@ function getScannerButtonClass(state: string): string {
 
 function getScannerButtonLabel(state: string, latencyMs?: number): string {
   if (state === "CONNECTED") {
-    return `📱 Phone Connected (${latencyMs ?? 15}ms)`;
+    return `Phone Connected (${latencyMs ?? 15}ms)`;
   }
   if (state === "WAITING_FOR_DEVICE") {
-    return "📱 Waiting for Phone...";
+    return "Waiting for Phone...";
   }
-  return "📱 Pair Phone Scanner";
+  return "Pair Phone Scanner";
 }
 
 export default function StaffPosPage() {
@@ -61,6 +61,8 @@ export default function StaffPosPage() {
   useInventoryRealtime();
 
   const { isShiftActive, shiftStatus, currentStaff, currentStaffRole } = usePunchStore();
+  const isAdmin = currentStaffRole === "admin";
+  const isTimedIn = isAdmin || (isShiftActive && shiftStatus === "on_shift");
   const isUnauthorizedRole = Boolean(
     currentStaffRole && currentStaffRole !== "cashier" && currentStaffRole !== "admin"
   );
@@ -84,19 +86,32 @@ export default function StaffPosPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
   const [isUnauthorizedRoleModalOpen, setIsUnauthorizedRoleModalOpen] = useState(false);
-  const [isManagerElevationModalOpen, setIsManagerElevationModalOpen] = useState(false);
   const [isIntakeModalOpen, setIsIntakeModalOpen] = useState(false);
   const [intakeData, setIntakeData] = useState<CustomerIntakeInput | null>(null);
-  const [hasOneTimeManagerOverride, setHasOneTimeManagerOverride] = useState(false);
   const [toastMessage, setToastMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
+  const showToast = useCallback((type: "success" | "error", text: string) => {
+    setToastMessage({ type, text });
+    setTimeout(() => {
+      setToastMessage((prev) => (prev?.text === text ? null : prev));
+    }, 5000);
+  }, []);
+
   // SIAA-111: Scanner session & pairing state
   const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
   const [scannerSession, setScannerSession] = useState<ScannerSessionInfo | null>(null);
   const [hasScannerDisconnected, setHasScannerDisconnected] = useState(false);
+
+  const handleOpenPairingModal = useCallback(() => {
+    if (!isTimedIn) {
+      showToast("error", "Shift Inactive: Time in on the Punch Clock before pairing a phone scanner.");
+      return;
+    }
+    setIsPairingModalOpen(true);
+  }, [isTimedIn, showToast]);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -108,13 +123,6 @@ export default function StaffPosPage() {
     const newSession = createScannerSessionInfo("T1");
     setScannerSession(newSession);
     setHasScannerDisconnected(false);
-  }, []);
-
-  const showToast = useCallback((type: "success" | "error", text: string) => {
-    setToastMessage({ type, text });
-    setTimeout(() => {
-      setToastMessage((prev) => (prev?.text === text ? null : prev));
-    }, 5000);
   }, []);
 
   // Display redirect toast if routed from unauthorized workspace
@@ -206,7 +214,7 @@ export default function StaffPosPage() {
   });
 
   const handleSelectProduct = useCallback(
-    (product: Product) => {
+    async (product: Product) => {
       const existingItem = items.find((i) => i.type === "part" && i.sku === product.sku);
       const currentCartQty = existingItem ? existingItem.qty : 0;
       const targetQty = currentCartQty + 1;
@@ -214,7 +222,7 @@ export default function StaffPosPage() {
 
       if (product.stock <= 0) {
         showToast("error", `Cannot add ${product.name}: Item is out of stock.`);
-        broadcastPosScanValidation(
+        await broadcastPosScanValidation(
           buildPosScanValidationResponse({
             status: "OUT_OF_STOCK",
             product,
@@ -232,7 +240,7 @@ export default function StaffPosPage() {
           "error",
           `Cannot add another ${product.name}: Exceeds available stock (${product.stock} units max)`
         );
-        broadcastPosScanValidation(
+        await broadcastPosScanValidation(
           buildPosScanValidationResponse({
             status: "EXCEEDS_STOCK",
             product,
@@ -252,7 +260,7 @@ export default function StaffPosPage() {
             "error",
             `Cannot add another ${product.name}: Exceeds available stock (${product.stock} units max)`
           );
-          broadcastPosScanValidation(
+          await broadcastPosScanValidation(
             buildPosScanValidationResponse({
               status: "EXCEEDS_STOCK",
               product,
@@ -263,7 +271,7 @@ export default function StaffPosPage() {
           );
         } else {
           showToast("error", `Cannot add ${product.name}: Item is out of stock.`);
-          broadcastPosScanValidation(
+          await broadcastPosScanValidation(
             buildPosScanValidationResponse({
               status: "OUT_OF_STOCK",
               product,
@@ -302,7 +310,7 @@ export default function StaffPosPage() {
         discountType
       );
 
-      broadcastPosScanValidation(
+      await broadcastPosScanValidation(
         buildPosScanValidationResponse({
           status: "SUCCESS",
           product,
@@ -367,18 +375,17 @@ export default function StaffPosPage() {
   const handleOpenPayment = useCallback(() => {
     if (items.length === 0 || isProcessing) return;
 
-    if (!isShiftActive || shiftStatus !== "on_shift") {
+    if (!isAdmin && (!isShiftActive || shiftStatus !== "on_shift")) {
       setIsShiftGuardModalOpen(true);
       return;
     }
 
     const auth = evaluatePosCheckoutAuthorization({
-      isShiftActive: isShiftActive && shiftStatus === "on_shift",
-      shiftStatus,
+      isShiftActive: isAdmin ? true : (isShiftActive && shiftStatus === "on_shift"),
+      shiftStatus: isAdmin ? "on_shift" : shiftStatus,
       currentStaffRole,
       cartItemCount: items.length,
       isProcessing,
-      hasOneTimeManagerOverride,
     });
 
     if (!auth.allowed) {
@@ -404,17 +411,14 @@ export default function StaffPosPage() {
       return;
     }
 
-    if (hasOneTimeManagerOverride) {
-      setHasOneTimeManagerOverride(false);
-    }
     openPaymentModal();
   }, [
     items,
     isProcessing,
     isShiftActive,
     shiftStatus,
+    isAdmin,
     currentStaffRole,
-    hasOneTimeManagerOverride,
     intakeData,
     logUnauthorizedCheckoutAttempt,
     openPaymentModal,
@@ -429,23 +433,6 @@ export default function StaffPosPage() {
     },
     [openPaymentModal]
   );
-
-  const handleRequestManagerOverride = useCallback(() => {
-    setIsUnauthorizedRoleModalOpen(false);
-    setIsManagerElevationModalOpen(true);
-  }, []);
-
-  const handleManagerOverrideSuccess = useCallback(() => {
-    setIsManagerElevationModalOpen(false);
-    setHasOneTimeManagerOverride(true);
-    showToast("success", "Manager override approved: One-time checkout authorized.");
-    const hasServiceItems = items.some((item) => item.type === "service");
-    if (hasServiceItems && !intakeData) {
-      setIsIntakeModalOpen(true);
-    } else {
-      openPaymentModal();
-    }
-  }, [items, intakeData, openPaymentModal, showToast]);
 
   const handleConfirmPayment = useCallback(async (cashTendered: number) => {
     if (items.length === 0 || isProcessing) return;
@@ -487,10 +474,9 @@ export default function StaffPosPage() {
   }, [items, isProcessing, currentStaff, checkout, intakeData, showToast, hydrateProducts]);
 
   const handleScanNotFound = useCallback(
-    (query?: string) => {
-      const rawCode = query || "";
+    async (rawCode = "") => {
       showToast("error", "Item code or barcode not found");
-      broadcastPosScanValidation(
+      await broadcastPosScanValidation(
         buildPosScanValidationResponse({
           status: "NOT_FOUND",
           rawQuery: rawCode,
@@ -505,11 +491,10 @@ export default function StaffPosPage() {
   // SIAA-111: Focus-agnostic background scan ingestion from paired companion phone
   const lastProcessedCompanionScanRef = useRef<{ code: string; time: number } | null>(null);
   const handleCompanionBarcodeScan = useCallback(
-    (code: string) => {
+    async (code: string) => {
       const now = Date.now();
       if (
-        lastProcessedCompanionScanRef.current &&
-        lastProcessedCompanionScanRef.current.code === code &&
+        lastProcessedCompanionScanRef.current?.code === code &&
         now - lastProcessedCompanionScanRef.current.time < 500
       ) {
         return; // Suppress duplicate scan within 500ms
@@ -518,13 +503,13 @@ export default function StaffPosPage() {
 
       const result = resolveBarcodeScanQuery(code, products, laborServices);
       if (result.status === "MATCHED_PART" && result.matchedItem) {
-        handleSelectProduct(result.matchedItem as Product);
+        await handleSelectProduct(result.matchedItem as Product);
       } else if (result.status === "MATCHED_SERVICE" && result.matchedItem) {
         handleSelectService(result.matchedItem as LaborService);
       } else if (result.status === "OUT_OF_STOCK_OVERRIDE" && result.matchedItem) {
-        handleSelectProduct(result.matchedItem as Product);
+        await handleSelectProduct(result.matchedItem as Product);
       } else {
-        handleScanNotFound(code);
+        await handleScanNotFound(code);
       }
     },
     [products, laborServices, handleSelectProduct, handleSelectService, handleScanNotFound]
@@ -537,8 +522,8 @@ export default function StaffPosPage() {
   } = usePosScannerChannel({
     sessionKey: scannerSession?.sessionKey,
     terminalId: "T1",
-    onBarcodeScanned: (code) => {
-      handleCompanionBarcodeScan(code);
+    onBarcodeScanned: async (code) => {
+      await handleCompanionBarcodeScan(code);
     },
     onDeviceConnected: (payload) => {
       setHasScannerDisconnected(false);
@@ -556,7 +541,6 @@ export default function StaffPosPage() {
     if (isIntakeModalOpen) setIsIntakeModalOpen(false);
     if (isShiftGuardModalOpen) setIsShiftGuardModalOpen(false);
     if (isUnauthorizedRoleModalOpen) setIsUnauthorizedRoleModalOpen(false);
-    if (isManagerElevationModalOpen) setIsManagerElevationModalOpen(false);
     if (isPairingModalOpen) setIsPairingModalOpen(false);
     if (isOverrideModalOpen) {
       setIsOverrideModalOpen(false);
@@ -568,7 +552,6 @@ export default function StaffPosPage() {
     isIntakeModalOpen,
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
-    isManagerElevationModalOpen,
     isPairingModalOpen,
     isOverrideModalOpen,
     closePaymentModal,
@@ -585,14 +568,13 @@ export default function StaffPosPage() {
         isOverrideModalOpen ||
         isShiftGuardModalOpen ||
         isUnauthorizedRoleModalOpen ||
-        isManagerElevationModalOpen ||
         isPairingModalOpen;
 
       const evaluation = evaluatePosHotkey(e.key, {
         cartItemCount: items.length,
         isModalOpen: isAnyModalOpen,
-        isShiftActive: isShiftActive && shiftStatus === "on_shift",
-        userRole: hasOneTimeManagerOverride ? "admin" : currentStaffRole,
+        isShiftActive: isTimedIn,
+        userRole: currentStaffRole,
       });
 
       if (evaluation.action === "CHECKOUT_PAY") {
@@ -629,13 +611,10 @@ export default function StaffPosPage() {
     isOverrideModalOpen,
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
-    isManagerElevationModalOpen,
     isPairingModalOpen,
     isIntakeModalOpen,
-    isShiftActive,
-    shiftStatus,
+    isTimedIn,
     currentStaffRole,
-    hasOneTimeManagerOverride,
     logUnauthorizedCheckoutAttempt,
     handleOpenPayment,
     handleCloseModals,
@@ -695,6 +674,24 @@ export default function StaffPosPage() {
         </output>
       )}
 
+      {/* Off-Shift Attendance Guard Banner */}
+      {!isTimedIn && (
+        <div className="p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shrink-0 print:hidden animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
+            <span>
+              <strong>Shift Inactive:</strong> You are currently timed out. You must <strong>time in</strong> on the Punch Clock before pairing a phone scanner or completing sales.
+            </span>
+          </div>
+          <Link
+            href="/staff/clock"
+            className="px-3 py-1.5 rounded-lg bg-bg-surface hover:bg-danger hover:text-white text-danger border border-danger/30 font-semibold text-xs shadow-xs transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            Go to Punch Clock
+          </Link>
+        </div>
+      )}
+
       {/* POS Top Action Bar (SIAA-111) */}
       <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-bg-surface border border-border shrink-0 print:hidden shadow-xs">
         <div className="flex items-center gap-2.5">
@@ -708,27 +705,29 @@ export default function StaffPosPage() {
 
         <div className="flex items-center gap-2">
           {/* SIAA-111: Pair Phone Scanner Action Button */}
-          <button
-            type="button"
-            onClick={() => setIsPairingModalOpen(true)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${getScannerButtonClass(
-              scannerConnectionState
-            )}`}
-            aria-label="Pair Phone Barcode Scanner"
-          >
-            <Smartphone className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {getScannerButtonLabel(
-                scannerConnectionState,
-                scannerTelemetry.lastPingLatencyMs
-              )}
-            </span>
-          </button>
+          {isTimedIn && (
+            <button
+              type="button"
+              onClick={handleOpenPairingModal}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${getScannerButtonClass(
+                scannerConnectionState
+              )}`}
+              aria-label="Pair Phone Barcode Scanner"
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {getScannerButtonLabel(
+                  scannerConnectionState,
+                  scannerTelemetry.lastPingLatencyMs
+                )}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* SIAA-111: Scanner Disconnection Recovery Alert Banner */}
-      {hasScannerDisconnected && scannerConnectionState === "DISCONNECTED" && (
+      {isTimedIn && hasScannerDisconnected && scannerConnectionState === "DISCONNECTED" && (
         <div className="flex items-center justify-between p-2.5 px-3.5 rounded-lg border border-danger/30 bg-danger-light text-danger text-xs font-medium shrink-0 animate-in fade-in">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -736,7 +735,7 @@ export default function StaffPosPage() {
           </div>
           <button
             type="button"
-            onClick={() => setIsPairingModalOpen(true)}
+            onClick={handleOpenPairingModal}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-danger text-white text-2xs font-semibold hover:opacity-90 cursor-pointer transition-opacity"
           >
             <RefreshCw className="w-3 h-3" />
@@ -765,6 +764,7 @@ export default function StaffPosPage() {
           isProcessing={isProcessing}
           isShiftActive={isShiftActive}
           shiftStatus={shiftStatus}
+          isAdmin={isAdmin}
         />
       </div>
 
@@ -782,14 +782,6 @@ export default function StaffPosPage() {
         currentStaff={currentStaff}
         currentStaffRole={currentStaffRole}
         onClose={() => setIsUnauthorizedRoleModalOpen(false)}
-        onRequestOverride={handleRequestManagerOverride}
-      />
-
-      {/* Manager Elevation Override for Checkout (SIAA-84) */}
-      <PosManagerOverrideModal
-        isOpen={isManagerElevationModalOpen}
-        onClose={() => setIsManagerElevationModalOpen(false)}
-        onOverrideSuccess={handleManagerOverrideSuccess}
       />
 
       {/* Stock Depletion Manager Override Modal */}

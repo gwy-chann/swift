@@ -135,18 +135,11 @@ export async function fetchWorkshopOrdersAction(): Promise<WorkshopActionResult<
           `)
           .order('created_at', { ascending: false });
 
-        if (!error && dbOrders && dbOrders.length > 0) {
+        if (!error && dbOrders) {
           const rows = dbOrders as unknown as DbWorkOrderRow[];
           const mapped: DetailedWorkOrder[] = rows.map((row) => mapDbRowToDetailedWorkOrder(row));
 
-          const dbOrderNumbers = new Set(rows.map((r) => r.order_number));
-          const dbOrderIds = new Set(rows.map((r) => r.id));
-          const extraInMemory = inMemoryOrders.filter(
-            (m) => !dbOrderNumbers.has(m.orderNumber) && !dbOrderIds.has(m.id)
-          );
-          const combined = [...mapped, ...extraInMemory];
-
-          return { success: true, data: combined };
+          return { success: true, data: mapped };
         }
       } catch (clientErr) {
         console.warn('[Workshop Action] Supabase fetch fallback to in-memory:', clientErr);
@@ -485,6 +478,18 @@ export async function claimWorkOrderAction(
   return { success: true, data: updatedTarget };
 }
 
+let inMemoryOnShiftMechanics: import('./intake-dispatch-contracts.ts').OnShiftMechanic[] = [];
+
+export function setInMemoryOnShiftMechanics(
+  mechanics: import('./intake-dispatch-contracts.ts').OnShiftMechanic[]
+): void {
+  inMemoryOnShiftMechanics = [...mechanics];
+}
+
+export function resetInMemoryOnShiftMechanics(): void {
+  inMemoryOnShiftMechanics = [];
+}
+
 export const DEFAULT_ON_SHIFT_MECHANICS: import('./intake-dispatch-contracts.ts').OnShiftMechanic[] = [
   {
     id: DANTE_REYES_PROFILE_ID,
@@ -510,15 +515,15 @@ async function querySupabaseOnShiftMechanics(): Promise<
   if (shiftErr || !shiftRows) return null;
 
   const profileIds = Array.from(new Set(shiftRows.map((s) => s.profile_id).filter(Boolean)));
-  if (profileIds.length === 0) return null;
+  if (profileIds.length === 0) return [];
 
   const { data: profileRows, error: profErr } = await supabase
     .from('profiles')
     .select('id, full_name, email, role, status')
     .in('id', profileIds)
-    .or('role.eq.mechanic,role.eq.technician');
+    .eq('role', 'mechanic');
 
-  if (profErr || !profileRows) return null;
+  if (profErr || !profileRows) return [];
 
   const shiftMap = new Map(shiftRows.map((s) => [s.profile_id, s]));
   return profileRows
@@ -544,7 +549,7 @@ export async function fetchOnShiftMechanicsAction(): Promise<
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       try {
         const mechanics = await querySupabaseOnShiftMechanics();
-        if (mechanics) {
+        if (mechanics !== null) {
           return { success: true, data: mechanics };
         }
       } catch (dbErr) {
@@ -552,12 +557,12 @@ export async function fetchOnShiftMechanicsAction(): Promise<
       }
     }
 
-    return { success: true, data: DEFAULT_ON_SHIFT_MECHANICS };
+    return { success: true, data: inMemoryOnShiftMechanics };
   } catch (err) {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unknown exception fetching on-shift mechanics',
-      data: DEFAULT_ON_SHIFT_MECHANICS,
+      data: inMemoryOnShiftMechanics,
     };
   }
 }

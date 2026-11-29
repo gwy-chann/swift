@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { processCheckoutAction } from '../actions.ts';
 import { inventoryStore } from '../../store/inventory-store.ts';
@@ -242,5 +242,20 @@ describe('Supabase Atomic Checkout RPC with Stock Decrements & Audit Logging (SI
       assert.equal(result.code, 'PRODUCT_NOT_FOUND');
       assert.equal(result.sku, 'NON-EXISTENT-SKU-999');
     }
+  });
+
+  after(async () => {
+    try {
+      const { createAdminClient } = await import('../../supabase/server.ts');
+      const supabase = createAdminClient();
+      const { data: testTxs } = await supabase.from('transactions').select('id').like('receipt_number', 'TX-TEST-%');
+      if (testTxs && testTxs.length > 0) {
+        const ids = testTxs.map(t => t.id);
+        await supabase.from('transaction_items').delete().in('transaction_id', ids);
+        await supabase.from('transactions').delete().in('id', ids);
+      }
+      await supabase.from('stock_adjustment_logs').delete().like('reason', 'POS Sale Receipt: TX-TEST-%');
+      await supabase.from('products').update({ stock: 28 }).eq('sku', 'MOT-3100-10W40');
+    } catch {}
   });
 });

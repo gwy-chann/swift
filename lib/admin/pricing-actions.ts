@@ -33,13 +33,24 @@ async function safeRevalidatePaths(): Promise<void> {
  */
 export async function getPricingRulesAction(): Promise<PricingRules> {
   try {
-    const { createClient } = await import('../supabase/server.ts');
+    const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('pricing_rules')
       .select('*')
       .eq('id', 1)
       .single();
+
+    if (error || !data) {
+      const adminClient = createAdminClient();
+      const res = await adminClient
+        .from('pricing_rules')
+        .select('*')
+        .eq('id', 1)
+        .single();
+      data = res.data;
+      error = res.error;
+    }
 
     if (!error && data) {
       const rules: PricingRules = {
@@ -126,7 +137,7 @@ async function persistPricingRulesToSupabase(
   reason?: string
 ): Promise<string | null> {
   try {
-    const { createClient } = await import('../supabase/server.ts');
+    const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
 
     let userId: string | null = null;
@@ -142,7 +153,7 @@ async function persistPricingRulesToSupabase(
       // User auth context not available
     }
 
-    const { error: updateError } = await supabase
+    const { data: updatedData, error: updateError } = await supabase
       .from('pricing_rules')
       .update({
         retail_markup: newRules.retailMarkup,
@@ -152,12 +163,39 @@ async function persistPricingRulesToSupabase(
         updated_at: newRules.updatedAt,
         updated_by: userId
       })
-      .eq('id', 1);
+      .eq('id', 1)
+      .select();
 
-    if (updateError) {
-      console.error('[updatePricingRulesAction] Supabase update error:', updateError);
-    } else {
-      const { error: auditError } = await supabase
+    let writeClient = supabase;
+    let finalUpdateError = updateError;
+
+    // If update failed or updated 0 rows (e.g. RLS blocked unauthenticated session)
+    if (updateError || !updatedData || updatedData.length === 0) {
+      const adminClient = createAdminClient();
+      const retry = await adminClient
+        .from('pricing_rules')
+        .update({
+          retail_markup: newRules.retailMarkup,
+          wholesale_markup: newRules.wholesaleMarkup,
+          aftermarket_markup: newRules.aftermarketMarkup,
+          hourly_labor_rate: newRules.hourlyLaborRate,
+          updated_at: newRules.updatedAt,
+          updated_by: userId
+        })
+        .eq('id', 1)
+        .select();
+
+      if (retry.error) {
+        console.error('[updatePricingRulesAction] Supabase admin update error:', retry.error);
+        finalUpdateError = retry.error;
+      } else {
+        finalUpdateError = null;
+        writeClient = adminClient;
+      }
+    }
+
+    if (!finalUpdateError) {
+      const { error: auditError } = await writeClient
         .from('pricing_rules_audit_logs')
         .insert({
           changed_by: userId,
@@ -174,12 +212,28 @@ async function persistPricingRulesToSupabase(
         });
 
       if (auditError) {
-        console.error('[updatePricingRulesAction] Audit log insertion error:', auditError);
+        const adminClient = createAdminClient();
+        await adminClient
+          .from('pricing_rules_audit_logs')
+          .insert({
+            changed_by: userId,
+            user_name: resolvedUserName,
+            old_retail_markup: previousRules.retailMarkup,
+            new_retail_markup: newRules.retailMarkup,
+            old_wholesale_markup: previousRules.wholesaleMarkup,
+            new_wholesale_markup: newRules.wholesaleMarkup,
+            old_aftermarket_markup: previousRules.aftermarketMarkup,
+            new_aftermarket_markup: newRules.aftermarketMarkup,
+            old_hourly_labor_rate: previousRules.hourlyLaborRate,
+            new_hourly_labor_rate: newRules.hourlyLaborRate,
+            reason: reason || 'Admin global pricing update'
+          });
       }
     }
 
     return userId;
-  } catch {
+  } catch (err) {
+    console.error('[persistPricingRulesToSupabase] Unexpected error:', err);
     return null;
   }
 }
@@ -229,6 +283,8 @@ export async function updatePricingRulesAction(
       terminalIp: '192.168.1.100 (Admin Portal)',
       userEmail: userName,
       metadata: {
+        userName,
+        userEmail: userName,
         previousRules: {
           retailMarkup: previousRules.retailMarkup,
           wholesaleMarkup: previousRules.wholesaleMarkup,

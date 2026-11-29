@@ -10,8 +10,8 @@ interface RoleTabSwitcherProps {
 }
 
 /**
- * Role switcher tab bar for toggling between Admin and Staff portals
- * Replicates the active states and transitions from mockup/index.html & mockup/style.css
+ * Role switcher tab bar for toggling between Admin and Staff portals.
+ * Fully responsive and supports Light & Dark Mode.
  */
 export function RoleTabSwitcher({
   selectedRole,
@@ -22,7 +22,7 @@ export function RoleTabSwitcher({
     <div
       role="tablist"
       aria-label="Portal Selection"
-      className="grid grid-cols-2 rounded-md bg-bg-muted p-1 mb-6 border border-border"
+      className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 mb-6 border border-slate-200/60 dark:border-slate-700/60 transition-colors"
     >
       <button
         type="button"
@@ -32,10 +32,10 @@ export function RoleTabSwitcher({
         id="tab-admin"
         disabled={disabled}
         onClick={() => onRoleChange("admin")}
-        className={`py-2.5 px-4 text-sm font-semibold rounded transition-all duration-150 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        className={`min-h-[44px] py-2.5 sm:py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-400 ${
           selectedRole === "admin"
-            ? "bg-primary text-white shadow-sm font-bold"
-            : "text-text-secondary hover:text-text-primary hover:bg-bg-hover"
+            ? "bg-[#0f172a] text-white dark:bg-slate-950 dark:text-white dark:ring-1 dark:ring-slate-700/80 shadow-sm font-bold"
+            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/50"
         } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
       >
         Admin Portal
@@ -49,10 +49,10 @@ export function RoleTabSwitcher({
         id="tab-staff"
         disabled={disabled}
         onClick={() => onRoleChange("staff")}
-        className={`py-2.5 px-4 text-sm font-semibold rounded transition-all duration-150 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+        className={`min-h-[44px] py-2.5 sm:py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-150 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-400 ${
           selectedRole === "staff"
-            ? "bg-secondary text-white shadow-sm font-bold"
-            : "text-text-secondary hover:text-text-primary hover:bg-bg-hover"
+            ? "bg-[#0f172a] text-white dark:bg-slate-950 dark:text-white dark:ring-1 dark:ring-slate-700/80 shadow-sm font-bold"
+            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/50"
         } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
       >
         Staff Portal

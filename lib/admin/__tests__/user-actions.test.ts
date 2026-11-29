@@ -9,7 +9,7 @@ import {
   resetInMemoryStaffUsers,
   getStaffUserRole,
 } from '../user-actions.ts';
-import { authenticateUserAction, completeStaffTwoStepLoginAction } from '../../auth/actions.ts';
+import { authenticateUserAction } from '../../auth/actions.ts';
 import { fetchStaffShiftAction } from '../../staff/actions.ts';
 import {
   DbUserRoleSchema,

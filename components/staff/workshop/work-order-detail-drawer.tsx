@@ -155,6 +155,12 @@ function DrawerActionButtons({
   return null;
 }
 
+function getMechanicSelectPlaceholder(mechanicName?: string | null, mechanicsCount = 0): string {
+  if (mechanicName) return mechanicName;
+  if (mechanicsCount === 0) return "No mechanics online (offline)";
+  return "Assign on-shift mechanic...";
+}
+
 export function WorkOrderDetailDrawer({
   order,
   isOpen,
@@ -287,14 +293,21 @@ export function WorkOrderDetailDrawer({
                       className="w-full text-xs font-semibold rounded-md bg-bg-surface border border-border px-2 py-1 text-text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 transition-colors"
                     >
                       <option value="" disabled>
-                        {order.mechanicName ? `${order.mechanicName}` : "Assign on-shift mechanic..."}
+                        {getMechanicSelectPlaceholder(order.mechanicName, onShiftMechanics.length)}
                       </option>
-                      {onShiftMechanics.map((mech) => (
-                        <option key={mech.id} value={mech.id}>
-                          {mech.name} (On Shift)
-                        </option>
-                      ))}
+                      {onShiftMechanics
+                        .filter((mech) => !mech.status || mech.status === "on_shift")
+                        .map((mech) => (
+                          <option key={mech.id} value={mech.id}>
+                            {mech.name} (On Shift)
+                          </option>
+                        ))}
                     </select>
+                    {onShiftMechanics.length === 0 && (
+                      <span className="text-[10px] text-amber-600 dark:text-amber-400 block mt-1">
+                        No mechanics currently online / on shift
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <span className="font-bold text-text-primary flex items-center gap-1 mt-0.5">

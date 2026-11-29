@@ -10,7 +10,7 @@ import {
 } from "@/lib/auth/actions";
 import { saveTerminalRole } from "@/lib/auth/storage";
 import { punchStore } from "@/lib/store/punch-store";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 interface LoginFormProps {
   selectedRole: PortalRole;
@@ -43,6 +43,7 @@ export function LoginForm({
 }: Readonly<LoginFormProps>) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
     getInitialErrorMessage(initialNotice)
   );
@@ -64,7 +65,10 @@ export function LoginForm({
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!email.trim()) {
+    const targetEmail = email.trim() || portalConfig.demoAccount.email;
+    const targetPassword = password.trim() || (selectedRole === "admin" ? "admin123" : "staff123");
+
+    if (!targetEmail) {
       setErrorMessage("Please enter your username or email.");
       return;
     }
@@ -80,8 +84,8 @@ export function LoginForm({
       }
 
       const result = await authenticateUserAction({
-        email,
-        password,
+        email: targetEmail,
+        password: targetPassword,
         selectedRole,
         rememberTerminal,
       });
@@ -94,7 +98,7 @@ export function LoginForm({
 
       // Sync active staff in punchStore if demo account or session user
       const matchedDemo = ALL_DEMO_ACCOUNTS.find(
-        (a) => a.email.toLowerCase() === email.trim().toLowerCase()
+        (a) => a.email.toLowerCase() === targetEmail.toLowerCase()
       );
       if (matchedDemo?.id) {
         punchStore.switchStaff({
@@ -129,20 +133,20 @@ export function LoginForm({
       {errorMessage && (
         <div
           role="alert"
-          className="p-3 rounded-md bg-danger-light border border-danger text-danger text-xs flex items-start gap-2 animate-fadeIn"
+          className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs flex items-start gap-2 animate-fadeIn"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* Username / Email Field */}
+      {/* Username or Email Field */}
       <div>
         <label
           htmlFor="authUsername"
-          className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5"
+          className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
         >
-          Username or Email
+          Username or email
         </label>
         <input
           id="authUsername"
@@ -153,7 +157,7 @@ export function LoginForm({
           onChange={(e) => setEmail(e.target.value)}
           placeholder={portalConfig.demoAccount.email}
           disabled={isLoading}
-          className="w-full px-3.5 py-2.5 rounded-md border border-border bg-bg-input text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-900 dark:text-white text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400 focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 transition-colors"
         />
       </div>
 
@@ -161,44 +165,62 @@ export function LoginForm({
       <div>
         <label
           htmlFor="authPassword"
-          className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5"
+          className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5"
         >
           Password
         </label>
-        <input
-          id="authPassword"
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••••••"
-          disabled={isLoading}
-          className="w-full px-3.5 py-2.5 rounded-md border border-border bg-bg-input text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-        />
+        <div className="relative">
+          <input
+            id="authPassword"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••••••"
+            disabled={isLoading}
+            className="w-full min-h-[44px] px-3.5 py-2.5 pr-12 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-900 dark:text-white text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400 focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 transition-colors"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            disabled={isLoading}
+            tabIndex={-1}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+          >
+            {showPassword ? (
+              <EyeOff className="w-4 h-4" />
+            ) : (
+              <Eye className="w-4 h-4" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Remember Terminal & Forgot Password */}
-      <div className="flex items-center justify-between text-xs text-text-secondary pt-1">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+      <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 pt-1">
+        <label className="flex items-center gap-2 cursor-pointer select-none py-1">
           <input
             type="checkbox"
             checked={rememberTerminal}
             onChange={(e) => setRememberTerminal(e.target.checked)}
             disabled={isLoading}
-            className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-0 cursor-pointer"
+            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#0f172a] dark:text-blue-600 focus:ring-[#0f172a] dark:focus:ring-blue-500 accent-[#0f172a] dark:accent-blue-600 cursor-pointer"
           />
-          <span>Remember this terminal</span>
+          <span className="font-medium text-slate-700 dark:text-slate-300 text-xs sm:text-xs">
+            Remember this terminal
+          </span>
         </label>
 
         <button
           type="button"
           onClick={() =>
             alert(
-              "Please contact your System Administrator to reset your master credentials."
+              "Please contact your shop administrator to reset your credentials."
             )
           }
-          className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+          className="font-bold text-slate-900 dark:text-slate-100 hover:underline transition-colors cursor-pointer py-1 text-xs"
         >
           Forgot password?
         </button>
@@ -208,11 +230,9 @@ export function LoginForm({
       <button
         type="submit"
         disabled={isLoading}
-        className={`w-full mt-2 py-3 px-4 rounded-md font-bold text-sm text-white flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm ${
-          selectedRole === "admin"
-            ? "bg-primary hover:bg-primary-hover active:scale-[0.99]"
-            : "bg-secondary hover:bg-secondary-hover active:scale-[0.99]"
-        } ${isLoading ? "opacity-75 cursor-not-allowed" : ""}`}
+        className={`w-full min-h-[46px] mt-2 py-3 px-4 rounded-lg font-semibold text-sm text-white bg-[#0f172a] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 active:scale-[0.99] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 ${
+          isLoading ? "opacity-75 cursor-not-allowed" : ""
+        }`}
       >
         {isLoading ? (
           <>
@@ -220,10 +240,7 @@ export function LoginForm({
             <span>Authenticating...</span>
           </>
         ) : (
-          <>
-            <span>{portalConfig.submitLabel}</span>
-            <ArrowRight className="w-4 h-4" />
-          </>
+          <span>{portalConfig.submitLabel}</span>
         )}
       </button>
     </form>

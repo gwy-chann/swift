@@ -5,7 +5,6 @@ import { Layers } from 'lucide-react';
 import { useInventoryStore } from '@/lib/store/inventory-store';
 import { getProductsAction } from '@/lib/admin/product-actions';
 import { useInventoryRealtime } from '@/lib/hooks/use-inventory-realtime';
-import { MOCK_PRODUCTS } from '@/lib/mock-data/products';
 import { computeGrossMarkupPercent } from '@/lib/staff/margin-math';
 import { ShelfLocationTag } from '@/components/inventory/shelf-location-tag';
 import type { Product } from '@/lib/types/product';
@@ -38,11 +37,11 @@ export function PriceScheduleTable({ onSelectSku, activeSku, products: propProdu
     };
   }, [hydrateProducts]);
 
-  // Use live database products from admin backend, with prop override or initial mock fallback
+  // Use live database products from admin backend, with prop override
   const referenceItems: Product[] = useMemo(() => {
     if (propProducts && propProducts.length > 0) return propProducts;
     if (storeProducts && storeProducts.length > 0) return storeProducts;
-    return MOCK_PRODUCTS.slice(0, 8);
+    return [];
   }, [propProducts, storeProducts]);
 
   const pagination = usePagination(referenceItems, 10);

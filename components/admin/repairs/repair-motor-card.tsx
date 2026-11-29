@@ -136,10 +136,12 @@ export function RepairMotorCard({ item, onSelect }: Readonly<RepairMotorCardProp
         </div>
 
         {/* Service Title & Primary Complaint */}
-        <div className="mt-3 space-y-1.5 bg-bg-base/70 p-3 rounded-lg border border-border-subtle/50">
+        <div className="mt-3 space-y-1.5 bg-blue-50/60 dark:bg-blue-950/25 p-3 rounded-xl border border-blue-100/80 dark:border-blue-900/40">
           <div className="flex items-center gap-1.5 text-xs font-bold text-text-primary">
             <Wrench className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span className="truncate">{item.serviceName}</span>
+            <span className="truncate">
+              {item.serviceName?.startsWith('Labor:') ? item.serviceName : `Labor: ${item.serviceName}`}
+            </span>
           </div>
           {item.notes && (
             <div className="text-xs text-text-muted line-clamp-2 italic">

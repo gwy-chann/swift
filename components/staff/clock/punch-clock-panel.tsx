@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { TerminalLiveClock } from "./terminal-live-clock";
 
 import { StaffPinModal } from "./staff-pin-modal";
 import { TerminalEnrollmentModal } from "./terminal-enrollment-modal";
 import { usePunchStore, registerOfflineSyncDispatcher } from "@/lib/store/punch-store";
-import { LogIn, LogOut, Coffee, AlertCircle, CheckCircle2, X, WifiOff, Laptop, ShieldAlert } from "lucide-react";
+import { Coffee, AlertCircle, CheckCircle2, X, WifiOff, Laptop, ShieldAlert } from "lucide-react";
 import { DEFAULT_STAFF_USER, DEFAULT_STAFF_SHIFT } from "@/lib/staff/navigation";
 import { MOCK_STAFF_PROFILES } from "@/lib/mock-data/users";
 import { mapDbRoleToDisplay, type DbUserRole } from "@/lib/types/auth";
@@ -19,6 +19,7 @@ import {
   fetchStaffShiftAction,
 } from "@/lib/staff/actions";
 import {
+  SWIFT_TERMINAL_DEVICE_TOKEN_KEY,
   getStoredTerminalDevice,
   getStoredTerminalDeviceToken,
   autoEnrollPrimaryTerminalIfFirstRun,
@@ -73,8 +74,50 @@ function getStatusText(isShiftActive: boolean, shiftStatus: string): string {
   return "CURRENT STATUS: ON SHIFT";
 }
 
+const emptySubscribe = () => () => {};
+
+let cachedTerminalDeviceRaw: string | null | undefined = undefined;
+let cachedTerminalDevice: TerminalDevice | null = null;
+
+function getTerminalDeviceSnapshot(): TerminalDevice | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage ? window.localStorage.getItem(SWIFT_TERMINAL_DEVICE_TOKEN_KEY) : null;
+    if (raw !== cachedTerminalDeviceRaw) {
+      cachedTerminalDeviceRaw = raw;
+      cachedTerminalDevice = getStoredTerminalDevice();
+    }
+  } catch {
+    return null;
+  }
+  return cachedTerminalDevice;
+}
+
+function getTerminalDeviceServerSnapshot(): TerminalDevice | null {
+  return null;
+}
+
+function subscribeTerminalDevice(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => {
+    cachedTerminalDeviceRaw = undefined;
+    onStoreChange();
+  };
+  window.addEventListener("swift:terminal-device-changed", handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener("swift:terminal-device-changed", handler);
+    window.removeEventListener("storage", handler);
+  };
+}
+
 export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
   const router = useRouter();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const {
     isShiftActive,
     shiftStatus,
@@ -120,35 +163,20 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
   };
 
   const [isClockInPinOpen, setIsClockInPinOpen] = useState(false);
-  const [terminalDevice, setTerminalDevice] = useState<TerminalDevice | null>(() => {
-    if (typeof window !== "undefined") {
-      return autoEnrollPrimaryTerminalIfFirstRun();
-    }
-    return null;
-  });
+  const terminalDevice = useSyncExternalStore(
+    subscribeTerminalDevice,
+    getTerminalDeviceSnapshot,
+    getTerminalDeviceServerSnapshot
+  );
   const [isTerminalEnrollmentOpen, setIsTerminalEnrollmentOpen] = useState(false);
+
+  useEffect(() => {
+    autoEnrollPrimaryTerminalIfFirstRun();
+  }, []);
 
   function showNotification(message: string, type: FeedbackType) {
     setFeedback({ type, message });
   }
-
-  // Synchronize terminal device binding events
-  useEffect(() => {
-    const handleDeviceChange = (e: Event) => {
-      const customEvent = e as CustomEvent<TerminalDevice | null>;
-      setTerminalDevice(customEvent.detail || getStoredTerminalDevice());
-    };
-
-    if (typeof window !== "undefined") {
-      window.addEventListener("swift:terminal-device-changed", handleDeviceChange);
-    }
-
-    return () => {
-      if (typeof window !== "undefined") {
-        window.removeEventListener("swift:terminal-device-changed", handleDeviceChange);
-      }
-    };
-  }, []);
 
   // Register production RPC sync dispatcher on mount
   useEffect(() => {
@@ -449,7 +477,8 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
   const statusBadgeClass = getStatusBadgeClass(isShiftActive, shiftStatus);
   const statusDotClass = getStatusDotClass(isShiftActive, shiftStatus);
   const statusText = getStatusText(isShiftActive, shiftStatus);
-  const offlineQueueCount = getOfflineQueue().length;
+  const offlineQueueCount = isClient ? getOfflineQueue().length : 0;
+  const isAuthorizedTerminal = isClient && Boolean(terminalDevice?.isAuthorized && getStoredTerminalDeviceToken());
 
   return (
     <div
@@ -482,17 +511,17 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
       )}
 
       {/* SIAA-82: Terminal Device Binding Status Badge */}
-      <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-2 p-2.5 rounded-lg bg-bg-base border border-border text-xs">
-        {terminalDevice?.isAuthorized && getStoredTerminalDeviceToken() ? (
+      <div className={`mb-4 flex flex-col sm:flex-row items-center ${isAuthorizedTerminal ? "justify-center" : "justify-between"} gap-2 p-2.5 rounded-lg bg-bg-base border border-border text-xs`}>
+        {isAuthorizedTerminal ? (
           <div className="flex items-center gap-2 text-success font-semibold">
             <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
             <Laptop className="w-3.5 h-3.5" />
             <span>
               Authorized Terminal:{" "}
               <strong className="text-text-primary">
-                {terminalDevice.terminalId || "Terminal #01"}
+                {terminalDevice?.terminalId || "Terminal #01"}
               </strong>{" "}
-              ({terminalDevice.deviceName || "Counter Laptop"})
+              ({terminalDevice?.deviceName || "Counter Laptop"})
             </span>
           </div>
         ) : (
@@ -504,15 +533,15 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => setIsTerminalEnrollmentOpen(true)}
-          className="text-[11px] font-semibold text-text-muted hover:text-primary transition-colors underline cursor-pointer"
-        >
-          {terminalDevice?.isAuthorized && getStoredTerminalDeviceToken()
-            ? "Terminal Settings"
-            : "Enroll as Counter Terminal (Master PIN)"}
-        </button>
+        {!isAuthorizedTerminal && (
+          <button
+            type="button"
+            onClick={() => setIsTerminalEnrollmentOpen(true)}
+            className="text-[11px] font-semibold text-text-muted hover:text-primary transition-colors underline cursor-pointer"
+          >
+            Enroll as Counter Terminal (Master PIN)
+          </button>
+        )}
       </div>
 
       {/* Header Label */}
@@ -584,7 +613,6 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
           onClick={handleClockInClick}
           className="w-full py-3.5 px-5 bg-success hover:bg-success/90 text-white rounded-lg font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.98] cursor-pointer"
         >
-          <LogIn className="w-4 h-4" />
           <span>TIME IN (SHIFT START)</span>
         </button>
 
@@ -593,7 +621,6 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
           onClick={handleClockOut}
           className="w-full py-3.5 px-5 bg-danger hover:bg-danger/90 text-white rounded-lg font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.98] cursor-pointer"
         >
-          <LogOut className="w-4 h-4" />
           <span>TIME OUT (SHIFT END)</span>
         </button>
       </div>
@@ -633,7 +660,6 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
         onClose={() => setIsTerminalEnrollmentOpen(false)}
         currentDevice={terminalDevice}
         onSuccess={(device) => {
-          setTerminalDevice(device);
           showNotification(
             `Device authorized successfully as ${device.terminalId} (${device.deviceName}).`,
             "success"

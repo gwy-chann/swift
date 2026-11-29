@@ -126,6 +126,10 @@ describe('Supabase New Product Registration Server Action & SKU Uniqueness', () 
         assert.equal(Number(log.quantity_delta), 12);
         assert.equal(Number(log.previous_stock), 0);
         assert.equal(Number(log.new_stock), 12);
+
+        // Teardown: Clean up test records to avoid database pollution
+        await supabase.from('stock_adjustment_logs').delete().eq('sku', testSku.toUpperCase());
+        await supabase.from('products').delete().eq('sku', testSku.toUpperCase());
       }
     });
 
@@ -164,6 +168,9 @@ describe('Supabase New Product Registration Server Action & SKU Uniqueness', () 
           .eq('sku', testSku);
 
         assert.equal(logs?.length ?? 0, 0);
+
+        // Teardown: Clean up test product to avoid database pollution
+        await supabase.from('products').delete().eq('sku', testSku);
       }
     });
   });

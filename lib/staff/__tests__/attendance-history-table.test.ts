@@ -1,6 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { PunchStore } from '../../store/punch-store.ts';
+import type { PunchLog as DbPunchLog } from '../../types/logs.ts';
 import {
   PunchLogSchema,
   ShiftStatusSchema,
@@ -173,6 +174,74 @@ describe('STORY-5.3: Staff Shift Attendance Log History & Timesheet Tracking (SI
       assert.equal(ShiftStatusSchema.safeParse('Completed').success, true);
       assert.equal(ShiftStatusSchema.safeParse('Break').success, true);
       assert.equal(ShiftStatusSchema.safeParse('InvalidStatus').success, false);
+    });
+  });
+
+  describe('Scenario 5: Deduplication of Duplicate & Orphaned Shift Logs', () => {
+    it('deduplicates client phantom on-shift log when completed server log has same date & timeIn', () => {
+      const store = new PunchStore();
+      const currentLogs: DbPunchLog[] = [
+        {
+          id: 'PUNCH-1732842376',
+          profileId: 'd0000000-0000-0000-0000-000000000003',
+          date: '2026-11-29',
+          staff: 'Dante Reyes',
+          timeIn: '01:06:16 AM',
+          timeOut: '-- Active Shift --',
+          duration: '00h 00m',
+          status: 'On Shift',
+        },
+      ];
+      const recentServerLogs: DbPunchLog[] = [
+        {
+          id: 'uuid-dante-completed-123',
+          profileId: 'd0000000-0000-0000-0000-000000000003',
+          date: '2026-11-29',
+          staff: 'Dante Reyes',
+          timeIn: '01:06:16 AM',
+          timeOut: '01:07:53 AM',
+          duration: '00h 01m',
+          status: 'Completed',
+        },
+      ];
+
+      // @ts-expect-error testing private mergeRecentLogs
+      const merged = store.mergeRecentLogs(currentLogs, recentServerLogs);
+
+      assert.equal(merged.length, 1, 'Should deduplicate into a single row');
+      assert.equal(merged[0].status, 'Completed', 'Completed status must prevail over phantom on-shift');
+      assert.equal(merged[0].timeOut, '01:07:53 AM');
+      assert.equal(merged[0].duration, '00h 01m');
+    });
+
+    it('auto-closes previous unclosed shifts when a new shift is clocked in', () => {
+      const store = new PunchStore();
+      store.clockIn('Dante Reyes', 'Terminal #01', 'd0000000-0000-0000-0000-000000000003');
+
+      // Simulate a lingering unclosed shift from yesterday in punchLogs
+      const stateWithOldShift = store.getState();
+      stateWithOldShift.punchLogs.push({
+        id: 'uuid-yesterday-open',
+        profileId: 'd0000000-0000-0000-0000-000000000003',
+        date: '2026-11-28',
+        staff: 'Dante Reyes',
+        timeIn: '02:27:17 AM',
+        timeOut: '-- Active Shift --',
+        duration: '00h 00m',
+        status: 'On Shift',
+      });
+
+      // Clock out of current shift
+      store.clockOut('Dante Reyes', 'd0000000-0000-0000-0000-000000000003');
+
+      // Now clock in a new shift on 2026-11-29
+      store.clockIn('Dante Reyes', 'Terminal #01', 'd0000000-0000-0000-0000-000000000003');
+
+      const logs = store.getState().punchLogs;
+      const yesterdayLog = logs.find((l) => l.date === '2026-11-28');
+      assert.ok(yesterdayLog);
+      assert.equal(yesterdayLog.status, 'Completed', 'Yesterday abandoned shift must be auto-closed');
+      assert.notEqual(yesterdayLog.timeOut, '-- Active Shift --');
     });
   });
 });
