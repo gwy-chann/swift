@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAdminStaffAttendanceAction } from '../attendance-actions.ts';
+import { getAdminStaffAttendanceAction, resetStaffAttendanceAction } from '../attendance-actions.ts';
 
 describe('Admin Staff Attendance Server Actions (Feature 099)', () => {
   it('retrieves attendance shifts and metrics successfully with mock fallback', async () => {
@@ -45,5 +45,20 @@ describe('Admin Staff Attendance Server Actions (Feature 099)', () => {
 
     assert.equal(res.success, true);
     assert.ok(res.shifts.length <= 2, 'Shifts length must be <= limit');
+  });
+
+  it('resets staff attendance active shifts to completed state', async () => {
+    const resetResult = await resetStaffAttendanceAction('complete_active');
+    assert.equal(resetResult.success, true);
+
+    const res = await getAdminStaffAttendanceAction();
+    assert.equal(res.success, true);
+    assert.equal(res.metrics.currentlyOnShift, 0, 'No staff should remain on shift after reset');
+    assert.equal(res.metrics.currentlyOnBreak, 0, 'No staff should remain on break after reset');
+
+    for (const shift of res.shifts) {
+      assert.notEqual(shift.status, 'on_shift');
+      assert.notEqual(shift.status, 'break');
+    }
   });
 });

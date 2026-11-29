@@ -48,6 +48,9 @@ describe('Admin Workshop Labor Services Server Actions (SIAA-59)', () => {
     assert.equal(result.data?.code, uniqueCode);
     assert.equal(result.data?.rate, 550);
     assert.equal(result.data?.bay, 'Bay 4 / Heavy Repair');
+
+    // Teardown: Clean up created test service so database remains clean
+    await deleteLaborServiceAction(uniqueCode);
   });
 
   it('rejects duplicate service code registration', async () => {

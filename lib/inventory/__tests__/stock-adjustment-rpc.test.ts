@@ -7,8 +7,26 @@ import { MOCK_PRODUCTS } from '../../mock-data/products.ts';
 describe('Atomic Stock Adjustment RPC & Store Rollback Engine', () => {
   describe('adjustProductStockAction', () => {
     it('executes a valid positive restock adjustment', async () => {
+      const testSku = `TST-ADJ-${Date.now()}`;
+      const { createAdminClient } = await import('../../supabase/server.ts');
+      const supabase = createAdminClient();
+
+      // Seed temporary product
+      await supabase.from('products').insert({
+        sku: testSku,
+        name: 'Temporary Test Part',
+        category: 'Brakes',
+        brand: 'Yamaha Genuine Parts',
+        model: 'Yamaha Aerox 155',
+        cost: 100,
+        wholesale: 118,
+        retail: 140,
+        stock: 5,
+        min_threshold: 2
+      });
+
       const result = await adjustProductStockAction({
-        sku: 'YAM-NMAX-BL01',
+        sku: testSku,
         type: 'Restock Inbound',
         delta: 10,
         reason: 'Received supplier delivery PO-1044',
@@ -17,11 +35,15 @@ describe('Atomic Stock Adjustment RPC & Store Rollback Engine', () => {
 
       assert.equal(result.success, true);
       if (result.success) {
-        assert.equal(result.sku, 'YAM-NMAX-BL01');
+        assert.equal(result.sku, testSku);
         assert.equal(result.quantityDelta, 10);
         assert.equal(result.newStock, result.previousStock + 10);
         assert.ok(result.logId);
       }
+
+      // Teardown: Clean up test log and product so database ledger remains clean
+      await supabase.from('stock_adjustment_logs').delete().eq('sku', testSku);
+      await supabase.from('products').delete().eq('sku', testSku);
     });
 
     it('rejects an adjustment when delta is zero', async () => {

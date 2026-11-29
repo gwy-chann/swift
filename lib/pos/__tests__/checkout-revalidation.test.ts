@@ -63,7 +63,7 @@ describe('Thermal Receipt Lookup & Checkout Revalidation (SIAA-52)', () => {
 
   it('triggers Next.js cache revalidation without throwing during processCheckoutAction', async () => {
     const payload: CheckoutPayload = {
-      cashierName: 'Test Cashier',
+      cashierName: 'Mike Morales',
       pricingMode: 'retail',
       subtotal: 390,
       discountRate: 0,
@@ -89,5 +89,29 @@ describe('Thermal Receipt Lookup & Checkout Revalidation (SIAA-52)', () => {
     const result = await processCheckoutAction(payload);
     assert.equal(result.success, true);
     assert.ok(result.receiptNumber);
+
+    // Clean up test checkout records from database immediately so no dummy data is left
+    if (result.receiptNumber) {
+      try {
+        const { createAdminClient } = await import('../../supabase/server.ts');
+        const supabase = createAdminClient();
+        await supabase
+          .from('stock_adjustment_logs')
+          .delete()
+          .eq('reason', `POS Sale Receipt: ${result.receiptNumber}`);
+        const { data: tx } = await supabase
+          .from('transactions')
+          .select('id')
+          .eq('receipt_number', result.receiptNumber)
+          .maybeSingle();
+        if (tx?.id) {
+          await supabase.from('transaction_items').delete().eq('transaction_id', tx.id);
+          await supabase.from('transactions').delete().eq('id', tx.id);
+        }
+        await supabase.from('products').update({ stock: 28 }).eq('sku', 'MOT-3100-10W40');
+      } catch {
+        // Cleanup best effort
+      }
+    }
   });
 });

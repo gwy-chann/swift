@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { processCheckoutAction } from '../actions.ts';
 import { getSecurityAuditLogsAction, resetMemoryAuditLogs } from '../../admin/audit-actions.ts';
@@ -126,5 +126,22 @@ describe('POS Discount Override & Security Audit Logging (SIAA-42 / STORY-7.5)',
 
     const discountLog = auditRes.data?.find((l) => l.action.includes(receiptNumber));
     assert.equal(discountLog, undefined, 'Zero discount transaction should not create discount override audit log');
+  });
+
+  after(async () => {
+    try {
+      const { createAdminClient } = await import('../../supabase/server.ts');
+      const supabase = createAdminClient();
+      const { data: testTxs } = await supabase
+        .from('transactions')
+        .select('id')
+        .like('receipt_number', 'TX-77%');
+      if (testTxs && testTxs.length > 0) {
+        const ids = testTxs.map(t => t.id);
+        await supabase.from('transaction_items').delete().in('transaction_id', ids);
+        await supabase.from('transactions').delete().in('id', ids);
+      }
+      await supabase.from('stock_adjustment_logs').delete().like('reason', 'POS Sale Receipt: TX-77%');
+    } catch {}
   });
 });

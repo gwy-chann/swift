@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   verifyStaffPinAction,
@@ -73,6 +73,18 @@ describe('Staff Kiosk Authentication & Database Persistence (SIAA-78)', () => {
 
   describe('Shift Actions with Profile Attribution', () => {
     let createdShiftId: string | undefined;
+    let originalSupabaseUrl: string | undefined;
+
+    before(() => {
+      originalSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    });
+
+    after(() => {
+      if (originalSupabaseUrl !== undefined) {
+        process.env.NEXT_PUBLIC_SUPABASE_URL = originalSupabaseUrl;
+      }
+    });
 
     it('clockInShiftAction attributes shift to designated profileId in fallback', async () => {
       const res = await clockInShiftAction('Terminal #01', 'Morning start', DANTE_REYES_ID);

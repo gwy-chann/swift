@@ -300,7 +300,7 @@ describe('Customer Discount Matrix Engine (SIAA-20)', () => {
       cartStore.setDiscountTier('senior_pwd');
 
       const tx = await cartStore.checkout({
-        cashier: 'Test Cashier',
+        cashier: 'Mike Morales',
         paymentMethod: 'Cash',
         cashTendered: 1500
       });
