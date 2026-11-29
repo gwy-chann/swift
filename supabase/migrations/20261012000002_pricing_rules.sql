@@ -98,12 +98,13 @@ GRANT SELECT, UPDATE ON TABLE public.pricing_rules TO authenticated;
 GRANT SELECT ON TABLE public.pricing_rules TO anon;
 GRANT ALL ON TABLE public.pricing_rules TO service_role;
 
--- Policy 1: Authenticated users can view pricing rules
+-- Policy 1: Authenticated and anon users can view pricing rules
 DROP POLICY IF EXISTS "Allow authenticated read on pricing_rules" ON public.pricing_rules;
-CREATE POLICY "Allow authenticated read on pricing_rules"
+DROP POLICY IF EXISTS "Allow read on pricing_rules" ON public.pricing_rules;
+CREATE POLICY "Allow read on pricing_rules"
     ON public.pricing_rules
     FOR SELECT
-    TO authenticated
+    TO authenticated, anon
     USING (true);
 
 -- Policy 2: Admin users strictly can update pricing rules
