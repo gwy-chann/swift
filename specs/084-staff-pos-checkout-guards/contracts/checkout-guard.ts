@@ -8,9 +8,9 @@ export type StaffRole = 'admin' | 'cashier' | 'mechanic' | 'inventory_clerk' | '
 export interface PosCheckoutGuardContext {
   isShiftActive: boolean;
   shiftStatus: 'on_shift' | 'break' | 'completed' | 'idle';
-  currentStaffRole: StaffRole | string;
+  currentStaffRole?: StaffRole | string;
   cartItemCount: number;
-  isProcessing: boolean;
+  isProcessing?: boolean;
   hasOneTimeManagerOverride?: boolean;
 }
 
@@ -22,7 +22,8 @@ export type PosCheckoutGuardResult =
   | { allowed: false; reason: 'UNAUTHORIZED_ROLE'; message: string; attemptedRole: string };
 
 /**
- * Pure function to evaluate whether POS checkout is permissible
+ * Pure evaluator for POS checkout tender eligibility.
+ * Restricts sales processing to active cashiers and admins.
  */
 export function evaluatePosCheckoutAuthorization(
   context: PosCheckoutGuardContext
@@ -51,10 +52,6 @@ export function evaluatePosCheckoutAuthorization(
     };
   }
 
-  if (context.hasOneTimeManagerOverride) {
-    return { allowed: true };
-  }
-
   const role = (context.currentStaffRole || '').toLowerCase();
   const isAuthorizedRole = role === 'cashier' || role === 'admin';
 
@@ -62,7 +59,7 @@ export function evaluatePosCheckoutAuthorization(
     return {
       allowed: false,
       reason: 'UNAUTHORIZED_ROLE',
-      attemptedRole: role,
+      attemptedRole: role || 'unknown',
       message:
         'Access Restricted: Only active Cashiers or Store Managers can process sales and accept payments.',
     };
