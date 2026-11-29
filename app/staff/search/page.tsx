@@ -8,7 +8,6 @@ import { usePunchStore } from "@/lib/store/punch-store";
 import { getProductsAction, adjustProductStockAction } from "@/lib/admin/product-actions";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { StockAdjustmentModal } from "@/components/admin/inventory/stock-adjustment-modal";
-import { ManagerOverrideModal } from "@/components/pos/manager-override-modal";
 import { ActiveShiftGuardModal } from "@/components/pos/active-shift-guard-modal";
 import type { Product } from "@/lib/types/product";
 import type { AdjustmentType } from "@/lib/inventory/stock-adjustment";
@@ -86,7 +85,6 @@ export default function StaffSearchPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
   const [isAdjustSubmitting, setIsAdjustSubmitting] = useState(false);
-  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [isRestrictedModalOpen, setIsRestrictedModalOpen] = useState(false);
   const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -182,22 +180,13 @@ export default function StaffSearchPage() {
       return;
     }
 
-    // 2. Cashier and mechanic role restriction: override is disabled; validate that they are not allowed to adjust stock
-    if (isRestrictedRole) {
+    // 2. Role restriction: Staff must stick to assigned roles; stock adjustments are strictly reserved for Inventory Clerks and Administrators
+    if (isRestrictedRole || !canAdjustStock) {
       setIsRestrictedModalOpen(true);
       return;
     }
 
-    // 3. Inventory clerks (and admins or users with stock adjustment permissions) manipulate stock directly without a master code
-    if (canAdjustStock) {
-      setIsAdjustmentModalOpen(true);
-    } else {
-      setIsOverrideModalOpen(true);
-    }
-  };
-
-  const handleOverrideSuccess = () => {
-    setIsOverrideModalOpen(false);
+    // 3. Inventory clerks (and admins or users with stock adjustment permissions) manipulate stock directly
     setIsAdjustmentModalOpen(true);
   };
 
@@ -488,18 +477,6 @@ export default function StaffSearchPage() {
           setSelectedProduct(null);
         }}
       />
-
-      {/* Manager Elevation Override only for non-restricted roles */}
-      {!isRestrictedRole && (
-        <ManagerOverrideModal
-          isOpen={isOverrideModalOpen}
-          onClose={() => {
-            setIsOverrideModalOpen(false);
-            setSelectedProduct(null);
-          }}
-          onOverrideSuccess={handleOverrideSuccess}
-        />
-      )}
     </div>
   );
 }

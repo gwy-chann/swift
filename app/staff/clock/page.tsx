@@ -8,17 +8,24 @@ import { useStaffRealtimeShifts } from "@/lib/hooks/use-staff-realtime-shifts";
 import { getStaffAttendanceHistoryAction } from "@/lib/staff/actions";
 
 export default function StaffClockPage() {
-  const { punchLogs, rehydrateShift, rehydrateFromStorage, currentProfileId } = usePunchStore();
+  const { punchLogs, rehydrateShift, currentProfileId } = usePunchStore();
 
   // SIAA-63: CDC Realtime Synchronization across all shop floor terminals
   useStaffRealtimeShifts();
 
-  // Initial attendance timesheet history hydration
+  // Initial attendance timesheet history hydration directly from backend database
   useEffect(() => {
-    // 1. Rehydrate active shift immediately from client storage cache if available
-    rehydrateFromStorage();
+    // Purge legacy local storage cache so shifts are strictly sourced from backend database
+    if (typeof window !== "undefined" && window.localStorage) {
+      try {
+        window.localStorage.removeItem("swift_shift_state");
+        window.localStorage.removeItem("swift_active_shift");
+      } catch {
+        // Ignore
+      }
+    }
 
-    // 2. Authoritative query for DB active shift and timesheet history
+    // Authoritative query for DB active shift and timesheet history
     let isMounted = true;
     getStaffAttendanceHistoryAction(20, currentProfileId)
       .then((res) => {
@@ -28,13 +35,13 @@ export default function StaffClockPage() {
         }
       })
       .catch((err) => {
-        console.warn("Failed to refresh attendance history:", err);
+        console.warn("Failed to refresh attendance history from backend database:", err);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [rehydrateShift, rehydrateFromStorage, currentProfileId]);
+  }, [rehydrateShift, currentProfileId]);
 
   return (
     <section
