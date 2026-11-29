@@ -1568,7 +1568,7 @@ export class PunchStore {
   private resolveRehydratedSessionState(
     activeShift: DbStaffShift | null,
     targetProfileId: string,
-    existingSession: StaffSession | undefined,
+    existingSession: StaffMemberShiftState | undefined,
     isTargetCurrent: boolean,
     now: number
   ) {
