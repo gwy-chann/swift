@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { ShieldAlert, X, KeyRound, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, X, AlertTriangle, ArrowLeft } from 'lucide-react';
 
 export interface UnauthorizedRoleModalProps {
   isOpen: boolean;
   currentStaff?: string | null;
   currentStaffRole?: string | null;
   onClose: () => void;
-  onRequestOverride: () => void;
 }
 
 function formatRoleTitle(role?: string | null): string {
@@ -30,7 +29,6 @@ export function UnauthorizedRoleModal({
   currentStaff,
   currentStaffRole,
   onClose,
-  onRequestOverride,
 }: Readonly<UnauthorizedRoleModalProps>) {
   // Handle Escape key to dismiss
   useEffect(() => {
@@ -111,7 +109,7 @@ export function UnauthorizedRoleModal({
                 Access Restricted: Only active Cashiers or Store Managers can process sales and accept payments.
               </p>
               <p className="text-[11px] text-text-muted leading-relaxed">
-                Floor mechanics and warehouse inventory clerks cannot punch orders or tender cash from the shared terminal. You may continue adding parts to the customer cart, but checkout must be finalized by an authorized cashier.
+                Floor mechanics, warehouse inventory clerks, and other staff members cannot process checkout or tender cash from the shared terminal. Please stick to your assigned role. You may stage parts in the customer cart, but checkout must be finalized by an authorized Cashier or Administrator.
               </p>
             </div>
           </div>
@@ -126,14 +124,6 @@ export function UnauthorizedRoleModal({
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Cart</span>
-          </button>
-          <button
-            type="button"
-            onClick={onRequestOverride}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>Request Manager Override</span>
           </button>
         </div>
       </div>

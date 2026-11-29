@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -34,19 +34,18 @@ function getClockBadge(isShiftActive: boolean, shiftStatus: string) {
   return { text: "ON SHIFT", variant: "success" as const };
 }
 
-const emptySubscribe = () => () => {};
-
 export function StaffSidebar({
   onItemClick,
   className = "",
   sessionRole,
   sessionUserName,
 }: Readonly<StaffSidebarProps>) {
-  const mounted = React.useSyncExternalStore(
-    emptySubscribe,
+  const mounted = useSyncExternalStore(
+    () => () => {},
     () => true,
     () => false
   );
+
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -112,6 +111,7 @@ export function StaffSidebar({
 
   return (
     <aside
+      suppressHydrationWarning
       className={`w-58 bg-bg-sidebar text-text-light flex flex-col justify-between shrink-0 h-screen border-r border-border-subtle print:hidden ${className}`}
     >
       {/* Brand Header */}
@@ -131,7 +131,7 @@ export function StaffSidebar({
             <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-text-muted">
               Shop Floor Operations
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5" suppressHydrationWarning>
               {visibleNavItems.map((item) => {
                 let itemWithBadge = item;
 
@@ -162,23 +162,25 @@ export function StaffSidebar({
                   />
                 );
               })}
-
             </div>
           </div>
         </nav>
       </div>
 
       {/* User Profile & Logout Footer */}
-      <div className="p-4 border-t border-white/10 bg-black/20">
+      <div className="p-4 border-t border-white/10 bg-black/20" suppressHydrationWarning>
         <div className="flex items-center gap-3 mb-3">
-          <div className="w-9 h-9 rounded-full bg-info flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs">
+          <div
+            suppressHydrationWarning
+            className="w-9 h-9 rounded-full bg-info flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs"
+          >
             {avatarInitials}
           </div>
           <div className="truncate">
-            <div className="text-xs font-bold text-white truncate">
+            <div className="text-xs font-bold text-white truncate" suppressHydrationWarning>
               {displayName}
             </div>
-            <div className="text-[11px] text-text-muted font-medium truncate">
+            <div className="text-[11px] text-text-muted font-medium truncate" suppressHydrationWarning>
               {displayRole}
             </div>
           </div>

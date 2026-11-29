@@ -38,11 +38,12 @@ export function StaffNavItemComponent({ item, isActive, onClick }: StaffNavItemP
             }`}
           />
         )}
-        <span className="truncate">{item.label}</span>
+        <span className="truncate" suppressHydrationWarning>{item.label}</span>
       </div>
 
       {item.badge && (
         <span
+          suppressHydrationWarning
           className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${badgeStyle}`}
         >
           {item.badge.text}

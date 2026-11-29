@@ -67,6 +67,13 @@ export function StaffTopbar({ onMenuToggle }: Readonly<StaffTopbarProps>) {
           <ShiftDurationTimer initialSeconds={DEFAULT_STAFF_SHIFT.initialElapsedSeconds} />
         </div>
 
+        {/* Terminal Live Status Badge */}
+        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-light border border-success/30 text-xs text-text-primary">
+          <span className="w-2 h-2 rounded-full bg-success animate-pulse shrink-0" />
+          <span className="font-bold text-success text-[11px]">[ONLINE]</span>
+          <span className="text-text-secondary text-[11px] font-medium">Terminal #01</span>
+        </div>
+
         {/* Theme Toggle */}
         <ThemeToggle />
       </div>

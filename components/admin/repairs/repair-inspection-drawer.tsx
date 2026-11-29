@@ -56,6 +56,7 @@ export function RepairInspectionDrawer({
   const parts = item.requiredParts || [];
   const completedTasksCount = tasks.filter((t) => t.completed).length;
   const taskProgressPercent = tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0;
+  const onShiftMechanics = availableMechanics.filter((mech) => !mech.status || mech.status === 'on_shift');
 
   async function handleConfirmReassignment() {
     if (!selectedMechanicId || !item) return;
@@ -346,10 +347,25 @@ export function RepairInspectionDrawer({
                 >
                   Select On-Shift Mechanic
                 </label>
-                {availableMechanics.length === 0 ? (
-                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                    <span>No mechanics are currently timed in (on shift). Mechanics must clock in on the punch clock before work orders can be assigned.</span>
+                {onShiftMechanics.length === 0 ? (
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-start gap-2">
+                      <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">No mechanics currently online / on shift</p>
+                        <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+                          Mechanics must clock in on the punch clock before work orders can be assigned.
+                        </p>
+                      </div>
+                    </div>
+                    <select
+                      id="mechanic-select"
+                      disabled
+                      aria-label="Select On-Shift Mechanic"
+                      className="w-full px-3 py-2 rounded-lg bg-bg-surface/50 border border-border-subtle text-xs text-text-muted cursor-not-allowed opacity-60"
+                    >
+                      <option value="">-- No mechanics online --</option>
+                    </select>
                   </div>
                 ) : (
                   <select
@@ -359,7 +375,7 @@ export function RepairInspectionDrawer({
                     className="w-full px-3 py-2 rounded-lg bg-bg-surface border border-border-subtle text-xs text-text-primary focus:outline-hidden focus:border-primary"
                   >
                     <option value="">-- Choose on-shift mechanic --</option>
-                    {availableMechanics.map((mech) => (
+                    {onShiftMechanics.map((mech) => (
                       <option key={mech.id} value={mech.id}>
                         {mech.name} (Active On Shift)
                       </option>
@@ -387,7 +403,7 @@ export function RepairInspectionDrawer({
 
               <button
                 type="button"
-                disabled={!selectedMechanicId || isSubmitting}
+                disabled={!selectedMechanicId || isSubmitting || onShiftMechanics.length === 0}
                 onClick={handleConfirmReassignment}
                 className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
               >

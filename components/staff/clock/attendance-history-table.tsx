@@ -43,7 +43,7 @@ function formatDisplayTime(timeStr?: string, dateStr?: string): string {
     return timeStr;
   }
   // If it's a 24-hour UTC slice like "13:30" or "13:30:00" from a database timestamp:
-  const match24 = timeStr.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  const match24 = new RegExp(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/).exec(timeStr);
   if (match24) {
     try {
       const baseDate = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : new Date().toISOString().split("T")[0];
@@ -78,11 +78,107 @@ function formatDisplayTime(timeStr?: string, dateStr?: string): string {
   return timeStr;
 }
 
+function resolveDisplayStatus(isActive: boolean, status?: string): string {
+  if (isActive) {
+    return status === "on_shift" ? "On Shift" : (status || "On Shift");
+  }
+  const isOngoing = status === "On Shift" || status === "on_shift" || status === "Break" || status === "break";
+  if (isOngoing) {
+    return "Completed";
+  }
+  return status || "Completed";
+}
+
+function resolveDisplayTimeOut(isActive: boolean, timeOut?: string, date?: string): string {
+  if (isActive) {
+    return "-- Active Shift --";
+  }
+  if (!timeOut || timeOut === "-- Active Shift --" || timeOut === "—" || timeOut === "-") {
+    return "—";
+  }
+  return formatDisplayTime(timeOut, date);
+}
+
+function resolveDisplayDuration(isActive: boolean, formattedTimer: string, duration?: string): string {
+  if (isActive) {
+    return formattedTimer;
+  }
+  if (duration && duration !== "—" && duration !== "-" && duration !== "00h 00m") {
+    return duration;
+  }
+  return "—";
+}
+
+function matchesProfileOrStaff(
+  log: PunchLog,
+  currentStaff?: string,
+  currentProfileId?: string,
+  profileName?: string,
+  canonicalCurrent?: string
+): boolean {
+  if (!currentStaff && !currentProfileId) return true;
+  const currentName = currentStaff?.trim().toLowerCase();
+  const logStaff = log.staff?.trim().toLowerCase();
+  const isCashierLegacy = logStaff === "swift fast-lane cashier";
+  const matchesStaffName = Boolean(
+    logStaff && (
+      (currentName && (logStaff === currentName || (isCashierLegacy && currentName === "mike morales"))) ||
+      (profileName && (logStaff === profileName || (isCashierLegacy && profileName === "mike morales")))
+    )
+  );
+  const matchesProfileId = Boolean(
+    currentProfileId &&
+      log.profileId &&
+      (log.profileId === currentProfileId || (canonicalCurrent && log.profileId === canonicalCurrent))
+  );
+  return matchesStaffName || matchesProfileId;
+}
+
+function filterUserAttendanceLogs(
+  raw: PunchLog[],
+  currentStaff?: string,
+  currentProfileId?: string
+): PunchLog[] {
+  const canonicalCurrent = normalizeProfileId(currentProfileId);
+  const matchedProfile = MOCK_STAFF_PROFILES.find(
+    (p) => p.id === currentProfileId || (canonicalCurrent && p.id === canonicalCurrent)
+  );
+  const profileName = matchedProfile?.name?.trim().toLowerCase();
+
+  const myLogs = raw.filter((log) => {
+    const isCompleted = log.status?.toLowerCase() === "completed";
+    const isInstantSameTime = Boolean(log.timeIn && log.timeOut && log.timeIn === log.timeOut);
+    const hasNoRealDuration = !log.duration || log.duration === "—" || log.duration === "-" || log.duration === "00h 00m";
+    if (isCompleted && isInstantSameTime && hasNoRealDuration) {
+      return false;
+    }
+    return matchesProfileOrStaff(log, currentStaff, currentProfileId, profileName, canonicalCurrent);
+  });
+
+  const dedupedMap = new Map<string, PunchLog>();
+  for (const log of myLogs) {
+    const timeInDisplay = formatDisplayTime(log.timeIn, log.date);
+    const staffKey = (log.profileId || log.staff || "").trim().toLowerCase();
+    const key = `${staffKey}_${log.date}_${timeInDisplay}`;
+    const existing = dedupedMap.get(key);
+    if (!existing) {
+      dedupedMap.set(key, log);
+    } else {
+      const logCompleted = log.status?.toLowerCase() === "completed";
+      const existingCompleted = existing.status?.toLowerCase() === "completed";
+      if (logCompleted && !existingCompleted) {
+        dedupedMap.set(key, log);
+      }
+    }
+  }
+  return Array.from(dedupedMap.values());
+}
+
 export function AttendanceHistoryTable({
   initialLogs,
   title = "My Attendance & Shift Log History",
   terminalLabel = "Terminal #01",
-}: AttendanceHistoryTableProps) {
+}: Readonly<AttendanceHistoryTableProps>) {
   const {
     punchLogs: storeLogs,
     isShiftActive,
@@ -94,40 +190,8 @@ export function AttendanceHistoryTable({
 
   const logs = useMemo(() => {
     const raw = storeLogs.length > 0 ? storeLogs : (initialLogs ?? []);
-
-    // Enforce account isolation: only the active staff member's own attendance records are visible
-    const canonicalCurrent = normalizeProfileId(currentProfileId);
-    const matchedProfile = MOCK_STAFF_PROFILES.find(
-      (p) => p.id === currentProfileId || (canonicalCurrent && p.id === canonicalCurrent)
-    );
-    const profileName = matchedProfile?.name?.trim().toLowerCase();
-    const currentName = currentStaff?.trim().toLowerCase();
-
-    const myLogs = raw.filter((log) => {
-      // If neither staff name nor profile ID is set, fallback to raw
-      if (!currentStaff && !currentProfileId) return true;
-
-      const logStaff = log.staff?.trim().toLowerCase();
-      const isCashierLegacy = logStaff === "swift fast-lane cashier";
-      const matchesStaffName = Boolean(
-        logStaff && (
-          (currentName && (logStaff === currentName || (isCashierLegacy && currentName === "mike morales"))) ||
-          (profileName && (logStaff === profileName || (isCashierLegacy && profileName === "mike morales")))
-        )
-      );
-
-      const matchesProfileId = Boolean(
-        currentProfileId &&
-          log.profileId &&
-          (log.profileId === currentProfileId ||
-            (canonicalCurrent && log.profileId === canonicalCurrent))
-      );
-
-      return matchesStaffName || matchesProfileId;
-    });
-
-    // Sort in reverse chronological order (newest date and time on top)
-    return [...myLogs].sort((a, b) => {
+    const filtered = filterUserAttendanceLogs(raw, currentStaff, currentProfileId);
+    return [...filtered].sort((a, b) => {
       if (a.date !== b.date) {
         return b.date.localeCompare(a.date);
       }
@@ -179,6 +243,10 @@ export function AttendanceHistoryTable({
                     (!log.staff || log.staff === "Staff Member" || log.staff === "SWIFT Fast-Lane Cashier"));
                 const displayStaffName = isCashierLog ? (currentStaff || "Mike Morales") : log.staff;
 
+                const displayStatus = resolveDisplayStatus(isActive, log.status);
+                const displayTimeOut = resolveDisplayTimeOut(isActive, log.timeOut, log.date);
+                const displayDuration = resolveDisplayDuration(isActive, formattedTimer, log.duration);
+
                 return (
                   <tr
                     key={log.id || `shift-log-${index}`}
@@ -193,19 +261,19 @@ export function AttendanceHistoryTable({
                       {isActive ? (
                         <span className="text-accent font-semibold">-- Active Shift --</span>
                       ) : (
-                        <span className="text-text-secondary">{formatDisplayTime(log.timeOut, log.date)}</span>
+                        <span className="text-text-secondary">{displayTimeOut}</span>
                       )}
                     </td>
                     <td className="py-3 px-4 font-mono font-bold text-text-primary">
-                      {isActive ? formattedTimer : log.duration}
+                      {displayDuration}
                     </td>
                     <td className="py-3 px-4">
                       <span
                         className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${getStatusBadgeClass(
-                          log.status
+                          displayStatus
                         )}`}
                       >
-                        {log.status === "on_shift" ? "On Shift" : log.status}
+                        {displayStatus}
                       </span>
                     </td>
                   </tr>

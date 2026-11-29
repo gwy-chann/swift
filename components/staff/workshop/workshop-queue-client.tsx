@@ -2,17 +2,30 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Search, UserCheck, Layers, AlertTriangle, CheckCircle2, X } from "lucide-react";
+import {
+  Search,
+  UserCheck,
+  Layers,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  LayoutGrid,
+  List,
+  RefreshCw,
+  Filter,
+} from "lucide-react";
 import type { DetailedWorkOrder, WorkshopQueueSummary } from "@/lib/types/workshop";
 import type { WorkOrderStatus } from "@/lib/types/service";
+import type { OnShiftMechanic } from "@/lib/workshop/intake-dispatch-contracts";
 import { usePunchStore } from "@/lib/store/punch-store";
 import {
   fetchWorkshopOrdersAction,
   updateWorkshopOrderStatusAction,
   claimWorkOrderAction,
   assignMechanicAction,
+  fetchOnShiftMechanicsAction,
 } from "@/lib/workshop/workshop-actions";
-import { DANTE_REYES_PROFILE_ID } from "@/lib/workshop/workshop-mock-data";
+import { DANTE_REYES_PROFILE_ID, MOCK_SERVICE_BAYS } from "@/lib/workshop/workshop-mock-data";
 import { WorkshopQueueHeader } from "./workshop-queue-header";
 import { WorkOrderCard } from "./work-order-card";
 import { WorkOrderDetailDrawer } from "./work-order-detail-drawer";
@@ -23,13 +36,13 @@ const STATUS_FILTER_LABELS: Record<string, string> = {
   ALL: "All States",
   "IN PROGRESS": "In Progress",
   PENDING_PARTS: "Waiting Parts",
-  COMPLETED: "Completed",
   QUEUED: "Queued",
-  CANCELLED: "Cancelled",
+  COMPLETED: "Completed",
 };
 
 interface WorkshopQueueClientProps {
   initialOrders: DetailedWorkOrder[];
+  availableMechanics?: OnShiftMechanic[];
   isAdmin?: boolean;
 }
 
@@ -40,8 +53,16 @@ function isOrderForMechanic(
   currentProfileId?: string
 ): boolean {
   if (order.mechanicId && order.mechanicId === currentMechanicId) return true;
-  if (Boolean(order.mechanicName) && Boolean(mechanicName) && order.mechanicName?.toLowerCase().trim() === mechanicName?.toLowerCase().trim()) return true;
-  if (!currentProfileId && Boolean(order.mechanicName?.toLowerCase().includes("dante"))) return true;
+  if (
+    Boolean(order.mechanicName) &&
+    Boolean(mechanicName) &&
+    order.mechanicName?.toLowerCase().trim() === mechanicName?.toLowerCase().trim()
+  ) {
+    return true;
+  }
+  if (!currentProfileId && Boolean(order.mechanicName?.toLowerCase().includes("dante"))) {
+    return true;
+  }
   return false;
 }
 
@@ -75,14 +96,19 @@ function matchesSearch(order: DetailedWorkOrder, query: string): boolean {
 
 export function WorkshopQueueClient({
   initialOrders,
+  availableMechanics = [],
   isAdmin: propIsAdmin,
 }: Readonly<WorkshopQueueClientProps>) {
   const [orders, setOrders] = useState<DetailedWorkOrder[]>(initialOrders);
+  const [liveMechanics, setLiveMechanics] = useState<OnShiftMechanic[]>(availableMechanics);
   const [activeTab, setActiveTab] = useState<"my-jobs" | "all-bays">("my-jobs");
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | WorkOrderStatus>("ALL");
+  const [selectedBay, setSelectedBay] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: "error" | "success" } | null>(null);
 
   const { currentStaff, currentStaffRole, isShiftActive, shiftStatus, currentProfileId } = usePunchStore();
@@ -91,20 +117,41 @@ export function WorkshopQueueClient({
   const mechanicName = currentStaff || "Dante Reyes";
   const currentMechanicId = currentProfileId || DANTE_REYES_PROFILE_ID;
 
+  // Selected Order for Slide-over Drawer
   const selectedOrder = useMemo(() => {
     if (!selectedOrderId) return null;
     return orders.find((o) => o.id === selectedOrderId || o.orderNumber === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
 
+  // Dynamic bays list
+  const baysList = useMemo(() => {
+    const list: { id: string; name: string }[] = [...MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }))];
+    orders.forEach((item) => {
+      if (item.bayName && !list.some((b) => b.name === item.bayName)) {
+        list.push({ id: item.bayId || item.bayName, name: item.bayName });
+      }
+    });
+    return list;
+  }, [orders]);
+
   // Refresh Queue from Server
   const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
     try {
-      const res = await fetchWorkshopOrdersAction();
+      const [res, mechs] = await Promise.all([
+        fetchWorkshopOrdersAction(),
+        fetchOnShiftMechanicsAction(),
+      ]);
       if (res.success && res.data) {
         setOrders(res.data);
       }
+      if (mechs.success && mechs.data) {
+        setLiveMechanics(mechs.data);
+      }
     } catch (err) {
       console.error("[Workshop Queue] Failed to refresh queue:", err);
+    } finally {
+      setIsRefreshing(false);
     }
   }, []);
 
@@ -169,7 +216,7 @@ export function WorkshopQueueClient({
           });
         }
 
-        // Auto-provisioned work order inserted via POS bridge (SIAA-100 / SIAA-101)
+        // Auto-provisioned work order inserted via POS bridge
         const newOrder: DetailedWorkOrder = {
           id: payload.id,
           orderNumber: payload.order_number,
@@ -207,11 +254,15 @@ export function WorkshopQueueClient({
 
   // Calculate Summary KPIs
   const summary: WorkshopQueueSummary = useMemo(() => {
-    const activeJobs = orders.filter((o) => o.status === "IN PROGRESS" || o.status === "QUEUED" || o.status === "PENDING_PARTS");
+    const activeJobs = orders.filter(
+      (o) => o.status === "IN PROGRESS" || o.status === "QUEUED" || o.status === "PENDING_PARTS"
+    );
     const myJobs = activeJobs.filter(
       (o) =>
         (o.mechanicId && o.mechanicId === currentMechanicId) ||
-        (Boolean(o.mechanicName) && Boolean(mechanicName) && o.mechanicName?.toLowerCase().trim() === mechanicName.toLowerCase().trim()) ||
+        (Boolean(o.mechanicName) &&
+          Boolean(mechanicName) &&
+          o.mechanicName?.toLowerCase().trim() === mechanicName.toLowerCase().trim()) ||
         (!currentProfileId && Boolean(o.mechanicName?.toLowerCase().includes("dante")))
     );
     const pendingParts = orders.filter((o) => o.status === "PENDING_PARTS");
@@ -228,7 +279,7 @@ export function WorkshopQueueClient({
     };
   }, [orders, currentMechanicId, mechanicName, currentProfileId]);
 
-  // Filter Orders based on Tab, Status, and Search Query
+  // Filter Orders based on Tab, Status, Bay, and Search Query
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       if (activeTab === "my-jobs" && !isOrderForMechanic(order, currentMechanicId, mechanicName, currentProfileId)) {
@@ -237,9 +288,12 @@ export function WorkshopQueueClient({
       if (!matchesStatus(order.status, selectedStatus, currentStaffRole, isAdmin, activeTab)) {
         return false;
       }
+      if (selectedBay !== "ALL" && order.bayName !== selectedBay && order.bayId !== selectedBay) {
+        return false;
+      }
       return matchesSearch(order, searchQuery);
     });
-  }, [orders, activeTab, selectedStatus, searchQuery, currentMechanicId, currentProfileId, mechanicName, currentStaffRole, isAdmin]);
+  }, [orders, activeTab, selectedStatus, selectedBay, searchQuery, currentMechanicId, currentProfileId, mechanicName, currentStaffRole, isAdmin]);
 
   // Atomic Status Transition Handler
   async function handleStatusChange(orderId: string, newStatus: WorkOrderStatus) {
@@ -299,7 +353,7 @@ export function WorkshopQueueClient({
     }
   }
 
-  // Admin Assign Mechanic Handler (SIAA-101 Scenario 3)
+  // Admin Assign Mechanic Handler
   const handleAssignMechanic = useCallback(
     async (orderId: string, mechId: string, mechName: string) => {
       if (!isTimedIn) {
@@ -316,6 +370,10 @@ export function WorkshopQueueClient({
           setOrders((prev) =>
             prev.map((ord) => (ord.id === orderId || ord.orderNumber === orderId ? res.data! : ord))
           );
+          setToastMessage({
+            text: `Successfully assigned to ${mechName}.`,
+            type: "success",
+          });
         }
       } catch (err) {
         console.error("[Workshop Queue] Failed to assign mechanic:", err);
@@ -340,7 +398,6 @@ export function WorkshopQueueClient({
     const prevOrders = [...orders];
     const now = new Date().toISOString();
 
-    // Optimistic UI update: immediately assign to current mechanic & set status to IN PROGRESS
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId || ord.orderNumber === orderId) {
@@ -371,7 +428,7 @@ export function WorkshopQueueClient({
           )
         );
         setToastMessage({
-          text: `Job ${res.data.orderNumber} successfully claimed! You can now view it under "My Active Jobs".`,
+          text: `Job ${res.data.orderNumber} successfully claimed!`,
           type: "success",
         });
       } else {
@@ -395,10 +452,10 @@ export function WorkshopQueueClient({
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="space-y-6">
       {/* Off-Shift Attendance Guard Banner */}
       {!isTimedIn && (
-        <div className="mb-4 p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
             <span>
@@ -417,7 +474,7 @@ export function WorkshopQueueClient({
       {/* Action Toast Alert Notification */}
       {toastMessage && (
         <div
-          className={`mb-4 p-3 rounded-xl shadow-xs flex items-center justify-between text-xs animate-in fade-in ${
+          className={`p-3 rounded-xl shadow-xs flex items-center justify-between text-xs animate-in fade-in ${
             toastMessage.type === "success"
               ? "bg-success-light border border-success/30 text-success"
               : "bg-danger-light border border-danger/30 text-danger"
@@ -442,90 +499,189 @@ export function WorkshopQueueClient({
         </div>
       )}
 
-      {/* Controls Bar: Search (Left, Flex-1) & View Tabs (Right) Inside Card - Matches Pic 1 */}
-      <div className="p-3 sm:p-4 bg-bg-surface border border-border rounded-xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mb-5">
-        {/* Search Bar - Stretches across available space */}
-        <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search plate, vehicle, or job #..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-bg-input border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg text-text-primary placeholder:text-text-muted outline-hidden transition-colors"
-          />
+      {/* Modern Filter & Search Bar - Styled to Match the UI */}
+      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 shadow-xs space-y-4">
+        {/* Top Row: Search Input & Switchers */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by license plate, model, customer, chassis #..."
+              className="w-full pl-9 pr-8 py-2 rounded-lg bg-bg-base border border-border-subtle text-sm text-text-primary placeholder:text-text-muted focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Results count, view switcher, and refresh */}
+          <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+            <span className="text-xs font-medium text-text-muted whitespace-nowrap">
+              Showing <strong className="text-text-primary">{filteredOrders.length}</strong> jobs
+            </span>
+
+            <div className="flex items-center p-0.5 rounded-lg border border-border-subtle bg-bg-base">
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                className={`p-1.5 px-2 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                  viewMode === "grid"
+                    ? "bg-bg-surface text-primary shadow-xs"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+                title="Cards View"
+              >
+                <LayoutGrid className="w-4 h-4" />
+                <span className="hidden md:inline">Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                className={`p-1.5 px-2 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                  viewMode === "table"
+                    ? "bg-bg-surface text-primary shadow-xs"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+                title="Table View"
+              >
+                <List className="w-4 h-4" />
+                <span className="hidden md:inline">Table</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="p-1.5 px-2 rounded-lg border border-border-subtle bg-bg-base hover:bg-bg-hover text-xs font-semibold text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Refresh Queue"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : ""}`} />
+              <span className="hidden md:inline">Refresh</span>
+            </button>
+          </div>
         </div>
 
-        {/* Segment Tabs: My Active Jobs vs Workshop Bay Queue - Right Side */}
-        <div className="flex items-center gap-1.5 p-1 bg-bg-surface border border-border rounded-lg shadow-xs shrink-0 self-stretch sm:self-auto justify-center">
-          <button
-            type="button"
-            onClick={() => setActiveTab("my-jobs")}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "my-jobs"
-                ? "bg-primary text-white shadow-xs"
-                : "text-text-secondary hover:text-text-primary hover:bg-bg-hover"
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>My Active Jobs</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
-                activeTab === "my-jobs" ? "bg-white/20 text-white" : "bg-bg-base text-text-muted"
-              }`}
-            >
-              {summary.myJobsCount}
-            </span>
-          </button>
+        {/* Bottom Row: My Active Jobs vs Workshop Bay Queue Tabs & Status Pills */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pt-3 border-t border-border-subtle/60">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* User's Original Tab Buttons: My Active Jobs vs Workshop Bay Queue */}
+            <div className="flex items-center p-0.5 rounded-lg border border-border-subtle bg-bg-base shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab("my-jobs")}
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "my-jobs"
+                    ? "bg-primary text-white shadow-xs"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>My Active Jobs</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    activeTab === "my-jobs" ? "bg-white/20 text-white" : "bg-bg-surface text-text-muted border border-border-subtle"
+                  }`}
+                >
+                  {summary.myJobsCount}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("all-bays")}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "all-bays"
-                ? "bg-primary text-white shadow-xs"
-                : "text-text-secondary hover:text-text-primary hover:bg-bg-hover"
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Workshop Bay Queue</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
-                activeTab === "all-bays" ? "bg-white/20 text-white" : "bg-bg-base text-text-muted"
-              }`}
+              <button
+                type="button"
+                onClick={() => setActiveTab("all-bays")}
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "all-bays"
+                    ? "bg-primary text-white shadow-xs"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Workshop Bay Queue</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    activeTab === "all-bays" ? "bg-white/20 text-white" : "bg-bg-surface text-text-muted border border-border-subtle"
+                  }`}
+                >
+                  {currentStaffRole === "mechanic" || !isAdmin ? summary.activeJobsCount : orders.length}
+                </span>
+              </button>
+            </div>
+
+            {/* User's Original Status Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {(["ALL", "IN PROGRESS", "PENDING_PARTS", "QUEUED", "COMPLETED"] as const).map((st) => {
+                const isActive = selectedStatus === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setSelectedStatus(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                      isActive
+                        ? "bg-secondary text-white shadow-xs"
+                        : "bg-bg-base text-text-secondary hover:text-text-primary border border-border-subtle hover:bg-bg-hover"
+                    }`}
+                  >
+                    {STATUS_FILTER_LABELS[st] || st}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Bay Selector */}
+          <div className="flex items-center gap-2 self-start lg:self-auto shrink-0">
+            <Filter className="w-3.5 h-3.5 text-text-muted hidden sm:inline" />
+            <select
+              value={selectedBay}
+              onChange={(e) => setSelectedBay(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg bg-bg-base border border-border-subtle text-xs text-text-primary focus:outline-hidden focus:border-primary cursor-pointer"
             >
-              {currentStaffRole === "mechanic" || !isAdmin ? summary.activeJobsCount : orders.length}
-            </span>
-          </button>
+              <option value="ALL">All Workshop Bays</option>
+              {baysList.map((bay) => (
+                <option key={bay.id} value={bay.name}>
+                  {bay.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* KPI Cards Bar */}
+      {/* User's 4 KPIs in the modern UI Card Style */}
       <WorkshopQueueHeader summary={summary} />
 
-      {/* Status Filter Pills Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-5 text-xs">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted mr-1">Status:</span>
+      {/* Main View: Grid of Cards vs Table View */}
+      {filteredOrders.length === 0 && (
+        <WorkshopEmptyState
+          tab={activeTab}
+          statusFilter={selectedStatus}
+          onResetFilters={() => {
+            setSelectedStatus("ALL");
+            setSelectedBay("ALL");
+            setSearchQuery("");
+          }}
+          onSwitchToAllBays={() => {
+            setActiveTab("all-bays");
+            setSelectedStatus("ALL");
+            setSelectedBay("ALL");
+          }}
+        />
+      )}
 
-        {(["ALL", "QUEUED", "IN PROGRESS", "PENDING_PARTS", "COMPLETED"] as const).map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setSelectedStatus(st)}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              selectedStatus === st
-                ? "bg-secondary text-white shadow-xs"
-                : "bg-bg-surface border border-border text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-            }`}
-          >
-            {STATUS_FILTER_LABELS[st] || st}
-          </button>
-        ))}
-      </div>
-
-      {/* Work Orders Grid */}
-      {filteredOrders.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {filteredOrders.length > 0 && viewMode === "grid" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredOrders.map((order) => (
             <WorkOrderCard
               key={order.id}
@@ -539,19 +695,83 @@ export function WorkshopQueueClient({
             />
           ))}
         </div>
-      ) : (
-        <WorkshopEmptyState
-          tab={activeTab}
-          statusFilter={selectedStatus}
-          onResetFilters={() => {
-            setSelectedStatus("ALL");
-            setSearchQuery("");
-          }}
-          onSwitchToAllBays={() => {
-            setActiveTab("all-bays");
-            setSelectedStatus("ALL");
-          }}
-        />
+      )}
+
+      {filteredOrders.length > 0 && viewMode !== "grid" && (
+        <div className="bg-bg-surface border border-border-subtle rounded-xl shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-bg-base/80 border-b border-border-subtle text-xs font-bold text-text-muted uppercase tracking-wider">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Vehicle / Plate</th>
+                  <th scope="col" className="px-4 py-3">Customer</th>
+                  <th scope="col" className="px-4 py-3">Service & Bay</th>
+                  <th scope="col" className="px-4 py-3">Mechanic</th>
+                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle/60">
+                {filteredOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    onClick={() => setSelectedOrderId(order.id)}
+                    className="hover:bg-bg-base/50 transition-colors cursor-pointer group"
+                  >
+                    <td className="px-4 py-3.5">
+                      <div className="font-bold text-text-primary group-hover:text-primary transition-colors">
+                        {order.plateNumber}
+                      </div>
+                      <div className="text-xs text-text-muted">{order.vehicleModel}</div>
+                      <div className="text-[10px] font-mono text-text-muted">{order.orderNumber}</div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-semibold text-text-primary">{order.customerName}</div>
+                      <div className="text-xs text-text-muted">{order.customerPhone || "N/A"}</div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-medium text-text-primary line-clamp-1">{order.serviceName}</div>
+                      <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-medium bg-bg-base border border-border-subtle text-text-secondary">
+                        {order.bayName || "Unassigned Bay"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {order.mechanicName ? (
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px]">
+                            {order.mechanicName.charAt(0)}
+                          </div>
+                          <span className="font-semibold text-text-primary text-xs">{order.mechanicName}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                          Unassigned
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-bg-base border border-border-subtle text-text-primary">
+                        {STATUS_FILTER_LABELS[order.status] || order.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedOrderId(order.id);
+                        }}
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold bg-bg-base hover:bg-bg-hover text-text-primary border border-border-subtle cursor-pointer"
+                      >
+                        Inspect
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {/* Inspect Work Order Detail Slide-Over Drawer */}
@@ -563,6 +783,7 @@ export function WorkshopQueueClient({
         isUpdating={isUpdating}
         isAdmin={isAdmin}
         isTimedIn={isTimedIn}
+        availableMechanics={liveMechanics}
         onAssignMechanic={handleAssignMechanic}
       />
     </div>
