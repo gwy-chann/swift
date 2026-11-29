@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldAlert, X, Lock, ArrowRight, AlertCircle, KeyRound } from "lucide-react";
+import { ShieldAlert, Lock, ArrowRight, AlertCircle, KeyRound } from "lucide-react";
 import { verifyAdminElevationAction } from "@/lib/staff/actions";
 
 interface AdminSwitchModalProps {
@@ -123,15 +123,6 @@ export function AdminSwitchModal({
               <p className="text-[11px] text-text-muted">Master Elevation Guard</p>
             </div>
           </div>
-          <button
-            type="button"
-            id="btnCloseElevationModal"
-            onClick={handleDismiss}
-            aria-label="Close modal"
-            className="w-7 h-7 rounded-md flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Form Body */}

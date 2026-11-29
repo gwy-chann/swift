@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, UserPlus, Check, AlertCircle, KeyRound, Hash } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { UserPlus, Check, AlertCircle, KeyRound, Hash } from "lucide-react";
 import type { StaffUserSummary } from "@/specs/030-supabase-rbac-extension-granular-permission-flags/contracts/rbac-permissions.contract";
 import { provisionStaffUserAction } from "@/lib/admin/user-actions";
 
@@ -27,6 +27,17 @@ export function AddStaffModal({ isOpen, onClose, onStaffAdded }: Readonly<AddSta
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -116,14 +127,6 @@ export function AddStaffModal({ isOpen, onClose, onStaffAdded }: Readonly<AddSta
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-bg-hover transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Modal Form */}

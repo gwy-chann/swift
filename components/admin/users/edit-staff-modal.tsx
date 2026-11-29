@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, UserCheck, AlertCircle } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { UserCheck, AlertCircle } from "lucide-react";
 import type { DbUserRole, StaffPermissions } from "@/lib/types/auth";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/types/auth";
 import type { StaffUserSummary } from "@/specs/031-user-account-provisioning-rbac-management/contracts/user-management.contract";
@@ -58,6 +58,16 @@ function EditStaffModalDialog({
   });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const handleRoleChange = (selectedRole: DbUserRole) => {
     setRole(selectedRole);
@@ -134,14 +144,6 @@ function EditStaffModalDialog({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Modal Body Form */}
