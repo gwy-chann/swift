@@ -40,6 +40,19 @@ export interface CartStoreState {
 // Cart initially starts empty for staff POS operations
 const INITIAL_CART_ITEMS: CartItem[] = [];
 
+const DEFAULT_SERVER_CART_STATE: CartStoreState = Object.freeze({
+  items: INITIAL_CART_ITEMS,
+  pricingMode: 'retail',
+  discountRate: 0,
+  discountType: 'none',
+  totals: calculateCartTotals(INITIAL_CART_ITEMS, 0, 'none'),
+  isProcessingCheckout: false,
+  isPaymentModalOpen: false,
+  isReceiptModalOpen: false,
+  activeReceiptData: null,
+  lastCheckoutError: null
+});
+
 function formatServiceDuration(duration: string | number | undefined): string {
   if (typeof duration === 'string') {
     return duration;
@@ -152,6 +165,7 @@ function savePersistedCart(state: {
 
 export class CartStore {
   private state: CartStoreState;
+  private readonly serverSnapshot: CartStoreState = DEFAULT_SERVER_CART_STATE;
   private readonly listeners = new Set<() => void>();
 
   constructor() {
@@ -203,6 +217,10 @@ export class CartStore {
 
   public getState = (): CartStoreState => {
     return this.state;
+  };
+
+  public getServerSnapshot = (): CartStoreState => {
+    return this.serverSnapshot;
   };
 
   public subscribe = (listener: () => void): (() => void) => {
@@ -720,12 +738,11 @@ export type UseCartStoreState = CartStoreState & {
 let cachedUseCartStoreState: UseCartStoreState | null = null;
 let lastCartStateRef: CartStoreState | null = null;
 
-function getCachedUseCartStoreState(): UseCartStoreState {
-  const currentState = cartStore.getState();
-  if (!cachedUseCartStoreState || lastCartStateRef !== currentState) {
-    lastCartStateRef = currentState;
+function getCachedUseCartStoreState(state: CartStoreState): UseCartStoreState {
+  if (!cachedUseCartStoreState || lastCartStateRef !== state) {
+    lastCartStateRef = state;
     cachedUseCartStoreState = {
-      ...currentState,
+      ...state,
       addItem: cartStore.addItem,
       addPart: cartStore.addPart,
       addService: cartStore.addService,
@@ -747,15 +764,16 @@ function getCachedUseCartStoreState(): UseCartStoreState {
 }
 
 export function useCartStore(): UseCartStoreState {
-  useSyncExternalStore(
+  const state = useSyncExternalStore(
     cartStore.subscribe,
     cartStore.getState,
-    cartStore.getState
+    cartStore.getServerSnapshot
   );
 
-  return getCachedUseCartStoreState();
+  return getCachedUseCartStoreState(state);
 }
 
-useCartStore.getState = getCachedUseCartStoreState;
+useCartStore.getState = (): UseCartStoreState => getCachedUseCartStoreState(cartStore.getState());
 useCartStore.subscribe = cartStore.subscribe;
+useCartStore.getServerSnapshot = cartStore.getServerSnapshot;
 

@@ -226,11 +226,15 @@ export async function logSecurityEventAction(
     const supabase = await createClient();
 
     // Call stored procedure RPC public.log_security_event
+    const rpcMetadata = {
+      ...metadata,
+      ...(userEmail ? { user_email: userEmail } : {}),
+    };
     const { data: rpcId, error: rpcError } = await supabase.rpc('log_security_event', {
       p_action: action,
       p_severity: severity,
       p_terminal_ip: terminalIp ?? null,
-      p_metadata: metadata ?? {},
+      p_metadata: rpcMetadata,
     });
 
     if (!rpcError && rpcId) {
@@ -242,6 +246,9 @@ export async function logSecurityEventAction(
 
       if (row) {
         const created = mapDbSecurityAuditLog(row as DbSecurityAuditLog);
+        if (userEmail && (!created.userEmail || created.userEmail === 'system@swift.local')) {
+          created.userEmail = userEmail;
+        }
         memoryAuditLogs.unshift(created);
         await safeRevalidatePaths();
         return { success: true, data: created };

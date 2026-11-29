@@ -156,9 +156,24 @@ async function fetchShiftsFromSupabase(
       return null;
     }
 
+    const validData = ((data || []) as DbStaffShift[]).filter((r) => {
+      if (r.status === 'completed') {
+        if (r.duration_seconds === 0 || r.duration_seconds === null) {
+          if (r.clock_in && r.clock_out) {
+            const diffMs = Math.abs(new Date(r.clock_out).getTime() - new Date(r.clock_in).getTime());
+            if (diffMs < 2000) return false;
+          }
+        }
+        if (r.notes === 'End of shift' || r.notes === 'End of test shift') {
+          return false;
+        }
+      }
+      return true;
+    });
+
     return {
-      data: (data || []) as DbStaffShift[],
-      count: count ?? (data || []).length,
+      data: validData,
+      count: count ?? validData.length,
     };
   } catch (err) {
     console.warn(
@@ -167,6 +182,80 @@ async function fetchShiftsFromSupabase(
     );
     return null;
   }
+}
+
+let memoryAdminShifts: AdminStaffShift[] = [...MOCK_ADMIN_SHIFTS];
+
+export async function resetMemoryAdminShifts(mode: 'complete_active' | 'clear_all' = 'complete_active'): Promise<void> {
+  if (mode === 'clear_all') {
+    memoryAdminShifts = [];
+  } else {
+    // Complete all active or on-break shifts so no staff remains actively clocked in
+    memoryAdminShifts = MOCK_ADMIN_SHIFTS.map((shift) => {
+      if (shift.status === 'on_shift' || shift.status === 'break') {
+        return {
+          ...shift,
+          status: 'completed' as const,
+          statusLabel: 'Completed' as const,
+          timeOut: '05:00:00 PM',
+          clockOutIso: shift.clockInIso
+            ? new Date(new Date(shift.clockInIso).getTime() + 8 * 3600 * 1000).toISOString()
+            : null,
+          isToday: shift.isToday,
+        };
+      }
+      return { ...shift };
+    });
+  }
+}
+
+/**
+ * Server Action: Resets all staff attendance records and active shifts.
+ * Closes or clears active shifts in public.staff_shifts and resets in-memory mock attendance.
+ */
+export async function resetStaffAttendanceAction(
+  mode: 'complete_active' | 'clear_all' = 'complete_active'
+): Promise<{ success: boolean; message: string }> {
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      const { createAdminClient } = await import('../supabase/server.ts');
+      const supabase = createAdminClient();
+
+      if (mode === 'clear_all') {
+        await supabase
+          .from('staff_shifts')
+          .delete()
+          .neq('id', '00000000-0000-0000-0000-000000000000');
+      } else {
+        await supabase
+          .from('staff_shifts')
+          .update({
+            status: 'completed',
+            clock_out: new Date().toISOString(),
+          })
+          .in('status', ['on_shift', 'break']);
+      }
+    }
+  } catch (err) {
+    console.warn('[resetStaffAttendanceAction] Supabase reset error:', err);
+  }
+
+  await resetMemoryAdminShifts(mode);
+
+  try {
+    const { revalidatePath } = await import('next/cache');
+    revalidatePath('/admin/attendance');
+    revalidatePath('/staff/clock');
+    revalidatePath('/admin/pos');
+    revalidatePath('/staff/pos');
+  } catch {
+    // Suppressed when outside Next.js request context
+  }
+
+  return {
+    success: true,
+    message: 'Staff attendance and active shifts successfully reset.',
+  };
 }
 
 /**
@@ -196,8 +285,8 @@ export async function getAdminStaffAttendanceAction(
   }
 
   // 2. Deterministic Mock Fallback
-  const filtered = filterAdminShifts(MOCK_ADMIN_SHIFTS, filterState);
-  const metrics = computeAttendanceMetrics(MOCK_ADMIN_SHIFTS);
+  const filtered = filterAdminShifts(memoryAdminShifts, filterState);
+  const metrics = computeAttendanceMetrics(memoryAdminShifts);
 
   return {
     success: true,

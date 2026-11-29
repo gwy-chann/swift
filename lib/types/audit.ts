@@ -67,15 +67,28 @@ export interface AuditActionResult<T> {
  * Translates a raw database security audit row into the domain SecurityAuditLog entity.
  */
 export function mapDbSecurityAuditLog(row: DbSecurityAuditLog): SecurityAuditLog {
+  const meta = typeof row.metadata === 'object' && row.metadata !== null ? (row.metadata as Record<string, unknown>) : {};
+  let resolvedEmail = row.user_email || 'system@swift.local';
+
+  if (resolvedEmail === 'system@swift.local') {
+    if (typeof meta.userName === 'string') {
+      resolvedEmail = meta.userName;
+    } else if (typeof meta.userEmail === 'string') {
+      resolvedEmail = meta.userEmail;
+    } else if (typeof meta.user_email === 'string') {
+      resolvedEmail = meta.user_email;
+    }
+  }
+
   return {
     id: row.id,
     timestamp: row.timestamp,
     userId: row.user_id,
-    userEmail: row.user_email,
+    userEmail: resolvedEmail,
     action: row.action,
     severity: row.severity,
     terminalIp: row.terminal_ip,
-    metadata: typeof row.metadata === 'object' && row.metadata !== null ? (row.metadata as Record<string, unknown>) : {},
+    metadata: meta,
     createdAt: row.created_at,
   };
 }

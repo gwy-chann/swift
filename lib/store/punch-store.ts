@@ -6,11 +6,13 @@ import { MOCK_PUNCH_LOGS } from '../mock-data/index.ts';
 import { MOCK_STAFF_PROFILES } from '../mock-data/users.ts';
 import type { StaffPermissions } from '../types/auth.ts';
 import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_STAFF_PERMISSIONS } from '../types/auth.ts';
+import { normalizeProfileId } from '../staff/constants.ts';
 import { ShiftRpcError, SHIFT_RPC_ERROR_CODES, formatDurationToHoursMinutes } from '../contracts/punch-clock-rpcs.ts';
 import {
   SWIFT_STORAGE_KEYS,
   type QueuedPunchAction,
   type ActiveShiftCacheItem,
+  type StoredStaffSessionItem,
   type StoredStaffShiftState,
   type OfflineSyncResult,
 } from '../contracts/offline-shift-sync.ts';
@@ -358,6 +360,18 @@ export class PunchStore {
     initialLogs: PunchLog[]
   ): PunchStoreState {
     const storage = getStorage();
+    if (typeof window !== 'undefined' && storage) {
+      // In the browser: Do not store or read attendance data from local storage.
+      // Purge legacy storage cache so timesheets are sourced authoritatively from the backend database.
+      try {
+        storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
+        storage.removeItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
+      } catch {
+        // Ignore
+      }
+      return this.createDefaultState(defaultStaff, defaultProfileId, initialLogs);
+    }
+
     if (storage) {
       const fromStored = this.tryLoadStoredState(
         storage,
@@ -597,6 +611,33 @@ export class PunchStore {
     this.notify();
   };
 
+  public resetAllStaffAttendance = (): void => {
+    const updatedSessions: Record<string, StoredStaffSessionItem> = {};
+    for (const [id, session] of Object.entries(this.state.staffSessions)) {
+      updatedSessions[id] = {
+        ...session,
+        isShiftActive: false,
+        activeShiftId: null,
+        shiftStatus: 'idle',
+        shiftSeconds: 0,
+      };
+    }
+
+    this.state = {
+      ...this.state,
+      isShiftActive: false,
+      activeShiftId: null,
+      shiftStatus: 'idle',
+      shiftSeconds: 0,
+      staffSessions: updatedSessions,
+      lastError: null,
+    };
+
+    this.clearActiveShiftFromStorage();
+    this.persistFullStateToStorage();
+    this.notify();
+  };
+
   public updateStaffPermissions = (profileId: string, permissions: StaffPermissions): void => {
     const isCurrent = profileId === this.state.currentProfileId;
     const existing = this.state.staffSessions[profileId];
@@ -692,6 +733,14 @@ export class PunchStore {
   }): void {
     const storage = getStorage();
     if (!storage) return;
+    if (typeof window !== 'undefined') {
+      try {
+        storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
     try {
       if (data.status === 'completed' || data.status === 'idle') {
         storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
@@ -708,15 +757,7 @@ export class PunchStore {
     if (!storage) return;
     try {
       storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
-      const stored = storage.getItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
-      if (stored) {
-        const parsed = JSON.parse(stored) as StoredStaffShiftState;
-        parsed.isShiftActive = false;
-        parsed.activeShiftId = null;
-        parsed.shiftStatus = 'completed';
-        parsed.activeShift = null;
-        storage.setItem(SWIFT_STORAGE_KEYS.SHIFT_STATE, JSON.stringify(parsed));
-      }
+      storage.removeItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
     } catch {
       // Ignore
     }
@@ -725,6 +766,19 @@ export class PunchStore {
   private persistFullStateToStorage(): void {
     const storage = getStorage();
     if (!storage) return;
+
+    if (typeof window !== 'undefined') {
+      // In the browser: Do not put attendance data in local storage.
+      // Shifts are stored properly in the backend database (Supabase PostgreSQL).
+      try {
+        storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
+        storage.removeItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+
     try {
       const currentSession = this.state.staffSessions[this.state.currentProfileId];
       const activeShiftId = this.state.activeShiftId || currentSession?.activeShiftId || null;
@@ -864,6 +918,19 @@ export class PunchStore {
   public rehydrateFromStorage = (): void => {
     const storage = getStorage();
     if (!storage) return;
+
+    if (typeof window !== 'undefined') {
+      // In the browser: Do not read attendance data from local storage.
+      // Purge legacy storage cache so timesheets are sourced authoritatively from the backend database.
+      try {
+        storage.removeItem(SWIFT_STORAGE_KEYS.LEGACY_ACTIVE_SHIFT);
+        storage.removeItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+
     try {
       const stored = storage.getItem(SWIFT_STORAGE_KEYS.SHIFT_STATE);
       if (stored) {
@@ -1041,9 +1108,17 @@ export class PunchStore {
           },
     };
 
+    const updatedLogs = this.state.punchLogs.map((l, idx) => {
+      if ((idx === 0 || l.timeOut === '-- Active Shift --') && l.id?.startsWith('PUNCH-')) {
+        return { ...l, id: shiftId };
+      }
+      return l;
+    });
+
     this.state = {
       ...this.state,
       activeShiftId: targetProfileId === this.state.currentProfileId ? shiftId : this.state.activeShiftId,
+      punchLogs: updatedLogs,
       staffSessions: updatedSessions,
     };
 
@@ -1112,7 +1187,28 @@ export class PunchStore {
       terminal: terminalId,
     };
 
-    const updatedLogs = [newLog, ...this.state.punchLogs];
+    // Auto-close any unclosed older shifts for this staff member so multiple shifts don't linger as "On Shift"
+    const closedPriorLogs = this.state.punchLogs.map((log) => {
+      const matchesPerson =
+        (log.profileId && (log.profileId === targetProfileId || normalizeProfileId(log.profileId) === normalizeProfileId(targetProfileId))) ||
+        (log.staff && log.staff.trim().toLowerCase() === targetStaff.trim().toLowerCase());
+      const isOpen =
+        log.status === 'On Shift' ||
+        log.status === 'Break' ||
+        log.status === 'on_shift' ||
+        log.status === 'break' ||
+        log.timeOut === '-- Active Shift --';
+      if (matchesPerson && isOpen) {
+        return {
+          ...log,
+          timeOut: log.timeOut === '-- Active Shift --' ? '—' : log.timeOut,
+          status: 'Completed' as const,
+        };
+      }
+      return log;
+    });
+
+    const updatedLogs = [newLog, ...closedPriorLogs];
 
     const updatedSession: StaffMemberShiftState = {
       isShiftActive: true,
@@ -1291,14 +1387,13 @@ export class PunchStore {
     let matched = false;
     const updatedLogs = this.state.punchLogs.map((log, index) => {
       const isTarget = targetId
-        ? log.id === targetId
+        ? log.id === targetId || log.timeOut === '-- Active Shift --'
         : index === 0 ||
           log.timeOut === '-- Active Shift --' ||
           log.status === 'On Shift' ||
           log.status === 'Break';
 
       if (
-        !matched &&
         isTarget &&
         (log.status === 'On Shift' ||
           log.status === 'Break' ||
@@ -1380,22 +1475,66 @@ export class PunchStore {
     this.notify();
   };
 
-  private mergeRecentLogs(current: PunchLog[], recent?: PunchLog[]): PunchLog[] {
-    const sanitizeLog = (l: PunchLog): PunchLog => {
-      if (l.staff === 'SWIFT Fast-Lane Cashier') {
-        return { ...l, staff: 'Mike Morales' };
+  private isPhantomLog(l: PunchLog): boolean {
+    const isCompleted = l.status?.toLowerCase() === 'completed';
+    const isInstantSameTime = Boolean(l.timeIn && l.timeOut && l.timeIn === l.timeOut);
+    const hasNoRealDuration = !l.duration || l.duration === '—' || l.duration === '-' || l.duration === '00h 00m';
+    return isCompleted && isInstantSameTime && hasNoRealDuration;
+  }
+
+  private sanitizePunchLog(l: PunchLog): PunchLog {
+    if (l.staff === 'SWIFT Fast-Lane Cashier') {
+      return { ...l, staff: 'Mike Morales' };
+    }
+    return l;
+  }
+
+  private getShiftCompositeKey(l: PunchLog): string {
+    return `${(l.profileId || l.staff || '').trim().toLowerCase()}_${l.date}_${l.timeIn}`;
+  }
+
+  private deduplicateMergedShiftLogs(merged: PunchLog[]): PunchLog[] {
+    const deduped: PunchLog[] = [];
+    const dedupedKeys = new Map<string, number>();
+    for (const item of merged) {
+      const k = this.getShiftCompositeKey(item);
+      if (dedupedKeys.has(k)) {
+        const idx = dedupedKeys.get(k)!;
+        const existing = deduped[idx];
+        const itemIsCompleted = item.status?.toLowerCase() === 'completed';
+        const existingIsCompleted = existing.status?.toLowerCase() === 'completed';
+
+        const shouldReplace =
+          (itemIsCompleted && !existingIsCompleted) ||
+          (!itemIsCompleted && !existingIsCompleted && Boolean(item.id && !item.id.startsWith('PUNCH-')));
+        if (shouldReplace) {
+          deduped[idx] = item;
+        }
+      } else {
+        dedupedKeys.set(k, deduped.length);
+        deduped.push(item);
       }
-      return l;
-    };
-    const sanitizedCurrent = current.map(sanitizeLog);
-    if (!recent || recent.length === 0) return sanitizedCurrent;
-    const sanitizedRecent = recent.map(sanitizeLog);
+    }
+    return deduped;
+  }
+
+  private mergeRecentLogs(current: PunchLog[], recent?: PunchLog[]): PunchLog[] {
+    if (recent === undefined) {
+      return current.filter((l) => !this.isPhantomLog(l)).map((l) => this.sanitizePunchLog(l));
+    }
+    if (recent.length === 0) {
+      return [];
+    }
+    const sanitizedCurrent = current.filter((l) => !this.isPhantomLog(l)).map((l) => this.sanitizePunchLog(l));
+    const sanitizedRecent = recent.filter((l) => !this.isPhantomLog(l)).map((l) => this.sanitizePunchLog(l));
     const recentMap = new Map(sanitizedRecent.filter((l) => l.id).map((l) => [l.id, l]));
+    const recentKeyMap = new Map(sanitizedRecent.map((l) => [this.getShiftCompositeKey(l), l]));
 
     // Update existing matching items in sanitizedCurrent with fresh recent log data
     const updatedCurrent = sanitizedCurrent.map((currLog) => {
-      if (!currLog.id || !recentMap.has(currLog.id)) return currLog;
-      const fresh = recentMap.get(currLog.id)!;
+      const key = this.getShiftCompositeKey(currLog);
+      const fresh = (currLog.id && recentMap.get(currLog.id)) || recentKeyMap.get(key);
+      if (!fresh) return currLog;
       const preserveLocalTimeOut =
         currLog.timeOut &&
         currLog.timeOut !== '-- Active Shift --' &&
@@ -1408,16 +1547,61 @@ export class PunchStore {
     });
 
     const seenIds = new Set(updatedCurrent.map((l) => l.id).filter(Boolean));
+    const seenKeys = new Set(updatedCurrent.map((l) => this.getShiftCompositeKey(l)));
+
     const newLogsToPrepend: PunchLog[] = [];
     for (const log of sanitizedRecent) {
-      if (!log.id || !seenIds.has(log.id)) {
+      const key = this.getShiftCompositeKey(log);
+      const alreadyPresent = (log.id && seenIds.has(log.id)) || seenKeys.has(key);
+      if (!alreadyPresent) {
         newLogsToPrepend.push(log);
         if (log.id) {
           seenIds.add(log.id);
         }
+        seenKeys.add(key);
       }
     }
-    return [...newLogsToPrepend, ...updatedCurrent];
+
+    return this.deduplicateMergedShiftLogs([...newLogsToPrepend, ...updatedCurrent]);
+  }
+
+  private resolveRehydratedSessionState(
+    activeShift: DbStaffShift | null,
+    targetProfileId: string,
+    existingSession: StaffSession | undefined,
+    isTargetCurrent: boolean,
+    now: number
+  ) {
+    let isShiftActive = existingSession?.isShiftActive ?? false;
+    let activeShiftId = existingSession?.activeShiftId ?? null;
+    let shiftStatus: ShiftStateStatus = existingSession?.shiftStatus ?? 'idle';
+    let shiftSeconds = existingSession?.shiftSeconds ?? 0;
+    let currentStaff = isTargetCurrent ? this.state.currentStaff : existingSession?.staffName || this.state.currentStaff;
+
+    if (activeShift) {
+      const computed = this.computeActiveShiftRehydration(activeShift, now);
+      currentStaff = computed.currentStaff;
+      activeShiftId = computed.activeShiftId;
+      isShiftActive = computed.isShiftActive;
+      shiftStatus = computed.shiftStatus;
+      shiftSeconds = computed.shiftSeconds;
+
+      this.persistActiveShiftToStorage({
+        shiftId: activeShift.id,
+        staffName: activeShift.staff_name,
+        profileId: targetProfileId,
+        clockIn: activeShift.clock_in,
+        status: activeShift.status,
+        durationSeconds: computed.shiftSeconds,
+      });
+    } else if (!existingSession?.isShiftActive) {
+      isShiftActive = false;
+      activeShiftId = null;
+      shiftStatus = 'idle';
+      shiftSeconds = 0;
+    }
+
+    return { isShiftActive, activeShiftId, shiftStatus, shiftSeconds, currentStaff };
   }
 
   private computeActiveShiftRehydration(
@@ -1467,39 +1651,28 @@ export class PunchStore {
       Boolean(activeShift?.staff_name === this.state.currentStaff);
     const existingSession = this.state.staffSessions[targetProfileId];
 
-    let isShiftActive = existingSession?.isShiftActive ?? false;
-    let activeShiftId = existingSession?.activeShiftId ?? null;
-    let shiftStatus: ShiftStateStatus = existingSession?.shiftStatus ?? 'idle';
-    let shiftSeconds = existingSession?.shiftSeconds ?? 0;
-    let currentStaff = isTargetCurrent ? this.state.currentStaff : existingSession?.staffName || this.state.currentStaff;
+    const {
+      isShiftActive,
+      activeShiftId,
+      shiftStatus,
+      shiftSeconds,
+      currentStaff,
+    } = this.resolveRehydratedSessionState(activeShift, targetProfileId, existingSession, isTargetCurrent, now);
 
-    if (activeShift) {
-      const computed = this.computeActiveShiftRehydration(activeShift, now);
-      currentStaff = computed.currentStaff;
-      activeShiftId = computed.activeShiftId;
-      isShiftActive = computed.isShiftActive;
-      shiftStatus = computed.shiftStatus;
-      shiftSeconds = computed.shiftSeconds;
-
-      this.persistActiveShiftToStorage({
-        shiftId: activeShift.id,
-        staffName: activeShift.staff_name,
-        profileId: targetProfileId,
-        clockIn: activeShift.clock_in,
-        status: activeShift.status,
-        durationSeconds: computed.shiftSeconds,
-      });
-    } else if (!existingSession?.isShiftActive) {
-      // Non-destructive guard:
-      // Only preserve active shift if THIS target employee has an ongoing local shift in this session.
-      // If this employee was not active locally, do NOT inherit another employee's active state!
-      isShiftActive = false;
-      activeShiftId = null;
-      shiftStatus = 'idle';
-      shiftSeconds = 0;
+    let mergedLogs: PunchLog[];
+    if (recentLogs) {
+      // Authoritative database synchronization: database rows take absolute precedence.
+      // Retain only an active ongoing punch if it has not yet completed round-trip CDC sync.
+      const ongoingLocalActive =
+        this.state.isShiftActive &&
+        this.state.punchLogs[0]?.status === 'On Shift' &&
+        !recentLogs.some((l) => l.id === this.state.punchLogs[0]?.id)
+          ? this.state.punchLogs[0]
+          : null;
+      mergedLogs = this.mergeRecentLogs(ongoingLocalActive ? [ongoingLocalActive] : [], recentLogs);
+    } else {
+      mergedLogs = this.state.punchLogs;
     }
-
-    const mergedLogs = this.mergeRecentLogs(this.state.punchLogs, recentLogs);
 
     const updatedSessions = { ...this.state.staffSessions };
     const currentSession = updatedSessions[targetProfileId] || {
@@ -1653,6 +1826,7 @@ export function usePunchStore(): PunchStoreState & {
   updateStaffPermissions: typeof punchStore.updateStaffPermissions;
   syncStaffRole: typeof punchStore.syncStaffRole;
   resetShiftOnLogout: typeof punchStore.resetShiftOnLogout;
+  resetAllStaffAttendance: typeof punchStore.resetAllStaffAttendance;
 } {
   const state = useSyncExternalStore(
     punchStore.subscribe,
@@ -1669,6 +1843,7 @@ export function usePunchStore(): PunchStoreState & {
     toggleBreak: punchStore.toggleBreak,
     resetTimer: punchStore.resetTimer,
     resetShiftOnLogout: punchStore.resetShiftOnLogout,
+    resetAllStaffAttendance: punchStore.resetAllStaffAttendance,
     clearError: punchStore.clearError,
     rehydrateShift: punchStore.rehydrateShift,
     rehydrateFromStorage: punchStore.rehydrateFromStorage,

@@ -21,7 +21,7 @@ import {
   computeWholesaleMarkupPercent,
   computeScPwdPrice,
 } from './margin-math.ts';
-import { DEFAULT_DEMO_PINS, normalizeProfileId } from './constants.ts';
+import { DEFAULT_DEMO_PINS, normalizeProfileId, CANONICAL_DB_PROFILE_IDS } from './constants.ts';
 import { validateTerminalTokenAction } from '../terminal/actions.ts';
 
 interface RpcErrorObject {
@@ -555,7 +555,13 @@ export async function clockInShiftAction(
   const nowIso = new Date().toISOString();
   let staffName = 'Mike Morales';
   if (profileId) {
-    const matched = MOCK_STAFF_PROFILES.find((p) => p.id === profileId);
+    const normalized = normalizeProfileId(profileId) || profileId;
+    const matched = MOCK_STAFF_PROFILES.find(
+      (p) =>
+        p.id === profileId ||
+        p.id === normalized ||
+        (CANONICAL_DB_PROFILE_IDS[p.id] && CANONICAL_DB_PROFILE_IDS[p.id] === profileId)
+    );
     if (matched) staffName = matched.name;
   }
   return {
@@ -792,6 +798,67 @@ function buildAttendanceOrFilter(
   return orClauses.length > 0 ? orClauses.join(',') : null;
 }
 
+function filterValidShifts(rows: DbStaffShift[]): DbStaffShift[] {
+  return rows.filter((r) => {
+    if (r.status === 'completed' && (r.duration_seconds === 0 || r.duration_seconds === null)) {
+      if (r.clock_in && r.clock_out) {
+        const diffMs = Math.abs(new Date(r.clock_out).getTime() - new Date(r.clock_in).getTime());
+        if (diffMs < 2000) return false;
+      }
+    }
+    return true;
+  });
+}
+
+function reconcileStaleShifts(
+  validRows: DbStaffShift[],
+  onHealStale: (ids: string[]) => void
+): DbStaffShift[] {
+  const seenProfile = new Set<string>();
+  const staleShiftIdsToHeal: string[] = [];
+
+  const reconciledRows = validRows.map((r) => {
+    const pid = r.profile_id || 'unknown';
+    const isLatestForProfile = !seenProfile.has(pid);
+    seenProfile.add(pid);
+
+    const isOpen = r.status === 'on_shift' || r.status === 'break';
+    if (isOpen && !isLatestForProfile) {
+      staleShiftIdsToHeal.push(r.id);
+      return {
+        ...r,
+        status: 'completed' as ShiftStatus,
+        clock_out: r.clock_out || r.clock_in,
+      };
+    }
+    return r;
+  });
+
+  if (staleShiftIdsToHeal.length > 0) {
+    onHealStale(staleShiftIdsToHeal);
+  }
+
+  return reconciledRows;
+}
+
+function deduplicatePunchLogs(mappedLogs: PunchLog[]): PunchLog[] {
+  const dedupedLogsMap = new Map<string, PunchLog>();
+  for (const log of mappedLogs) {
+    const key = `${log.profileId || log.staff || ''}_${log.date}_${log.timeIn}`;
+    const existing = dedupedLogsMap.get(key);
+    if (!existing) {
+      dedupedLogsMap.set(key, log);
+    } else {
+      const logCompleted = log.status?.toLowerCase() === 'completed';
+      const existingCompleted = existing.status?.toLowerCase() === 'completed';
+      if (logCompleted && !existingCompleted) {
+        dedupedLogsMap.set(key, log);
+      }
+    }
+  }
+  return Array.from(dedupedLogsMap.values());
+}
+
 /**
  * Server Action: Retrieve Staff Attendance Timesheet History
  * Queries public.staff_shifts ordered by clock_in descending and identifies active shift.
@@ -823,21 +890,38 @@ async function fetchStaffAttendanceFromSupabase(
     const { data, error } = await query.limit(limit);
     if (!error && data) {
       const rows = data as DbStaffShift[];
-      const mappedLogs: PunchLog[] = rows.map(mapStaffShiftRow);
+      const validRows = filterValidShifts(rows);
 
-      const profileRows = rows.filter((r) =>
+      const reconciledRows = reconcileStaleShifts(validRows, (ids) => {
+        void (async () => {
+          try {
+            await supabase
+              .from('staff_shifts')
+              .update({
+                status: 'completed',
+                clock_out: new Date().toISOString(),
+              })
+              .in('id', ids);
+          } catch {
+            // Background heal best-effort
+          }
+        })();
+      });
+
+      const mappedLogs: PunchLog[] = reconciledRows.map(mapStaffShiftRow);
+      const dedupedLogs = deduplicatePunchLogs(mappedLogs);
+
+      const profileRow = reconciledRows.find((r) =>
         matchesShiftProfile(r, normalizedId, profileId, targetStaffName)
       );
-      const latestProfileShift = profileRows[0];
       const activeShift =
-        latestProfileShift &&
-        (latestProfileShift.status === 'on_shift' || latestProfileShift.status === 'break')
-          ? latestProfileShift
+        profileRow && (profileRow.status === 'on_shift' || profileRow.status === 'break')
+          ? profileRow
           : null;
 
       return {
         success: true,
-        logs: mappedLogs,
+        logs: dedupedLogs,
         activeShift,
       };
     }
