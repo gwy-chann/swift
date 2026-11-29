@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Lock, X, AlertCircle, Loader2, Delete, RotateCcw, ChevronDown, Check } from "lucide-react";
+import { Lock, AlertCircle, Loader2, Delete, RotateCcw, ChevronDown, Check } from "lucide-react";
 import { verifyStaffPinAction } from "@/lib/staff/actions";
 import { MOCK_STAFF_PROFILES } from "@/lib/mock-data/users";
 import type { StaffKioskProfile } from "@/lib/staff/types";
@@ -148,14 +148,6 @@ export function StaffPinModal({
               {actionTitle}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close PIN modal"
-            className="p-1 text-text-muted hover:text-text-primary transition-colors cursor-pointer rounded-md hover:bg-bg-hover"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Staff Persona Badge with Inline Switcher */}

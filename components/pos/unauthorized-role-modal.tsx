@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { ShieldAlert, X, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, AlertTriangle, ArrowLeft } from 'lucide-react';
 
 export interface UnauthorizedRoleModalProps {
   isOpen: boolean;
@@ -74,14 +74,6 @@ export function UnauthorizedRoleModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close restricted checkout modal"
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Modal Body */}

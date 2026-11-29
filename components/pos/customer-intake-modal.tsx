@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { X, UserCheck, AlertCircle } from "lucide-react";
+import { UserCheck, AlertCircle } from "lucide-react";
 import {
   customerIntakeSchema,
   type CustomerIntakeInput,
@@ -119,14 +119,6 @@ export function CustomerIntakeModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-            aria-label="Close dialog"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Form Body */}

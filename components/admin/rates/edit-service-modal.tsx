@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Wrench, AlertCircle, Save } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Wrench, AlertCircle, Save } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
 
 interface EditServiceModalProps {
@@ -106,13 +106,6 @@ function EditServiceModalContent({
             <p className="text-[11px] font-mono text-text-muted">{service.code}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
       </div>
 
       {/* Form Body */}
@@ -265,6 +258,17 @@ export function EditServiceModal({
   onClose,
   onSave
 }: Readonly<EditServiceModalProps>) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !service) return null;
 
   return (

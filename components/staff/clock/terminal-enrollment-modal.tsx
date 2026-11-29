@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Laptop, ShieldCheck, X, AlertCircle, KeyRound, RefreshCw } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Laptop, ShieldCheck, AlertCircle, KeyRound, RefreshCw } from "lucide-react";
 import {
   enrollTerminalDeviceAction,
   resetTerminalDeviceAction,
@@ -36,6 +36,17 @@ export function TerminalEnrollmentModal({
   const [masterPin, setMasterPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -130,13 +141,6 @@ export function TerminalEnrollmentModal({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Content & Form */}
@@ -212,14 +216,24 @@ export function TerminalEnrollmentModal({
           </div>
 
           <div className="pt-2 flex flex-col gap-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-text-light text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>{isSubmitting ? "Authorizing..." : "Authorize & Enroll Device"}</span>
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 px-4 rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-sm font-semibold transition-colors cursor-pointer text-center"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-text-light text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>{isSubmitting ? "Authorizing..." : "Authorize & Enroll"}</span>
+              </button>
+            </div>
 
             {currentDevice?.isAuthorized && (
               <button

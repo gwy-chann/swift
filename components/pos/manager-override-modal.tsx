@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ShieldCheck, X, Lock, AlertCircle, KeyRound } from 'lucide-react';
+import { ShieldCheck, Lock, AlertCircle, KeyRound } from 'lucide-react';
 import { verifyAdminElevationAction } from '@/lib/staff/actions';
 
 export interface ManagerOverrideModalProps {
@@ -113,14 +113,6 @@ export function ManagerOverrideModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="Close manager elevation override modal"
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Modal Body */}

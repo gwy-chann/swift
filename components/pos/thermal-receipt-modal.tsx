@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useId, useEffect } from 'react';
-import { Printer, X } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import type { ThermalReceiptData, ThermalRollWidth } from '@/lib/types/transaction';
 import {
   STORE_RECEIPT_CONFIG,
@@ -87,15 +87,6 @@ export function ThermalReceiptModal({
           <h3 id={titleId} className="text-base font-bold text-text-primary">
             Printable Thermal Receipt
           </h3>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close receipt modal"
-            className="p-1 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-hover focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Receipt Paper Scrollable Body */}

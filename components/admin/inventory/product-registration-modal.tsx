@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   PlusCircle,
-  X,
   DollarSign,
   AlertCircle,
   CheckCircle2
@@ -365,7 +364,6 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity animate-fadeIn"
-        onClick={onClose}
         aria-hidden="true"
       />
 
@@ -388,14 +386,6 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Modal Body / Scrollable Form */}

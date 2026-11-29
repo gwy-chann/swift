@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { X, Plus, AlertCircle, Lock } from "lucide-react";
+import React, { useState, useMemo, useEffect } from "react";
+import { Plus, AlertCircle, Lock } from "lucide-react";
 import type { CreateLaborServicePayload } from "@/lib/types/service";
 import { generateServiceCode } from "@/lib/admin/service-utils";
 
@@ -39,6 +39,17 @@ export function NewServiceModal({
   const autoCode = useMemo(() => {
     return generateServiceCode(name, existingCodes);
   }, [name, existingCodes]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -112,13 +123,6 @@ export function NewServiceModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Form Body */}
