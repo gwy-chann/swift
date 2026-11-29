@@ -31,12 +31,7 @@ export interface ModalDismissRules {
 }
 
 export const MODAL_UX_RULES: ModalDismissRules = {
-  headerCloseButtonAllowed: (record) => {
-    if (record.hasFooterCancelButton) {
-      return false; // Forbidden when footer cancel button exists
-    }
-    return true;
-  },
+  headerCloseButtonAllowed: (record) => !record.hasFooterCancelButton,
   backdropDismissalAllowed: () => false, // Always forbidden
   escapeKeyRequired: () => true // Always required for accessibility
 };
