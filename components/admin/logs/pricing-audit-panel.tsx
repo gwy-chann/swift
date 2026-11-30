@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search,
+  Filter,
   ShieldCheck,
   Tag,
   Clock,
@@ -30,6 +31,7 @@ export interface UnifiedRateAuditEntry {
 interface PricingAuditPanelProps {
   pricingLogs: PricingRulesAuditLog[];
   serviceRateLogs: ServiceRateAuditLog[];
+  tabSwitcher?: React.ReactNode;
 }
 
 function formatAuditTimestamp(isoString?: string): string {
@@ -51,7 +53,8 @@ function formatAuditTimestamp(isoString?: string): string {
 
 export function PricingAuditPanel({
   pricingLogs,
-  serviceRateLogs
+  serviceRateLogs,
+  tabSwitcher
 }: PricingAuditPanelProps) {
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'MARKUP_RULES' | 'HOURLY_BENCHMARK' | 'SERVICE_FLAT_RATE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,7 +148,48 @@ export function PricingAuditPanel({
 
   return (
     <div className="space-y-6">
-      {/* KPI Overview Grid */}
+      {/* 1. Top Action Toolbar: Tab Switcher (Left) & Filter/Search Controls (Right) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {tabSwitcher ? <div>{tabSwitcher}</div> : <div />}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Category Filter Dropdown */}
+          <div className="relative flex items-center">
+            <Filter className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" />
+            <select
+              id="pricingAuditCategoryFilter"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as any)}
+              className="pl-8 pr-7 py-2 text-xs rounded-lg bg-bg-surface border border-border text-text-primary focus:outline-hidden focus:border-primary cursor-pointer appearance-none shadow-xs"
+            >
+              <option value="ALL">All Categories ({allEntries.length})</option>
+              <option value="MARKUP_RULES">
+                Markup Rules ({allEntries.filter((e) => e.category === 'MARKUP_RULES').length})
+              </option>
+              <option value="HOURLY_BENCHMARK">
+                Hourly Benchmark ({allEntries.filter((e) => e.category === 'HOURLY_BENCHMARK').length})
+              </option>
+              <option value="SERVICE_FLAT_RATE">
+                Service Rates ({allEntries.filter((e) => e.category === 'SERVICE_FLAT_RATE').length})
+              </option>
+            </select>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative min-w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search by actor, reason, or service..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-8 pr-3 py-2 text-xs bg-bg-surface border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden shadow-xs"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. KPI Overview Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
           <div className="flex items-center justify-between text-text-muted mb-1">
@@ -200,10 +244,10 @@ export function PricingAuditPanel({
         </div>
       </div>
 
-      {/* Main Audit Table Card */}
+      {/* 3. Main Audit Table Card */}
       <div className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
-        {/* Header & Controls */}
-        <div className="p-4 sm:p-5 border-b border-border space-y-4">
+        {/* Header */}
+        <div className="p-4 sm:p-5 border-b border-border">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
@@ -220,69 +264,6 @@ export function PricingAuditPanel({
             <div className="flex items-center gap-2 text-xs text-text-muted">
               <ShieldCheck className="w-4 h-4 text-primary" />
               <span>RLS Enforced • Immutable</span>
-            </div>
-          </div>
-
-          {/* Filters & Search Toolbar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            {/* Category Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  categoryFilter === 'ALL'
-                    ? 'bg-primary text-text-light shadow-xs'
-                    : 'bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary'
-                }`}
-              >
-                All Audits ({allEntries.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('MARKUP_RULES')}
-                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  categoryFilter === 'MARKUP_RULES'
-                    ? 'bg-primary text-text-light shadow-xs'
-                    : 'bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary'
-                }`}
-              >
-                Markup Rules
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('HOURLY_BENCHMARK')}
-                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  categoryFilter === 'HOURLY_BENCHMARK'
-                    ? 'bg-primary text-text-light shadow-xs'
-                    : 'bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary'
-                }`}
-              >
-                Hourly Benchmark
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('SERVICE_FLAT_RATE')}
-                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  categoryFilter === 'SERVICE_FLAT_RATE'
-                    ? 'bg-primary text-text-light shadow-xs'
-                    : 'bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary'
-                }`}
-              >
-                Service Rates
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative min-w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-              <input
-                type="text"
-                placeholder="Search by actor, reason, or service..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
-              />
             </div>
           </div>
         </div>

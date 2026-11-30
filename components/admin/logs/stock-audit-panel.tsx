@@ -27,11 +27,13 @@ interface StockAuditPanelProps {
   initialLogs: StockAdjustmentLogEntry[];
   initialMetrics: StockAuditSummaryMetrics;
   initialTotal: number;
+  tabSwitcher?: React.ReactNode;
 }
 
 export function StockAuditPanel({
   initialLogs,
   initialMetrics,
+  tabSwitcher
 }: StockAuditPanelProps) {
   const [logs, setLogs] = useState<StockAdjustmentLogEntry[]>(initialLogs);
   const [metrics, setMetrics] =
@@ -123,26 +125,12 @@ export function StockAuditPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* 1. Action Toolbar (Search, Filter, Export) - Positioned Above with Extended Space */}
-      <div className="p-4 sm:p-5 rounded-xl bg-bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-3">
-        {/* SKU / Fulltext Search - Extended width */}
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            id="stockAuditFilterSku"
-            type="text"
-            placeholder="Search SKU, reason, user..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              fetchFilteredLogs(selectedType, e.target.value);
-            }}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-border-focus"
-          />
-        </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {tabSwitcher ? <div>{tabSwitcher}</div> : <div />}
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Adjustment Type Dropdown Filter */}
           <div className="relative flex items-center">
             <Filter className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" />
@@ -154,7 +142,7 @@ export function StockAuditPanel({
                 setSelectedType(val);
                 fetchFilteredLogs(val, searchQuery);
               }}
-              className="pl-8 pr-7 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary focus:outline-hidden focus:border-border-focus cursor-pointer appearance-none"
+              className="pl-8 pr-7 py-2 text-xs rounded-lg bg-bg-surface border border-border text-text-primary focus:outline-hidden focus:border-primary cursor-pointer appearance-none shadow-xs"
             >
               <option value="All">All Adjustment Types</option>
               <option value="Physical Count">Physical Count</option>
@@ -166,16 +154,32 @@ export function StockAuditPanel({
             </select>
           </div>
 
+          {/* SKU / Fulltext Search */}
+          <div className="relative min-w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+            <input
+              id="stockAuditFilterSku"
+              type="text"
+              placeholder="Search SKU, reason, user..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                fetchFilteredLogs(selectedType, e.target.value);
+              }}
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg bg-bg-surface border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-primary shadow-xs"
+            />
+          </div>
+
           {/* Refresh Button */}
           <button
             type="button"
             onClick={handleRefresh}
             disabled={isPending}
             title="Refresh stock audit trail"
-            className="p-1.5 rounded-lg border border-border bg-bg-card hover:bg-bg-hover text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
+            className="p-2 rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
           >
             <RefreshCw
-              className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`}
+              className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`}
             />
           </button>
 
@@ -185,7 +189,7 @@ export function StockAuditPanel({
             type="button"
             onClick={handleExportCsv}
             disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-hover text-white transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-hover text-white transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
           >
             <Download className="w-3.5 h-3.5" />
             {isExporting ? 'Exporting...' : 'Export Stock Audit Trail'}
