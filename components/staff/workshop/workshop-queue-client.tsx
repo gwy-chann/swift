@@ -405,8 +405,7 @@ export function WorkshopQueueClient({
             ...ord,
             mechanicId: currentMechanicId,
             mechanicName: mechanicName,
-            status: "IN PROGRESS",
-            startedAt: ord.startedAt || now,
+            status: "QUEUED",
             updatedAt: now,
           };
         }
@@ -415,7 +414,7 @@ export function WorkshopQueueClient({
     );
 
     try {
-      const res = await claimWorkOrderAction(orderId, currentMechanicId, mechanicName, true);
+      const res = await claimWorkOrderAction(orderId, currentMechanicId, mechanicName, false);
       if (res.success && res.data) {
         setOrders((prev) =>
           prev.map((ord) =>
