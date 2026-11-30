@@ -23,10 +23,6 @@ export function ProcedureCard({ procedure }: Readonly<ProcedureCardProps>) {
       case "Scan":
         colorClasses = "bg-info-light text-info border-info/30";
         break;
-      case "Click":
-      case "Select":
-        colorClasses = "bg-primary-light text-primary border-primary-border";
-        break;
       case "Enter":
         colorClasses = "bg-secondary/10 text-secondary border-secondary/20";
         break;
