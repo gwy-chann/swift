@@ -132,7 +132,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 6,
           actionVerb: "Select",
-          instruction: "Select tender method: Cash, GCash / Digital QR, or Credit / Debit Card.",
+          instruction: "Review the total amount due and open the Cash Tender payment window.",
         },
         {
           stepNumber: 7,
@@ -372,36 +372,84 @@ export const MANUAL_CASHIER: RoleManualData = {
       question: "What should I do if a barcode is scratched or cannot be scanned?",
       answer:
         "Type the Part Number / Item Code printed below the barcode directly into the search bar, or search by part name (e.g. 'Honda Click Drive Belt'). If still unfound, use the 'Quick Price Checker' to look up the item.",
+      relatedProcedureId: "cashier-pos",
     },
     {
       id: "c-faq-2",
       question: "What if a customer changes their mind midway through payment?",
       answer:
-        "Click the 'Cancel' or 'Dismiss' button on the Payment Modal. To remove a single item, click the trash icon next to that item (Remove Item). To cancel the entire transaction, click 'Clear Cart' (Cancel Entire Sale).",
+        "Click the 'Cancel' button or press the Escape key on the Cash Tender window. To remove a single item, click the trash icon next to that item (Remove Item). To cancel the entire transaction, click 'Clear Cart' (Cancel Entire Sale).",
+      relatedProcedureId: "cashier-pos",
     },
     {
       id: "c-faq-3",
       question: "What should I do if the receipt printer runs out of paper?",
       answer:
         "Replace the roll with standard 80mm receipt paper (thermal paper roll), making sure the paper feeds from underneath the roll. Once the cover clicks shut, go to Daily Register History (/staff/history) and click 'Print Receipt' for the latest sale.",
+      relatedProcedureId: "cashier-paper",
     },
     {
       id: "c-faq-4",
-      question: "Can I accept GCash and Cash in a split payment?",
+      question: "What payment methods are supported and how is change calculated?",
       answer:
-        "Yes. In the payment tender screen, select Split Payment, enter the GCash reference number and amount collected, then process the remaining balance in Cash.",
+        "The cash register currently operates as a cash-only terminal. In the Cash Tender window, click a quick denomination button (₱100, ₱200, ₱500, ₱1,000, or Exact) or type the cash received. The system calculates the exact change due and unlocks the receipt printer upon confirmation.",
+      relatedProcedureId: "cashier-pos",
     },
     {
       id: "c-faq-5",
       question: "What is 'Starting Drawer Money' and why do we separate it?",
       answer:
         "Starting drawer money (also called cash float or change fund) is the base money provided in the drawer at shift start so you can give change to customers paying with large bills. It is not part of today's sales and must be kept separate during your end-of-day count.",
+      relatedProcedureId: "cashier-drawer",
     },
     {
       id: "c-faq-6",
       question: "What is a 'Safe Drop' and when should I do it?",
       answer:
         "A safe drop (sometimes called a 'cash skim') is moving large amounts of cash from your drawer into the store's locked safe during your shift. When your drawer accumulates excess cash (like multiple ₱1,000 bills), moving them to the safe reduces theft risk.",
+      relatedProcedureId: "cashier-drawer",
+    },
+    {
+      id: "c-faq-7",
+      question: "Why does the Cash Register show 'Active Shift Required'?",
+      answer:
+        "Cashiers must be clocked into an active shift before ringing up sales. Navigate to Time Clock (/staff/clock), select your profile, and enter your 4-digit PIN to clock in. The register will immediately unlock.",
+      relatedProcedureId: "cashier-clock",
+    },
+    {
+      id: "c-faq-8",
+      question: "How do I pair my smartphone as a barcode scanner?",
+      answer:
+        "Click the 'Pair Mobile Scanner' button at the top of the Cash Register or Quick Price Checker. Scan the displayed QR code or enter the 6-digit session pairing code on your mobile phone browser to use its camera as a fast 2D barcode scanner.",
+      relatedProcedureId: "cashier-pos",
+    },
+    {
+      id: "c-faq-9",
+      question: "When do I need a Manager PIN override at checkout?",
+      answer:
+        "A Manager Override is automatically required if applying a custom discount greater than 20% or special price overrides. Tap 'Request Manager Override' and have an administrator or supervisor enter their 4-digit PIN.",
+      relatedProcedureId: "cashier-pos",
+    },
+    {
+      id: "c-faq-10",
+      question: "How do I record sales for VIP or Fleet Account customers?",
+      answer:
+        "Click 'Customer Details' before proceeding to payment. Select VIP or Fleet Account (or leave as Walk-in) and enter the customer's name and contact number for warranty records and account tracking.",
+      relatedProcedureId: "cashier-pos",
+    },
+    {
+      id: "c-faq-11",
+      question: "How can I check an item's price without clearing the active customer's cart?",
+      answer:
+        "Open 'Quick Price Checker' (/staff/pricecheck) in the navigation menu. You can scan or search any item to check its price, wholesale tier, and shelf location without disrupting or clearing your ongoing register cart.",
+      relatedProcedureId: "cashier-pricecheck",
+    },
+    {
+      id: "c-faq-12",
+      question: "Can I reprint a receipt from an earlier sale today?",
+      answer:
+        "Yes. Open Receipt History (/staff/history), locate the transaction by receipt number or time, and click 'Print Receipt'. Reprinted receipts will display an official [REPRINT] watermark.",
+      relatedProcedureId: "cashier-history",
     },
   ],
   cheatSheetSections: [
@@ -410,7 +458,8 @@ export const MANUAL_CASHIER: RoleManualData = {
       heading: "Counter Quick Keys & Shortcuts",
       keyPoints: [
         "F1 / Barcode: Immediate focus on product scan input",
-        "F4 / Payment: Jump straight to Tender screen",
+        "F9 / F12: Jump straight to Cash Tender screen",
+        "Enter / F12: Confirm cash payment and print receipt",
         "ESC: Dismiss active modals (Cancel / Close)",
         "+ / -: Increment or decrement item quantity in cart",
       ],
@@ -420,9 +469,9 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "c-cs-2",
       heading: "Counter Payment Policy",
       keyPoints: [
-        "Cash: Announce amount received ('Out of 1,000 pesos') before opening drawer.",
-        "GCash: Confirm 13-digit reference number matches customer's SMS receipt before tapping Complete.",
-        "Cards: Ensure terminal slip approved status before handing goods over.",
+        "Cash Tender: Announce amount received ('Out of 1,000 pesos') before opening drawer.",
+        "Quick Denominations: Click ₱100, ₱200, ₱500, or ₱1,000 buttons for fast tender entry.",
+        "Change Due: Verify computed change on screen and count bills facing the customer before handing over.",
       ],
     },
     {
@@ -681,24 +730,42 @@ export const MANUAL_MECHANIC: RoleManualData = {
       question: "What if MotoMatcher shows universal fitment for a part?",
       answer:
         "Universal compatibility parts (e.g. standard 10W-40 4T engine oil, NGK spark plugs, valve stems) fit multiple models. Always double-check thread pitch and engine oil capacity in the motorcycle service manual.",
+      relatedProcedureId: "mechanic-compat",
     },
     {
       id: "m-faq-2",
       question: "What if a customer requests additional repairs midway through an ongoing job?",
       answer:
         "Open the active repair job, click 'Add Service Fee' or 'Attach Parts', and record the new items. Contact the customer to obtain verbal or written consent before installing parts that exceed the initial estimate.",
+      relatedProcedureId: "mechanic-work-orders",
     },
     {
       id: "m-faq-3",
       question: "What if a brand new replacement part is defective out of the box?",
       answer:
         "Do not install it. Hand the part back to the Inventory Clerk with the packaging, who will log it under 'Report Damaged Item' and issue a replacement from stock.",
+      relatedProcedureId: "mechanic-work-orders",
     },
     {
       id: "m-faq-4",
       question: "How is labor cost billed to the customer?",
       answer:
         "Service fees are predefined in the system schedule (flat rate or hourly). When you select the service name in the repair job, the standard service fee is automatically added to the customer's checkout balance.",
+      relatedProcedureId: "mechanic-work-orders",
+    },
+    {
+      id: "m-faq-5",
+      question: "How does a repair job move through the workshop queue?",
+      answer:
+        "Jobs start in 'Queued'. When you begin work, transition the job to 'In Progress'. If waiting on parts, switch to 'Pending Parts'. When mechanical repairs finish, move to 'Quality Check' for inspection, and mark 'Completed' so the Cashier can ring up final payment.",
+      relatedProcedureId: "mechanic-work-orders",
+    },
+    {
+      id: "m-faq-6",
+      question: "How do I verify if a part fits a customer's specific motorcycle model?",
+      answer:
+        "Use MotoMatcher in the repair job or Parts Catalog. Select the motorcycle Make, Model, and Year to instantly filter replacement parts verified for that specific bike.",
+      relatedProcedureId: "mechanic-compat",
     },
   ],
   cheatSheetSections: [
@@ -1068,24 +1135,49 @@ export const MANUAL_INVENTORY: RoleManualData = {
       question: "What if a supplier delivered fewer units than stated on the invoice?",
       answer:
         "Do not update system stock to the full invoice quantity. Log only the actual physical units counted, write a shortage note with the delivery driver's signature, and alert the Administrator.",
+      relatedProcedureId: "inventory-receiving",
     },
     {
       id: "i-faq-2",
       question: "What if a replacement part arrives without a barcode?",
       answer:
         "Open Parts Catalog (/admin/inventory), find the item by Part Number or Item Code, and print an internal SWIFT barcode label to affix directly to the unit's box before shelving.",
+      relatedProcedureId: "inventory-tags",
     },
     {
       id: "i-faq-3",
       question: "How frequently should cyclical inventory counts be conducted?",
       answer:
         "High-value parts (helmets, carburetors, exhausts) are audited bi-weekly. General fast-moving hardware (plugs, pads, oils) should be cycle-counted once a month.",
+      relatedProcedureId: "inventory-audits",
     },
     {
       id: "i-faq-4",
       question: "How do I log parts returned by a customer or workshop technician?",
       answer:
         "Inspect the part to ensure seals and packaging are intact. If resalable, perform a 'Return to Stock' adjustment. If damaged or opened, log under 'Report Damaged Item' for supplier credit.",
+      relatedProcedureId: "inventory-audits",
+    },
+    {
+      id: "i-faq-5",
+      question: "Why does Quick Price Check or Product Search say 'Active Shift Required'?",
+      answer:
+        "Inventory clerks must have an active shift clocked in before performing price checks or searching stock. Open Time Clock (/staff/clock) and enter your 4-digit PIN to clock in.",
+      relatedProcedureId: "inventory-clock",
+    },
+    {
+      id: "i-faq-6",
+      question: "How do I pair a smartphone scanner for wireless shelf counts?",
+      answer:
+        "Click 'Pair Mobile Scanner' on the Price Check or Product Search screen, scan the QR code with your smartphone camera, or enter the 6-digit session pairing code to scan box barcodes wirelessly in the aisles.",
+      relatedProcedureId: "inventory-catalog",
+    },
+    {
+      id: "i-faq-7",
+      question: "What does an amber low-stock indicator badge mean in the catalog?",
+      answer:
+        "An amber warning badge indicates the item's on-hand quantity has dropped below its configured minimum reorder point (par level). Review the item under Reorder Stock to schedule a purchase order.",
+      relatedProcedureId: "inventory-reorder",
     },
   ],
   cheatSheetSections: [
@@ -1373,18 +1465,35 @@ export const MANUAL_ADMIN: RoleManualData = {
       question: "How do I perform an emergency Manager PIN elevation at a cashier register?",
       answer:
         "When a cashier requests an override (e.g. for a custom discount or price change), tap 'Manager Elevation', enter your Admin PIN, and confirm the authorization. The action is logged to Activity History (/admin/logs) automatically.",
+      relatedProcedureId: "admin-users",
     },
     {
       id: "a-faq-2",
       question: "How do I export sales data for external tax filing?",
       answer:
         "Navigate to Reports & Analytics (/admin/reports), select the relevant month or quarter, and click 'Export Accounting CSV'. The file includes receipt numbers, tax totals, itemized sales, and payment types.",
+      relatedProcedureId: "admin-reports",
     },
     {
       id: "a-faq-3",
       question: "What should I do if an employee resigns or loses their access card?",
       answer:
         "Immediately visit Staff Roles & Access Permissions (/admin/users), click on the employee profile, and toggle status to 'Inactive'. This revokes all active terminal sessions and invalidates their PIN instantly.",
+      relatedProcedureId: "admin-users",
+    },
+    {
+      id: "a-faq-4",
+      question: "How do I audit live staff attendance and shift hours?",
+      answer:
+        "Visit Staff Attendance (/admin/attendance) to view live employee shift status (Clocked In, On Break, Clocked Out), inspect shift durations, and review attendance logs.",
+      relatedProcedureId: "admin-attendance",
+    },
+    {
+      id: "a-faq-5",
+      question: "Can an administrator edit or delete records in Activity History?",
+      answer:
+        "No. All system logs in Activity History (/admin/logs)—including pricing changes, manager overrides, and stock audits—are strictly append-only and cannot be altered or removed.",
+      relatedProcedureId: "admin-logs",
     },
   ],
   cheatSheetSections: [
