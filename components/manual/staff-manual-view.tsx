@@ -41,7 +41,11 @@ export function StaffManualView() {
 
   return (
     <div className="w-full">
-      <RoleManualView data={currentManualData} />
+      <RoleManualView
+        data={currentManualData}
+        showTitleBlock={false}
+        showOnboarding={false}
+      />
     </div>
   );
 }

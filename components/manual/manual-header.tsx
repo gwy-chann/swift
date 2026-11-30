@@ -19,6 +19,7 @@ interface ManualHeaderProps {
   onSearchChange: (q: string) => void;
   onPrint?: () => void;
   showRoleBadge?: boolean;
+  showTitleBlock?: boolean;
   tabs?: React.ReactNode;
 }
 
@@ -28,6 +29,7 @@ export function ManualHeader({
   onSearchChange,
   onPrint,
   showRoleBadge = true,
+  showTitleBlock = true,
   tabs,
 }: Readonly<ManualHeaderProps>) {
   function getRoleIcon(role: string) {
@@ -56,34 +58,36 @@ export function ManualHeader({
   return (
     <header className="bg-bg-surface border-b border-border p-4 sm:p-6 mb-6 rounded-xl shadow-xs print:hidden">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Title, Badge & Mission */}
-        <div className="space-y-1.5 max-w-2xl">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-bg-base border border-border shrink-0">
-              {getRoleIcon(data.role)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight">
-                  {data.title}
-                </h1>
-                {showRoleBadge && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-light text-primary border border-primary-border">
-                    {data.roleBadge}
-                  </span>
-                )}
+        {/* Title, Badge & Mission (Hidden when showTitleBlock is false) */}
+        {showTitleBlock && (
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-bg-base border border-border shrink-0">
+                {getRoleIcon(data.role)}
               </div>
-              <p className="text-xs sm:text-sm text-text-secondary font-medium mt-0.5">
-                {data.roleMission}
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight">
+                    {data.title}
+                  </h1>
+                  {showRoleBadge && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-light text-primary border border-primary-border">
+                      {data.roleBadge}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-text-secondary font-medium mt-0.5">
+                  {data.roleMission}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Action Controls: Search & Print */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 ${!showTitleBlock ? "w-full justify-between" : ""}`}>
           {/* Live Search Input */}
-          <div className="relative min-w-[240px] sm:w-64">
+          <div className={`relative ${!showTitleBlock ? "flex-1 max-w-md" : "min-w-[240px] sm:w-64"}`}>
             <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"

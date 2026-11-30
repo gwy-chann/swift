@@ -13,12 +13,16 @@ import { SearchX } from "lucide-react";
 interface RoleManualViewProps {
   data: RoleManualData;
   showRoleBadge?: boolean;
+  showTitleBlock?: boolean;
+  showOnboarding?: boolean;
   tabs?: React.ReactNode;
 }
 
 export function RoleManualView({
   data,
   showRoleBadge = true,
+  showTitleBlock = true,
+  showOnboarding = true,
   tabs,
 }: Readonly<RoleManualViewProps>) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -36,11 +40,12 @@ export function RoleManualView({
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           showRoleBadge={showRoleBadge}
+          showTitleBlock={showTitleBlock}
           tabs={tabs}
         />
 
-        {/* Day-1 Onboarding Checklist (Hidden when actively filtering procedures) */}
-        {!searchQuery && (
+        {/* Day-1 Onboarding Checklist (Hidden when showOnboarding is false or actively filtering) */}
+        {showOnboarding && !searchQuery && (
           <OnboardingChecklist
             tasks={data.onboardingTasks}
             roleTitle={data.title}
