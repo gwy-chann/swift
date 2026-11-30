@@ -4,6 +4,7 @@ import {
   STAFF_NAV_ITEMS,
   filterNavItemsByRole,
   getRolePrimaryRoute,
+  getStaffViewTitle,
   ROLE_ROUTE_CONFIG,
 } from '../navigation.ts';
 
@@ -71,23 +72,23 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
   });
 
   describe('getRolePrimaryRoute', () => {
-    it('redirects Mechanic to /staff/work-orders with workshop queue explanation', () => {
+    it('redirects Mechanic to /staff/work-orders with repair jobs explanation', () => {
       const routeInfo = getRolePrimaryRoute('mechanic');
       assert.equal(routeInfo.targetPath, '/staff/work-orders');
       assert.equal(routeInfo.isAuthorizedForPos, false);
       assert.equal(
         routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to the workshop work order queue.'
+        'Redirected: Your profile is scoped to active repair jobs (work orders).'
       );
     });
 
-    it('redirects Inventory Clerk to /staff/search with inventory tool explanation', () => {
+    it('redirects Inventory Clerk to /staff/search with parts catalog and shelf location explanation', () => {
       const routeInfo = getRolePrimaryRoute('inventory_clerk');
       assert.equal(routeInfo.targetPath, '/staff/search');
       assert.equal(routeInfo.isAuthorizedForPos, false);
       assert.equal(
         routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to inventory management tools.'
+        'Redirected: Your profile is scoped to parts catalog and shelf location tools.'
       );
     });
 
@@ -121,6 +122,34 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
         assert.ok(ROLE_ROUTE_CONFIG[role], `Missing ROLE_ROUTE_CONFIG for ${role}`);
         assert.ok(ROLE_ROUTE_CONFIG[role].targetPath.startsWith('/staff/'));
       }
+    });
+  });
+
+  describe('Beginner-Friendly Navigation Terminologies (SIAA-117)', () => {
+    it('verifies all 8 navigation items display simplified, intuitive labels', () => {
+      const labelMap = new Map(STAFF_NAV_ITEMS.map((item) => [item.id, item.label]));
+
+      assert.equal(labelMap.get('pos'), 'Cash Register (Checkout)');
+      assert.equal(labelMap.get('work-orders'), 'Repair Jobs (Work Orders)');
+      assert.equal(labelMap.get('search'), 'Find Parts & Shelf Location');
+      assert.equal(labelMap.get('compat'), 'Check What Fits (Compatibility)');
+      assert.equal(labelMap.get('pricecheck'), 'Quick Price Checker');
+      assert.equal(labelMap.get('history'), 'Daily Register History & Past Receipts');
+      assert.equal(labelMap.get('clock'), 'Time Clock (Clock In / Out)');
+      assert.equal(labelMap.get('manual'), 'Step-by-Step Guides (How-To)');
+    });
+
+    it('resolves header view title to beginner-friendly labels', () => {
+      assert.equal(getStaffViewTitle(''), 'Cash Register (Checkout)');
+      assert.equal(getStaffViewTitle('/staff'), 'Cash Register (Checkout)');
+      assert.equal(getStaffViewTitle('/staff/pos'), 'Cash Register (Checkout)');
+      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Repair Jobs (Work Orders)');
+      assert.equal(getStaffViewTitle('/staff/search'), 'Find Parts & Shelf Location');
+      assert.equal(getStaffViewTitle('/staff/compat'), 'Check What Fits (Compatibility)');
+      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Quick Price Checker');
+      assert.equal(getStaffViewTitle('/staff/history'), 'Daily Register History & Past Receipts');
+      assert.equal(getStaffViewTitle('/staff/clock'), 'Time Clock (Clock In / Out)');
+      assert.equal(getStaffViewTitle('/staff/manual'), 'Step-by-Step Guides (How-To)');
     });
   });
 });

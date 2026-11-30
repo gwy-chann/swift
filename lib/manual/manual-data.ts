@@ -5,61 +5,61 @@ export const MANUAL_CASHIER: RoleManualData = {
   title: "Cashier User Manual",
   roleBadge: "Front Counter Register",
   roleMission:
-    "Handle customer counter checkout, accurately scan parts, calculate change, collect cash and electronic payments, print official receipts, answer quick price questions, and balance the cash drawer.",
+    "Ring up customer purchases at the cash register, scan barcodes, calculate change, collect cash and digital payments, print receipt rolls, answer quick price questions, and balance the cash drawer at shift end.",
   quickstartSummary:
-    "Essential guide for cashier operations: shift clocking, POS ringing, receipt handling, and daily drawer balancing.",
-  cheatSheetTitle: "Cashier Fast-Lane Counter Cheat-Sheet",
+    "Essential beginner guide for cashier operations: clocking into your shift, ringing up sales on the cash register, replacing receipt paper rolls, and balancing the cash drawer.",
+  cheatSheetTitle: "Cashier Register & Counter Quick-Reference Guide",
   onboardingTasks: [
     {
       id: "c-onb-1",
       title: "Clock into Shift Terminal",
-      description: "Navigate to Punch Clock (/staff/clock) and enter your assigned 4-digit PIN to begin your shift.",
+      description: "Navigate to Time Clock (/staff/clock) and enter your assigned 4-digit PIN to begin your shift.",
       estimatedMinutes: 2,
     },
     {
       id: "c-onb-2",
-      title: "Verify Register Hardware & Cash Drawer",
-      description: "Check barcode scanner laser, ensure thermal paper is installed in printer, and count starting cash float.",
+      title: "Verify Cash Register & Starting Drawer Money",
+      description: "Check barcode scanner, ensure receipt paper roll is installed in printer, and count starting drawer money (change fund).",
       estimatedMinutes: 3,
     },
     {
       id: "c-onb-3",
       title: "Execute Test Barcode Scan",
-      description: "Open Fast-Lane POS (/staff/pos) and scan any retail item or perform a Price Check (/staff/pricecheck).",
+      description: "Open Cash Register (/staff/pos) and scan any retail item or perform a Quick Price Check (/staff/pricecheck).",
       estimatedMinutes: 2,
     },
     {
       id: "c-onb-4",
-      title: "Review Receipt Reprinting Flow",
-      description: "Visit Purchase History (/staff/history) to understand how customer duplicate receipts are retrieved.",
+      title: "Review Receipt History Flow",
+      description: "Visit Daily Register History & Past Receipts (/staff/history) to understand how duplicate customer receipts are retrieved.",
       estimatedMinutes: 3,
     },
   ],
   procedures: [
     {
       id: "cashier-clock",
-      title: "Shift Punch Clock",
+      title: "Time Clock (Clock In / Out)",
       routePath: "/staff/clock",
-      routeLabel: "Go to Punch Clock",
-      summary: "How to punch in at shift start, log break periods, and punch out at the end of the work day.",
-      tags: ["shift", "clock", "pin", "attendance", "break"],
+      routeLabel: "Go to Time Clock",
+      summary: "How to clock in at shift start, record break periods, and clock out when your workday is complete.",
+      tags: ["time clock", "clock in", "clock out", "shift", "attendance", "break", "hours", "pin", "punch clock"],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'Punch Clock' in the staff navigation or visit /staff/clock.",
-          detail: "Locate the digital clock display showing active terminal time.",
+          instruction: "Click 'Time Clock (Clock In / Out)' in the staff navigation or visit /staff/clock.",
+          detail: "Locate the digital time display showing current terminal time.",
         },
         {
           stepNumber: 2,
           actionVerb: "Select",
-          instruction: "Select your profile name from the active staff dropdown or PIN modal.",
+          instruction: "Select your name from the active staff profile dropdown or PIN modal.",
         },
         {
           stepNumber: 3,
           actionVerb: "Enter",
           instruction: "Enter your confidential 4-digit PIN on the keypad.",
-          detail: "Never share your PIN with other staff members.",
+          detail: "Never share your PIN with anyone.",
         },
         {
           stepNumber: 4,
@@ -71,7 +71,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           type: "important",
           title: "Attendance Requirement",
-          message: "You must be clocked into an active shift before POS transactions will allow cash checkout.",
+          message: "You must be clocked into an active shift before the cash register will allow sales checkout.",
         },
         {
           type: "tip",
@@ -82,17 +82,32 @@ export const MANUAL_CASHIER: RoleManualData = {
     },
     {
       id: "cashier-pos",
-      title: "Point of Sale (POS) Counter Checkout",
+      title: "Cash Register (Checkout) Counter Sales",
       routePath: "/staff/pos",
-      routeLabel: "Open Fast-Lane POS",
-      summary: "Step-by-step cashier checkout guide: scanning parts, adjusting quantities, applying discounts, and collecting payment.",
-      tags: ["pos", "checkout", "barcode", "payment", "cash", "tender", "receipt"],
+      routeLabel: "Open Cash Register (Checkout)",
+      summary: "Step-by-step counter sales guide: scanning items, adjusting quantities, applying customer discounts, and collecting payment.",
+      tags: [
+        "pos",
+        "cash register",
+        "checkout",
+        "counter",
+        "sales",
+        "ring up",
+        "fast-lane",
+        "barcode",
+        "payment",
+        "cash",
+        "tender",
+        "receipt",
+        "remove item",
+        "cancel sale"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Scan",
-          instruction: "Scan product barcode with the handheld scanner or type the part SKU/name in the search bar.",
-          detail: "The item immediately appears in the active cart with wholesale/retail pricing.",
+          instruction: "Scan product barcode with handheld scanner, or type part number / item code (SKU) in search bar.",
+          detail: "The item immediately appears in the active cart with wholesale and retail pricing.",
         },
         {
           stepNumber: 2,
@@ -112,7 +127,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 5,
           actionVerb: "Click",
-          instruction: "Click 'Proceed to Payment' to trigger the tender modal.",
+          instruction: "Click 'Proceed to Payment' to open the payment tender window.",
         },
         {
           stepNumber: 6,
@@ -122,12 +137,12 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 7,
           actionVerb: "Enter",
-          instruction: "Enter Cash Tendered amount; the system calculates exact change due in real time.",
+          instruction: "Enter Cash Tendered amount; the system calculates exact customer change due automatically.",
         },
         {
           stepNumber: 8,
           actionVerb: "Print",
-          instruction: "Click 'Complete Sale' to open cash drawer and print the official thermal receipt.",
+          instruction: "Click 'Complete Sale' to open cash drawer and print the official receipt.",
         },
       ],
       alerts: [
@@ -143,55 +158,81 @@ export const MANUAL_CASHIER: RoleManualData = {
         },
         {
           type: "caution",
-          title: "Manager Override",
+          title: "Manager PIN Required",
           message: "Discounts exceeding 15% or manual price adjustments require a Manager PIN elevation.",
         },
       ],
     },
     {
       id: "cashier-pricecheck",
-      title: "Fast Price & Stock Check",
+      title: "Quick Price Checker & Shelf Location Lookup",
       routePath: "/staff/pricecheck",
-      routeLabel: "Open Price Checker",
-      summary: "Quickly scan an item or type a part number to provide price and quantity on hand without opening a new cart.",
-      tags: ["price", "stock", "lookup", "barcode", "compatibility"],
+      routeLabel: "Open Quick Price Checker",
+      summary: "Quickly scan an item or type a part number to check price and shelf location without disrupting an in-progress customer sale.",
+      tags: [
+        "price",
+        "quick price checker",
+        "price check",
+        "item code price check",
+        "stock",
+        "lookup",
+        "barcode",
+        "part number",
+        "item code",
+        "sku",
+        "shelf location",
+        "where is part",
+        "cost"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Navigate to 'Item Code Price Check' (/staff/pricecheck).",
+          instruction: "Click 'Quick Price Checker' in the navigation menu or visit /staff/pricecheck.",
         },
         {
           stepNumber: 2,
           actionVerb: "Scan",
-          instruction: "Scan the product barcode directly, or type the SKU / product title into the search field.",
+          instruction: "Scan the product barcode directly, or type the part number / item code (SKU) or part name.",
         },
         {
           stepNumber: 3,
           actionVerb: "Review",
-          instruction: "Review retail price, wholesale tier price, shelf location (Aisle/Rack/Shelf), and live quantity on hand.",
+          instruction: "Review retail price, wholesale tier price, shelf & box location (Aisle/Rack/Shelf), and live quantity on hand.",
         },
       ],
       alerts: [
         {
           type: "tip",
-          title: "Customer Questions",
-          message: "Use this screen when a customer asks 'How much is this?' without disturbing an in-progress POS cart.",
+          title: "Answering Customer Questions",
+          message: "Use this screen whenever a customer asks 'How much is this?' or 'Do you have more in stock?' without clearing your register cart.",
         },
       ],
     },
     {
       id: "cashier-history",
-      title: "Sales History & Receipt Reprinting",
+      title: "Daily Register History & Past Receipts",
       routePath: "/staff/history",
-      routeLabel: "View Sales History",
-      summary: "Search past transactions by receipt number or time, reprint customer receipts, and review payment status.",
-      tags: ["receipt", "history", "reprint", "refund", "transaction"],
+      routeLabel: "View Register History",
+      summary: "Search today's past sales by receipt number, reprint customer receipts, and review payment methods.",
+      tags: [
+        "receipt",
+        "history",
+        "reprint",
+        "past sales",
+        "purchase history",
+        "register shift log",
+        "transactions",
+        "register history",
+        "past receipts",
+        "refund",
+        "duplicate receipt"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'Purchase History' in the navigation bar (/staff/history).",
+          instruction: "Click 'Daily Register History & Past Receipts' in the navigation bar (/staff/history).",
         },
         {
           stepNumber: 2,
@@ -206,7 +247,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 4,
           actionVerb: "Print",
-          instruction: "Click 'Print Receipt' to generate an authorized duplicate thermal copy.",
+          instruction: "Click 'Print Receipt' to generate an authorized duplicate receipt copy.",
         },
       ],
       alerts: [
@@ -219,41 +260,108 @@ export const MANUAL_CASHIER: RoleManualData = {
     },
     {
       id: "cashier-drawer",
-      title: "Cash Drawer Balancing & End-of-Day Checklist",
-      summary: "Step-by-step procedures for cash drawer reconciliation, counting currency denominations, and logging shift turnover.",
-      tags: ["reconciliation", "drawer", "cash", "shift end", "turnover", "accounting"],
+      title: "End-of-Day Cash Drawer Count & Balancing",
+      summary: "Step-by-step procedures for counting cash bills and coins, verifying drawer balance against computer records, and safe drops.",
+      tags: [
+        "drawer count",
+        "drawer balancing",
+        "balancing",
+        "cash difference",
+        "missing cash",
+        "extra money",
+        "change money",
+        "float",
+        "cash float",
+        "change fund",
+        "starting drawer money",
+        "reconciliation",
+        "discrepancy",
+        "safe drop",
+        "cash drop",
+        "cash skim",
+        "register close",
+        "shift end"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Count",
-          instruction: "Remove starting float (e.g., ₱2,000 baseline cash float) and separate it from collected revenue.",
+          instruction: "Count and separate the starting drawer money (change fund, e.g. ₱2,000 baseline) from today's collected customer cash.",
         },
         {
           stepNumber: 2,
           actionVerb: "Count",
-          instruction: "Count remaining bills and coins by denomination (₱1000, ₱500, ₱100, ₱50, ₱20, coins).",
+          instruction: "Count remaining cash bills and coins by denomination (₱1000, ₱500, ₱100, ₱50, ₱20, and coins).",
         },
         {
           stepNumber: 3,
           actionVerb: "Review",
-          instruction: "Compare the counted total against the POS terminal summary 'Total Cash Collected'.",
+          instruction: "Compare the counted total against the register summary 'Total Cash Collected'. Note any cash difference (extra money or missing money).",
         },
         {
           stepNumber: 4,
           actionVerb: "Inspect",
-          instruction: "Note any variance on the daily cash turnover envelope and deliver funds to the Store Administrator.",
+          instruction: "Safe Drop: Transfer large excess bills (₱1,000 and ₱500 notes) into the store safe turnover envelope and deliver to Store Administrator.",
         },
       ],
       alerts: [
         {
           type: "important",
-          title: "Double-Count Protocol",
-          message: "Both the closing Cashier and the Store Administrator must witness and countersign the cash envelope.",
+          title: "Safe Drop Protocol",
+          message: "Transfer excess large cash bills to the store safe during busy hours to keep drawer cash low for security.",
         },
         {
           type: "caution",
-          title: "Variance Logging",
-          message: "Any cash discrepancy over ₱50 must be reported immediately with an audit notation.",
+          title: "Cash Difference (Extra or Missing Money)",
+          message: "Any cash discrepancy over ₱50 between counted cash and computer sales records must be reported immediately.",
+        },
+      ],
+    },
+    {
+      id: "cashier-paper",
+      title: "Replace Receipt Paper Roll",
+      routePath: "/staff/pos",
+      routeLabel: "Open Cash Register",
+      summary: "How to open the receipt printer, load a fresh 80mm receipt paper roll, and test the paper feed.",
+      tags: [
+        "receipt paper",
+        "receipt paper roll",
+        "thermal paper",
+        "thermal paper roll",
+        "thermal",
+        "paper roll",
+        "printer",
+        "paper jam",
+        "roll",
+        "change paper"
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          actionVerb: "Click",
+          instruction: "Click open the receipt printer cover lever on the top or side of the printer.",
+        },
+        {
+          stepNumber: 2,
+          actionVerb: "Select",
+          instruction: "Remove the empty plastic core and drop in a new 80mm receipt paper roll, ensuring paper feeds from underneath.",
+        },
+        {
+          stepNumber: 3,
+          actionVerb: "Verify",
+          instruction: "Pull out approximately 1 inch of receipt paper past the tear cutter, then firmly close the cover until it clicks shut.",
+        },
+        {
+          stepNumber: 4,
+          actionVerb: "Print",
+          instruction: "Verify paper feed by pressing the paper feed button or printing a test receipt from Daily Register History.",
+        },
+      ],
+      alerts: [
+        {
+          type: "tip",
+          title: "Heat-Sensitive Paper Side",
+          message: "Scratch the paper lightly with a fingernail; the side that produces a dark mark is the heat-sensitive side and must face the print head.",
         },
       ],
     },
@@ -263,25 +371,37 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "c-faq-1",
       question: "What should I do if a barcode is scratched or cannot be scanned?",
       answer:
-        "Type the human-readable numbers printed below the barcode directly into the POS search bar, or search by part name (e.g. 'Honda Click Drive Belt'). If still unfound, use the 'Type SKU Manually' button or verify the code via the Price Checker.",
+        "Type the Part Number / Item Code (SKU) printed below the barcode directly into the search bar, or search by part name (e.g. 'Honda Click Drive Belt'). If still unfound, use the 'Quick Price Checker' to look up the item.",
     },
     {
       id: "c-faq-2",
       question: "What if a customer changes their mind midway through payment?",
       answer:
-        "Click the 'Cancel' or 'Dismiss' button on the Payment Modal. The cart items will remain intact so you can add or remove items without losing the customer's staged order.",
+        "Click the 'Cancel' or 'Dismiss' button on the Payment Modal. To remove a single item, click the trash icon next to that item (Remove Item). To cancel the entire transaction, click 'Clear Cart' (Cancel Entire Sale).",
     },
     {
       id: "c-faq-3",
-      question: "What should I do if the thermal receipt printer runs out of paper?",
+      question: "What should I do if the receipt printer runs out of paper?",
       answer:
-        "Replace the roll with standard 80mm thermal paper, making sure the paper feeds from underneath the roll. Once the cover clicks shut, go to Purchase History (/staff/history) and click 'Print Receipt' for the latest transaction.",
+        "Replace the roll with standard 80mm receipt paper (thermal paper roll), making sure the paper feeds from underneath the roll. Once the cover clicks shut, go to Daily Register History (/staff/history) and click 'Print Receipt' for the latest sale.",
     },
     {
       id: "c-faq-4",
       question: "Can I accept GCash and Cash in a split payment?",
       answer:
         "Yes. In the payment tender screen, select Split Payment, enter the GCash reference number and amount collected, then process the remaining balance in Cash.",
+    },
+    {
+      id: "c-faq-5",
+      question: "What is 'Starting Drawer Money (Change Fund)' and why do we separate it?",
+      answer:
+        "Starting drawer money (traditionally called a 'cash float') is the base money provided in the drawer at shift start so you can give change to customers paying with large bills. It is not part of today's sales and must be kept separate during your end-of-day count.",
+    },
+    {
+      id: "c-faq-6",
+      question: "What is a 'Safe Drop' and when should I do it?",
+      answer:
+        "A safe drop (sometimes called a 'cash skim') is moving large amounts of cash from your drawer into the store's locked safe during your shift. When your drawer accumulates excess cash (like multiple ₱1,000 bills), moving them to the safe reduces theft risk.",
     },
   ],
   cheatSheetSections: [
@@ -309,10 +429,10 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "c-cs-3",
       heading: "End-of-Shift Routine",
       keyPoints: [
-        "1. Clock out on Punch Clock (/staff/clock).",
-        "2. Separate ₱2,000 float from daily revenue.",
+        "1. Clock out on Time Clock (/staff/clock).",
+        "2. Separate ₱2,000 starting drawer money (change fund) from daily revenue.",
         "3. Bundle currency by denomination facing upright.",
-        "4. Hand turnover pouch to Store Administrator.",
+        "4. Safe Drop: Hand turnover pouch with large bills to Store Administrator.",
       ],
     },
   ],
@@ -320,52 +440,52 @@ export const MANUAL_CASHIER: RoleManualData = {
 
 export const MANUAL_MECHANIC: RoleManualData = {
   role: "mechanic",
-  title: "Mechanic & Workshop Technician Manual",
-  roleBadge: "Service Bay Operations",
+  title: "Mechanic & Workshop Manual",
+  roleBadge: "Workshop & Repair Operations",
   roleMission:
-    "Perform vehicle inspections, diagnose mechanical and electrical issues, create and fulfill repair work orders, record replacement parts used from the stockroom, verify motorcycle compatibility, and complete test-drives.",
+    "Inspect motorcycles, diagnose mechanical issues, open and complete repair jobs (work orders), attach parts used from stock, check motorcycle compatibility, and ensure road-tested customer safety.",
   quickstartSummary:
-    "Operational guide for workshop mechanics: clocking in, managing work order lifecycle, verifying vehicle fitment in MotoMatcher, and requisitioning workshop parts.",
-  cheatSheetTitle: "Workshop Bay Quick Reference Cheat-Sheet",
+    "Operational guide for workshop mechanics: clocking in, managing repair jobs (work orders), checking motorcycle compatibility in MotoMatcher, and requisitioning parts used for repairs.",
+  cheatSheetTitle: "Mechanic Workstation & Repair Quick-Reference Guide",
   onboardingTasks: [
     {
       id: "m-onb-1",
       title: "Clock In on Workshop Terminal",
-      description: "Log into /staff/clock with your technician PIN to activate your service bay availability.",
+      description: "Log into Time Clock (/staff/clock) with your technician PIN to activate your workstation availability.",
       estimatedMinutes: 2,
     },
     {
       id: "m-onb-2",
-      title: "Inspect Active Work Order Queue",
-      description: "Visit /staff/work-orders to see today's pending motorcycles and customer complaints.",
+      title: "Inspect Active Repair Jobs (Work Orders)",
+      description: "Visit /staff/work-orders to see today's pending motorcycle repair jobs and customer complaints.",
       estimatedMinutes: 3,
     },
     {
       id: "m-onb-3",
-      title: "Test MotoMatcher Vehicle Search",
-      description: "Open /staff/compat, select 'Yamaha -> NMAX 155 -> 2024' to understand fitment filtering.",
+      title: "Test Check What Fits (Motorcycle Compatibility)",
+      description: "Open /staff/compat, select 'Yamaha -> NMAX 155 -> 2024' to understand compatibility filtering.",
       estimatedMinutes: 3,
     },
     {
       id: "m-onb-4",
-      title: "Verify Stockroom Shelf Locators",
-      description: "Use /staff/search to find bin locations for common maintenance items (engine oils, spark plugs, brake pads).",
+      title: "Find Parts & Shelf Location in Stockroom",
+      description: "Use /staff/search to find shelf & box locations for common maintenance items (engine oils, spark plugs, brake pads).",
       estimatedMinutes: 2,
     },
   ],
   procedures: [
     {
       id: "mechanic-clock",
-      title: "Shift Punch Clock",
+      title: "Time Clock (Clock In / Out)",
       routePath: "/staff/clock",
-      routeLabel: "Go to Punch Clock",
-      summary: "How to clock in at workshop shift start and log out at shift completion.",
-      tags: ["clock", "attendance", "technician", "pin", "shift"],
+      routeLabel: "Go to Time Clock",
+      summary: "How to clock in when starting workshop shifts and clock out upon finishing daily repair work.",
+      tags: ["time clock", "clock in", "clock out", "shift", "attendance", "mechanic", "pin", "hours", "punch clock"],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Open the Punch Clock (/staff/clock) on the workshop bay tablet or counter terminal.",
+          instruction: "Open Time Clock (/staff/clock) on the workshop workstation tablet or counter terminal.",
         },
         {
           stepNumber: 2,
@@ -380,73 +500,106 @@ export const MANUAL_MECHANIC: RoleManualData = {
         {
           stepNumber: 4,
           actionVerb: "Click",
-          instruction: "Click 'Time In' to register your active workshop availability.",
+          instruction: "Click 'Time In' to register your active workstation availability.",
         },
       ],
       alerts: [
         {
           type: "tip",
-          title: "Service Bay Utilization",
-          message: "Clocking in updates the live executive dashboard showing active technician bays available for customer jobs.",
+          title: "Workstation Availability",
+          message: "Clocking in updates the live executive dashboard showing active mechanic workstations available for customer jobs.",
         },
       ],
     },
     {
       id: "mechanic-work-orders",
-      title: "Workshop Work Order Lifecycle",
+      title: "Repair Jobs (Work Orders) Lifecycle",
       routePath: "/staff/work-orders",
-      routeLabel: "Open Work Order Queue",
-      summary: "Complete lifecycle: intake, diagnostic inspection, parts attachment, labor service logging, and customer handover.",
-      tags: ["work order", "repairs", "service", "motorcycle", "parts", "labor"],
+      routeLabel: "Open Repair Jobs",
+      summary: "Complete repair job lifecycle: customer intake, mechanic workstation inspection, parts used for repair, service fees (labor costs), and customer handover.",
+      tags: [
+        "repair jobs",
+        "repair job",
+        "work orders",
+        "work order",
+        "work order queue",
+        "ro",
+        "job order",
+        "fix bike",
+        "mechanic",
+        "repairs",
+        "service",
+        "service bay",
+        "mechanic workstation",
+        "motorcycle",
+        "parts used for this repair",
+        "parts allocation",
+        "service fee",
+        "labor cost",
+        "labor rate"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'New Work Order' to intake an incoming motorcycle.",
+          instruction: "Click 'New Repair Job' (Work Order) to intake an incoming motorcycle.",
           detail: "Record Plate Number, Make/Model, Odometer reading, and the customer's reported symptoms.",
         },
         {
           stepNumber: 2,
           actionVerb: "Inspect",
-          instruction: "Inspect the vehicle and change status from 'Pending Inspection' to 'In Progress'.",
+          instruction: "Inspect the vehicle at your mechanic workstation and update status from 'Pending Inspection' to 'In Progress'.",
         },
         {
           stepNumber: 3,
           actionVerb: "Select",
-          instruction: "Attach installed spare parts from inventory to the repair ticket.",
-          detail: "Search by part name or scan the part barcode. This automatically deducts stock and bills the ticket.",
+          instruction: "Attach parts used for this repair from inventory to the repair ticket.",
+          detail: "Search by part name or scan barcode. This automatically deducts stock and bills the ticket.",
         },
         {
           stepNumber: 4,
           actionVerb: "Enter",
-          instruction: "Log flat-rate labor services (e.g. 'Carburetor Cleaning', 'Brake Pad Replacement', 'Oil Change').",
+          instruction: "Log flat-rate service fees (labor costs, e.g. 'Carburetor Cleaning', 'Brake Pad Replacement', 'Oil Change').",
         },
         {
           stepNumber: 5,
           actionVerb: "Review",
-          instruction: "Test-drive and inspect safety items, then click 'Mark Completed' to send ticket to Cashier for checkout.",
+          instruction: "Test-drive and inspect safety items, then click 'Mark Completed' to send ticket to Cashier for customer payment.",
         },
       ],
       alerts: [
         {
           type: "important",
-          title: "Parts Deductions",
-          message: "Always attach parts to the work order before physically mounting them on the motorcycle to ensure stock records balance.",
+          title: "Parts Used for Repair",
+          message: "Always attach parts used for this repair to the ticket before physically mounting them on the motorcycle to keep warehouse stock balanced.",
         },
         {
           type: "caution",
           title: "Completion Lock",
-          message: "Do not mark a work order complete if additional parts are still pending from the stockroom.",
+          message: "Do not mark a repair job complete if additional parts are still pending from the stockroom.",
         },
       ],
     },
     {
       id: "mechanic-compat",
-      title: "MotoMatcher Parts Compatibility Check",
+      title: "Check What Fits (Motorcycle Compatibility)",
       routePath: "/staff/compat",
-      routeLabel: "Open MotoMatcher",
-      summary: "Filter by Motorcycle Brand -> Model -> Year to confirm exact fitment before opening parts packaging.",
-      tags: ["motomatcher", "compatibility", "fitment", "honda", "yamaha", "suzuki", "kawasaki"],
+      routeLabel: "Check Compatibility",
+      summary: "Filter by Motorcycle Brand -> Model -> Year to confirm exact part compatibility before opening parts packaging.",
+      tags: [
+        "compatibility",
+        "what fits",
+        "check what fits",
+        "fitment",
+        "model fitment search",
+        "motomatcher",
+        "honda",
+        "yamaha",
+        "suzuki",
+        "kawasaki",
+        "parts match",
+        "bike model"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -473,27 +626,39 @@ export const MANUAL_MECHANIC: RoleManualData = {
         {
           type: "tip",
           title: "OEM vs Aftermarket",
-          message: "MotoMatcher displays side-by-side spec comparisons so you can advise customers on performance and durability.",
+          message: "Compatibility search displays side-by-side spec comparisons so you can advise customers on performance and durability.",
         },
       ],
     },
     {
       id: "mechanic-search",
-      title: "Workshop Stock & Shelf Locator Search",
+      title: "Find Parts & Shelf Location in Stockroom",
       routePath: "/staff/search",
-      routeLabel: "Search Stock & Shelves",
-      summary: "How to check stock levels, bin locations, and shelf tags for tires, brake pads, oils, and gaskets.",
-      tags: ["stock", "shelf", "bin", "locator", "aisle", "parts"],
+      routeLabel: "Find Parts & Shelf Location",
+      summary: "How to check available stock quantities, shelf numbers, and box locations for motorcycle maintenance parts.",
+      tags: [
+        "find parts",
+        "shelf location",
+        "box location",
+        "shelf & box location",
+        "bin location",
+        "bin",
+        "stock & shelf finder",
+        "stock",
+        "locator",
+        "where is part",
+        "inventory"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Enter",
-          instruction: "Type part name, specification, or OEM part number into the Stock Finder search field.",
+          instruction: "Type part name, specification, or part number / item code (SKU) into the search field.",
         },
         {
           stepNumber: 2,
           actionVerb: "Review",
-          instruction: "Locate the shelf badge (e.g. 'Aisle B - Rack 2 - Shelf 3 - Bin 14').",
+          instruction: "Locate the shelf & box badge (e.g. 'Aisle B - Rack 2 - Shelf 3 - Box 14').",
         },
         {
           stepNumber: 3,
@@ -505,7 +670,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
         {
           type: "caution",
           title: "Low Stock Warning",
-          message: "If stock is below threshold (amber indicator), notify the Inventory Clerk before opening the final unit.",
+          message: "If stock is below warning level (amber indicator), notify the Inventory Clerk before opening the final unit.",
         },
       ],
     },
@@ -515,39 +680,39 @@ export const MANUAL_MECHANIC: RoleManualData = {
       id: "m-faq-1",
       question: "What if MotoMatcher shows universal fitment for a part?",
       answer:
-        "Universal fitment parts (e.g. standard 10W-40 4T engine oil, NGK spark plugs, valve stems) fit multiple models. Always double-check thread pitch and engine oil capacity in the motorcycle service manual.",
+        "Universal compatibility parts (e.g. standard 10W-40 4T engine oil, NGK spark plugs, valve stems) fit multiple models. Always double-check thread pitch and engine oil capacity in the motorcycle service manual.",
     },
     {
       id: "m-faq-2",
       question: "What if a customer requests additional repairs midway through an ongoing job?",
       answer:
-        "Open the active work order, click 'Add Labor Item' or 'Attach Parts', and record the new services. Contact the customer to obtain verbal or written consent before installing parts that exceed the initial estimate.",
+        "Open the active repair job (work order), click 'Add Service Fee' or 'Attach Parts', and record the new items. Contact the customer to obtain verbal or written consent before installing parts that exceed the initial estimate.",
     },
     {
       id: "m-faq-3",
       question: "What if a brand new replacement part is defective out of the box?",
       answer:
-        "Do not install it. Hand the part back to the Inventory Clerk with the packaging, who will log it as a supplier return and issue a replacement from stock.",
+        "Do not install it. Hand the part back to the Inventory Clerk with the packaging, who will log it under 'Report Damaged Item' and issue a replacement from stock.",
     },
     {
       id: "m-faq-4",
       question: "How is labor cost billed to the customer?",
       answer:
-        "Labor rates are predefined in the system schedule (flat rate or hourly). When you select the service name in the work order, the standard fee is automatically added to the customer's checkout balance.",
+        "Service fees (labor costs) are predefined in the system schedule (flat rate or hourly). When you select the service name in the repair job, the standard service fee is automatically added to the customer's checkout balance.",
     },
   ],
   cheatSheetSections: [
     {
       id: "m-cs-1",
-      heading: "Work Order Status Checklist",
+      heading: "Repair Job (Work Order) Status Checklist",
       keyPoints: [
-        "1. Intake: Record Plate #, Make/Model, Odometer, Complaint.",
-        "2. Diagnosis: Inspect motorcycle, check MotoMatcher compatibility.",
-        "3. In Progress: Log labor services & attach all used parts.",
+        "1. Intake: Record Plate #, Make/Model, Odometer, Customer Complaint.",
+        "2. Diagnosis: Inspect motorcycle, check compatibility in MotoMatcher.",
+        "3. In Progress: Log service fees (labor costs) & attach parts used for this repair.",
         "4. Quality Check: Test drive, check brakes/lights/fluids.",
-        "5. Complete: Mark Complete -> Cashier prints final bill.",
+        "5. Complete: Mark Complete -> Cashier prints final bill at Cash Register.",
       ],
-      alert: "Never release motorcycle keys to customer without Cashier checkout confirmation.",
+      alert: "Never release motorcycle keys to customer without Cash Register checkout confirmation.",
     },
     {
       id: "m-cs-2",
@@ -565,35 +730,35 @@ export const MANUAL_MECHANIC: RoleManualData = {
 export const MANUAL_INVENTORY: RoleManualData = {
   role: "inventory",
   title: "Inventory Clerk User Manual",
-  roleBadge: "Stockroom & Supply Chain",
+  roleBadge: "Stockroom & Warehouse Operations",
   roleMission:
-    "Oversee stockroom inventory, receive deliveries from suppliers, verify item quantities and barcodes, update catalog details, track shelf/bin storage locations, monitor low-stock thresholds, and perform stock audits.",
+    "Manage stockroom inventory, receive deliveries from suppliers, check part numbers / item codes (SKUs), verify shelf & box locations, monitor low stock warning levels, and correct stock counts.",
   quickstartSummary:
-    "Complete stockroom manual: receiving supplier deliveries, catalog SKU registrations, shelf tagging, low-stock reordering, and physical cycle count audits.",
-  cheatSheetTitle: "Stockroom & Warehouse Operations Cheat-Sheet",
+    "Complete stockroom guide: receiving supplier shipments, registering part numbers / item codes (SKUs), tagging shelf & box locations, monitoring low stock warnings, and cycle counts.",
+  cheatSheetTitle: "Stockroom & Shelf Location Quick-Reference Guide",
   onboardingTasks: [
     {
       id: "i-onb-1",
       title: "Clock into Shift",
-      description: "Log into /staff/clock with your inventory clerk PIN to record stockroom attendance.",
+      description: "Log into Time Clock (/staff/clock) with your inventory clerk PIN to record stockroom attendance.",
       estimatedMinutes: 2,
     },
     {
       id: "i-onb-2",
-      title: "Inspect Low-Stock Threshold Dashboard",
-      description: "Open /admin/inventory or Stock Search to inspect items flagged with amber/red reorder warnings.",
+      title: "Inspect Low Stock Warning Levels",
+      description: "Open /admin/inventory or Find Parts to inspect items flagged with amber/red reorder warnings.",
       estimatedMinutes: 3,
     },
     {
       id: "i-onb-3",
       title: "Verify Barcode Test Scan",
-      description: "Use /staff/pricecheck to scan a randomly chosen shelf item and confirm shelf label matches system price.",
+      description: "Use Quick Price Checker (/staff/pricecheck) to scan a shelf item and confirm shelf label matches system price.",
       estimatedMinutes: 3,
     },
     {
       id: "i-onb-4",
       title: "Review Receiving & Inbound Inspection Area",
-      description: "Familiarize yourself with the inbound staging bench and stock quarantine area for defective items.",
+      description: "Familiarize yourself with the inbound staging bench and stock quarantine area for damaged items.",
       estimatedMinutes: 2,
     },
   ],
@@ -601,8 +766,18 @@ export const MANUAL_INVENTORY: RoleManualData = {
     {
       id: "inventory-receiving",
       title: "Receiving Stock & Inbound Deliveries",
-      summary: "Step-by-step receiving: matching invoices against physical packing slips, quality inspection, and logging batch counts.",
-      tags: ["receiving", "inbound", "supplier", "delivery", "invoice", "batch"],
+      summary: "Step-by-step receiving: matching supplier invoices against physical shipments, counting boxes, checking barcodes, and moving items to shelf and box locations.",
+      tags: [
+        "receiving",
+        "inbound",
+        "supplier",
+        "delivery",
+        "invoice",
+        "batch",
+        "box count",
+        "damaged items",
+        "incoming stock"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -627,7 +802,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 5,
           actionVerb: "Select",
-          instruction: "Move verified stock from the staging area to assigned warehouse shelf and bin locations.",
+          instruction: "Move verified stock from the staging area to assigned warehouse shelf & box locations.",
         },
       ],
       alerts: [
@@ -645,11 +820,24 @@ export const MANUAL_INVENTORY: RoleManualData = {
     },
     {
       id: "inventory-catalog",
-      title: "Parts Catalog Management & Location Tagging",
+      title: "Parts Catalog & Shelf / Box Location Tagging",
       routePath: "/admin/inventory",
       routeLabel: "Go to Parts Catalog",
-      summary: "How to register new parts, assign SKU codes, barcode numbers, categories, and physical aisle/shelf/bin tags.",
-      tags: ["catalog", "sku", "barcode", "shelf", "bin", "locator", "product"],
+      summary: "How to register new parts, assign Part Numbers / Item Codes (SKUs), scan barcodes, and set physical aisle, shelf, and box locations.",
+      tags: [
+        "catalog",
+        "part number",
+        "item code",
+        "sku",
+        "part number / item code (sku)",
+        "barcode",
+        "shelf location",
+        "box location",
+        "shelf & box location",
+        "bin location",
+        "bin",
+        "product"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -664,34 +852,44 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 3,
           actionVerb: "Scan",
-          instruction: "Scan the manufacturer barcode into the Barcode field (or allow SWIFT to auto-generate an internal SKU).",
+          instruction: "Scan manufacturer barcode into Barcode field (or allow system to generate internal Part Number / Item Code).",
         },
         {
           stepNumber: 4,
           actionVerb: "Enter",
-          instruction: "Input Aisle, Rack, Shelf, and Bin coordinates (e.g. 'Aisle C, Rack 1, Shelf 4, Bin 08').",
+          instruction: "Input Aisle, Rack, Shelf, and Box coordinates (e.g. 'Aisle C, Rack 1, Shelf 4, Box 08').",
         },
         {
           stepNumber: 5,
           actionVerb: "Review",
-          instruction: "Review Cost Price, Markup percentage, and Low-Stock Alert threshold before saving.",
+          instruction: "Review Cost Price, Markup percentage, and Low Stock Warning Level before saving.",
         },
       ],
       alerts: [
         {
           type: "caution",
-          title: "Duplicate SKUs",
-          message: "The system enforces unique SKU codes. Never reuse an existing SKU for a revised part revision.",
+          title: "Unique Part Numbers",
+          message: "The system enforces unique Part Numbers (SKUs). Never reuse an existing code for a different part revision.",
         },
       ],
     },
     {
       id: "inventory-reorder",
-      title: "Low-Stock Monitoring & Reorder Warnings",
+      title: "Low Stock Warnings & Reorder Levels",
       routePath: "/admin/inventory",
       routeLabel: "Inspect Low Stock",
-      summary: "How to monitor inventory falling below minimum safety thresholds and generate replenishment lists.",
-      tags: ["reorder", "low stock", "replenishment", "threshold", "supplier"],
+      summary: "How to monitor inventory falling below minimum safety quantities and generate replenishment purchase lists.",
+      tags: [
+        "reorder",
+        "low stock",
+        "low stock warning level",
+        "reorder threshold",
+        "par level",
+        "when to reorder",
+        "replenishment",
+        "supplier",
+        "order parts"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -701,7 +899,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 2,
           actionVerb: "Review",
-          instruction: "Review parts where on-hand quantity is less than or equal to the minimum reorder point.",
+          instruction: "Review parts where on-hand quantity is less than or equal to the Low Stock Warning Level.",
         },
         {
           stepNumber: 3,
@@ -718,7 +916,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           type: "tip",
           title: "Lead Time Calculation",
-          message: "Factor in supplier delivery lead time: high-velocity items like Click brake pads should reorder at 10 units minimum.",
+          message: "Factor in supplier delivery lead time: fast-moving parts like brake pads should reorder at 10 units minimum.",
         },
       ],
     },
@@ -727,8 +925,16 @@ export const MANUAL_INVENTORY: RoleManualData = {
       title: "Barcode Verification & Shelf Tagging",
       routePath: "/staff/pricecheck",
       routeLabel: "Verify Shelf Barcode",
-      summary: "How to test scan barcodes on stockroom shelves and ensure retail shelf tags match active system pricing.",
-      tags: ["barcode", "tags", "label", "pricecheck", "shelf"],
+      summary: "How to scan barcodes on stockroom shelves and ensure retail shelf tags match active system pricing.",
+      tags: [
+        "barcode",
+        "tags",
+        "shelf sticker",
+        "label",
+        "pricecheck",
+        "quick price checker",
+        "shelf"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -738,7 +944,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 2,
           actionVerb: "Verify",
-          instruction: "Ensure the displayed description, SKU, and retail price match the physical shelf label exactly.",
+          instruction: "Ensure the displayed description, Part Number (SKU), and retail price match the physical shelf label exactly.",
         },
         {
           stepNumber: 3,
@@ -750,15 +956,27 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           type: "important",
           title: "Price Integrity",
-          message: "Customers must never be charged a higher price at POS than what is visibly printed on the retail shelf tag.",
+          message: "Customers must never be charged a higher price at Cash Register than what is visibly printed on the retail shelf tag.",
         },
       ],
     },
     {
       id: "inventory-audits",
-      title: "Physical Stock Count Audits & Discrepancies",
-      summary: "How to conduct cyclical physical counts, compare against digital ledger counts, and document shrinkage or variance.",
-      tags: ["audit", "count", "shrinkage", "variance", "inventory", "reconciliation"],
+      title: "Physical Stock Count Audits & Correcting Discrepancies",
+      summary: "How to conduct physical stock counts, compare physical counts against computer records, and report damaged items or count differences.",
+      tags: [
+        "audit",
+        "count",
+        "physical stock count",
+        "correct stock count",
+        "report damaged item",
+        "damaged item",
+        "shrinkage",
+        "variance",
+        "inventory",
+        "reconciliation",
+        "count discrepancy"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -773,19 +991,19 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 3,
           actionVerb: "Review",
-          instruction: "Compare the physical count against the on-hand quantity in SWIFT.",
+          instruction: "Compare the physical count against the on-hand quantity recorded in SWIFT.",
         },
         {
           stepNumber: 4,
           actionVerb: "Enter",
-          instruction: "If a discrepancy exists, perform a recount. If confirmed, log an adjustment reason: 'Shrinkage', 'Damaged', or 'Audit Correction'.",
+          instruction: "If a discrepancy exists, recount. If confirmed, log an adjustment: 'Report Damaged Item', 'Shrinkage', or 'Correct Stock Count'.",
         },
       ],
       alerts: [
         {
           type: "caution",
-          title: "Audit Trail",
-          message: "All stock adjustments write an immutable security record with your user ID and timestamp to /admin/logs.",
+          title: "Activity History (Who Did What & When)",
+          message: "All stock adjustments write an immutable record with your staff ID and timestamp to Activity History (/admin/logs).",
         },
       ],
     },
@@ -801,7 +1019,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
       id: "i-faq-2",
       question: "What if a replacement part arrives without a barcode?",
       answer:
-        "Open the Parts Catalog (/admin/inventory), find the item by SKU, and print an internal SWIFT barcode label to affix directly to the unit's box before shelving.",
+        "Open Parts Catalog (/admin/inventory), find the item by Part Number / Item Code (SKU), and print an internal SWIFT barcode label to affix directly to the unit's box before shelving.",
     },
     {
       id: "i-faq-3",
@@ -813,7 +1031,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
       id: "i-faq-4",
       question: "How do I log parts returned by a customer or workshop technician?",
       answer:
-        "Inspect the part to ensure seals and packaging are intact. If resalable, perform a 'Return to Stock' adjustment. If damaged or opened, log under 'Damaged / Quarantine' for supplier credit.",
+        "Inspect the part to ensure seals and packaging are intact. If resalable, perform a 'Return to Stock' adjustment. If damaged or opened, log under 'Report Damaged Item' for supplier credit.",
     },
   ],
   cheatSheetSections: [
@@ -830,7 +1048,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
     },
     {
       id: "i-cs-2",
-      heading: "Warehouse Coordinate System",
+      heading: "Warehouse Shelf & Box Coordinate System",
       keyPoints: [
         "Aisle A: Tires, Rims, Exhausts",
         "Aisle B: Engine Parts, Cylinders, Gaskets",
@@ -843,18 +1061,18 @@ export const MANUAL_INVENTORY: RoleManualData = {
 
 export const MANUAL_ADMIN: RoleManualData = {
   role: "admin",
-  title: "Store Administrator Master Manual",
+  title: "All-in-One Manager Manual",
   roleBadge: "Executive Governance & Master Hub",
   roleMission:
-    "Oversee storewide operations, configure system settings, manage staff accounts and attendance, supervise workshop and inventory performance, analyze business profits, and train/audit all staff roles.",
+    "Oversee storewide operations, configure system settings, manage staff accounts and permissions, supervise workshop and inventory performance, analyze business profits, and review activity history.",
   quickstartSummary:
-    "Executive manual: managing employee accounts, tracking real-time attendance, configuring labor pricing and markup rules, inspecting audit logs, and supervising operational staff manuals.",
-  cheatSheetTitle: "Store Administrator Governance Cheat-Sheet",
+    "Executive manual: managing employee accounts, tracking real-time attendance, configuring service fees and markup rules, inspecting activity history, and supervising operational staff manuals.",
+  cheatSheetTitle: "Store Administrator Governance Quick-Reference Guide",
   onboardingTasks: [
     {
       id: "a-onb-1",
       title: "Review Active Staff Roster & Roles",
-      description: "Navigate to Staff Management (/admin/users) to confirm active cashiers, mechanics, and clerks.",
+      description: "Navigate to Staff Roles & Access Permissions (/admin/users) to confirm active cashiers, mechanics, and clerks.",
       estimatedMinutes: 3,
     },
     {
@@ -865,8 +1083,8 @@ export const MANUAL_ADMIN: RoleManualData = {
     },
     {
       id: "a-onb-3",
-      title: "Review Pricing & Labor Benchmark Rates",
-      description: "Visit /admin/rates to confirm shop flat rates and global markup percentages.",
+      title: "Review Service Fees & Pricing Rules",
+      description: "Visit /admin/rates to confirm shop service fees (labor costs) and global markup percentages.",
       estimatedMinutes: 3,
     },
     {
@@ -879,11 +1097,21 @@ export const MANUAL_ADMIN: RoleManualData = {
   procedures: [
     {
       id: "admin-users",
-      title: "Staff Account Management & RBAC Permissions",
+      title: "Staff Roles & Access Permissions (Staff Accounts)",
       routePath: "/admin/users",
       routeLabel: "Go to Staff Management",
       summary: "Create staff accounts, assign operational roles, configure permissions, and reset staff PINs or passwords.",
-      tags: ["staff", "users", "rbac", "pin", "permissions", "credentials"],
+      tags: [
+        "staff",
+        "users",
+        "staff roles",
+        "roles",
+        "permissions",
+        "rbac",
+        "role-based access control",
+        "pin",
+        "credentials"
+      ],
       steps: [
         {
           stepNumber: 1,
@@ -898,7 +1126,7 @@ export const MANUAL_ADMIN: RoleManualData = {
         {
           stepNumber: 3,
           actionVerb: "Select",
-          instruction: "Configure granular permissions (e.g., POS Access, Work Order Access, Stock Adjustment, Manual Pricing Override).",
+          instruction: "Configure granular permissions (e.g., Cash Register Access, Repair Jobs Access, Stock Adjustment, Manual Pricing Override).",
         },
         {
           stepNumber: 4,
@@ -925,7 +1153,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       routePath: "/admin/attendance",
       routeLabel: "Go to Staff Attendance",
       summary: "Real-time view of clocked-in personnel, shift logs, overtime hours, and manual attendance correction.",
-      tags: ["attendance", "timesheet", "overtime", "clock", "payroll"],
+      tags: ["attendance", "timesheet", "overtime", "clock", "time clock", "bi-monthly payroll", "payroll"],
       steps: [
         {
           stepNumber: 1,
@@ -958,21 +1186,32 @@ export const MANUAL_ADMIN: RoleManualData = {
     },
     {
       id: "admin-rates",
-      title: "Workshop Labor Rates & Pricing Rules",
+      title: "Service Fees (Labor Costs) & Pricing Markup Rules",
       routePath: "/admin/rates",
       routeLabel: "Configure Rates & Markup",
-      summary: "Configure hourly benchmark labor fees, set flat rates for common services, and adjust global retail markup percentages.",
-      tags: ["rates", "labor", "pricing", "markup", "flat rate", "repairs"],
+      summary: "Configure workshop service fees (labor costs), set flat rates for common repairs, and adjust global retail markup percentages.",
+      tags: [
+        "service fee",
+        "service fee (labor cost)",
+        "labor cost",
+        "labor rate",
+        "rates",
+        "labor",
+        "pricing",
+        "markup",
+        "flat rate",
+        "repairs"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Navigate to Pricing & Labor Rates (/admin/rates).",
+          instruction: "Navigate to Pricing & Service Fees (/admin/rates).",
         },
         {
           stepNumber: 2,
           actionVerb: "Enter",
-          instruction: "Set default workshop hourly benchmark fee (e.g. ₱350.00 / hour).",
+          instruction: "Set default workshop hourly benchmark service fee (e.g. ₱350.00 / hour).",
         },
         {
           stepNumber: 3,
@@ -989,7 +1228,7 @@ export const MANUAL_ADMIN: RoleManualData = {
         {
           type: "important",
           title: "Immediate Effect",
-          message: "Updated labor flat rates and markup percentages immediately reflect in new POS carts and repair work orders.",
+          message: "Updated service flat rates and markup percentages immediately reflect in new cash register carts and repair jobs.",
         },
       ],
     },
@@ -999,7 +1238,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       routePath: "/admin/reports",
       routeLabel: "View Reports & Analytics",
       summary: "Analyze daily/monthly sales totals, profit margins, top-selling parts, mechanic labor revenue, and export accounting data.",
-      tags: ["reports", "analytics", "pnl", "revenue", "cogs", "accounting", "export"],
+      tags: ["reports", "analytics", "pnl", "revenue", "cogs", "accounting", "export", "sales totals", "profit margin"],
       steps: [
         {
           stepNumber: 1,
@@ -1032,16 +1271,27 @@ export const MANUAL_ADMIN: RoleManualData = {
     },
     {
       id: "admin-logs",
-      title: "Audit & Security Activity Logs",
+      title: "Activity History (Who Did What & When)",
       routePath: "/admin/logs",
-      routeLabel: "Inspect Security Logs",
-      summary: "Inspect security events, inventory overrides, price changes, manager elevations, and discount approvals.",
-      tags: ["audit", "security", "logs", "forensic", "overrides", "elevation"],
+      routeLabel: "Inspect Activity History",
+      summary: "Review security events, inventory overrides, price changes, manager elevations, and discount approvals.",
+      tags: [
+        "activity history",
+        "who did what & when",
+        "who did what",
+        "audit trail",
+        "audit log",
+        "security",
+        "logs",
+        "forensic",
+        "overrides",
+        "elevation"
+      ],
       steps: [
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Navigate to Audit Logs (/admin/logs).",
+          instruction: "Navigate to Activity History (/admin/logs).",
         },
         {
           stepNumber: 2,
@@ -1058,7 +1308,7 @@ export const MANUAL_ADMIN: RoleManualData = {
         {
           type: "important",
           title: "Immutable Records",
-          message: "All audit log entries are append-only and cannot be edited or deleted by any user or administrator.",
+          message: "All activity history entries are append-only and cannot be edited or deleted by any user or administrator.",
         },
       ],
     },
@@ -1068,7 +1318,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       id: "a-faq-1",
       question: "How do I perform an emergency Manager PIN elevation at a cashier register?",
       answer:
-        "When a cashier requests an override (e.g. for a custom discount or price change), tap 'Manager Elevation', enter your Admin PIN, and confirm the authorization. The action is logged to /admin/logs automatically.",
+        "When a cashier requests an override (e.g. for a custom discount or price change), tap 'Manager Elevation', enter your Admin PIN, and confirm the authorization. The action is logged to Activity History (/admin/logs) automatically.",
     },
     {
       id: "a-faq-2",
@@ -1080,7 +1330,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       id: "a-faq-3",
       question: "What should I do if an employee resigns or loses their access card?",
       answer:
-        "Immediately visit Staff Management (/admin/users), click on the employee profile, and toggle status to 'Inactive'. This revokes all active terminal sessions and invalidates their PIN instantly.",
+        "Immediately visit Staff Roles & Access Permissions (/admin/users), click on the employee profile, and toggle status to 'Inactive'. This revokes all active terminal sessions and invalidates their PIN instantly.",
     },
   ],
   cheatSheetSections: [
@@ -1089,7 +1339,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       heading: "Administrative Daily Checklist",
       keyPoints: [
         "Morning: Confirm all opening staff clocked in on /admin/attendance.",
-        "Midday: Inspect active Workshop Work Order turnaround time.",
+        "Midday: Inspect active Workshop Repair Jobs turnaround time.",
         "Evening: Receive cash drawer turnover envelope from closing cashier.",
         "Night: Review daily sales totals & gross margin KPIs on /admin/reports.",
       ],
@@ -1100,7 +1350,7 @@ export const MANUAL_ADMIN: RoleManualData = {
       keyPoints: [
         "1. Never disclose Master Admin PIN to floor staff.",
         "2. Deactivate departed personnel within 1 hour of separation.",
-        "3. Review Audit Logs weekly for excessive discount overrides.",
+        "3. Review Activity History weekly for excessive discount overrides.",
       ],
     },
   ],

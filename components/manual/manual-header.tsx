@@ -93,7 +93,7 @@ export function ManualHeader({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search procedures, tags..."
+              placeholder="Search guides (e.g. change money, repair job, barcode, shelf location)..."
               aria-label="Search procedures in manual"
               className="w-full pl-9 pr-8 py-2 rounded-lg bg-bg-base border border-border text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
             />
@@ -117,7 +117,7 @@ export function ManualHeader({
             className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer shrink-0"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Cheat-Sheet</span>
+            <span>Print Quick-Reference Guide</span>
           </button>
         </div>
       </div>
