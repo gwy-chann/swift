@@ -135,7 +135,7 @@ describe('SIAA-104: Admin Provision Email, Password, and PIN for Staff with Cred
       assert.equal(auditRes.success, true);
       assert.ok(auditRes.data, 'Audit log data must be present');
       const resetLog = auditRes.data.find(
-        (l) => l.action.includes('Reset credentials for employee account: cashier@swift.local')
+        (l) => l.action?.includes('Reset credentials for employee account: cashier@swift.local')
       );
       assert.ok(resetLog, 'Audit event for credential reset must exist');
       assert.equal(resetLog?.severity, 'warning');
