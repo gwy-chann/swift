@@ -740,7 +740,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
     {
       id: "i-onb-1",
       title: "Clock into Shift",
-      description: "Log into Time Clock (/staff/clock) with your inventory clerk PIN to record stockroom attendance.",
+      description: "Log into Time Clock (/staff/clock) with your inventory clerk PIN to activate your shift. Active shift time-in is required before checking prices, pairing phone scanners, or adjusting stock counts.",
       estimatedMinutes: 2,
     },
     {
@@ -752,7 +752,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
     {
       id: "i-onb-3",
       title: "Verify Barcode Test Scan",
-      description: "Use Quick Price Checker (/staff/pricecheck) to scan a shelf item and confirm shelf label matches system price.",
+      description: "Pair your mobile phone camera scanner on Quick Price Checker (/staff/pricecheck) or Find Parts (/staff/search) to scan a shelf item and confirm shelf label matches system price.",
       estimatedMinutes: 3,
     },
     {
@@ -763,6 +763,50 @@ export const MANUAL_INVENTORY: RoleManualData = {
     },
   ],
   procedures: [
+    {
+      id: "inventory-clock",
+      title: "Time Clock",
+      routePath: "/staff/clock",
+      routeLabel: "Go to Time Clock",
+      summary: "How to clock in when starting stockroom shifts, record break periods, and clock out when warehouse duties conclude.",
+      tags: ["time clock", "clock in", "clock out", "shift", "attendance", "inventory clerk", "warehouse", "pin", "hours", "punch clock"],
+      steps: [
+        {
+          stepNumber: 1,
+          actionVerb: "Click",
+          instruction: "Open Time Clock (/staff/clock) in the staff navigation menu.",
+          detail: "Locate the digital time display showing current terminal time.",
+        },
+        {
+          stepNumber: 2,
+          actionVerb: "Select",
+          instruction: "Select your inventory clerk profile from the active staff roster.",
+        },
+        {
+          stepNumber: 3,
+          actionVerb: "Enter",
+          instruction: "Enter your confidential 4-digit PIN on the terminal keypad.",
+          detail: "Never share your PIN with anyone.",
+        },
+        {
+          stepNumber: 4,
+          actionVerb: "Click",
+          instruction: "Click 'Time In' to activate your shift before adjusting stock or pairing phone barcode scanners.",
+        },
+      ],
+      alerts: [
+        {
+          type: "important",
+          title: "Attendance Requirement",
+          message: "You must be clocked into an active shift before the Price Checker, Stock Adjustment, or Mobile Phone Scanner tools can be used.",
+        },
+        {
+          type: "tip",
+          title: "Warehouse Mobile Scanner",
+          message: "Once timed in, use the 'Pair Phone Scanner' button on Price Checker (/staff/pricecheck) or Find Parts (/staff/search) to pair your smartphone camera for rapid barcode scanning across warehouse racks.",
+        },
+      ],
+    },
     {
       id: "inventory-receiving",
       title: "Receiving Stock & Inbound Deliveries",
@@ -939,7 +983,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Scan",
-          instruction: "Use a handheld tablet or scanner on /staff/pricecheck to scan physical shelf tags.",
+          instruction: "Pair your smartphone scanner via 'Pair Phone Scanner' or use a handheld tablet on /staff/pricecheck to scan physical shelf tags.",
         },
         {
           stepNumber: 2,
@@ -953,6 +997,11 @@ export const MANUAL_INVENTORY: RoleManualData = {
         },
       ],
       alerts: [
+        {
+          type: "important",
+          title: "Attendance Requirement",
+          message: "You must be clocked into an active shift on the Punch Clock before the Price Checker will allow item lookups or phone scanner pairing.",
+        },
         {
           type: "important",
           title: "Price Integrity",
@@ -1000,6 +1049,11 @@ export const MANUAL_INVENTORY: RoleManualData = {
         },
       ],
       alerts: [
+        {
+          type: "important",
+          title: "Active Shift Required",
+          message: "You must be clocked into an active shift on the Punch Clock before physical stock adjustments can be committed. All adjustments write an immutable record with your staff ID.",
+        },
         {
           type: "caution",
           title: "Activity History",
