@@ -303,6 +303,11 @@ export function evaluateRouteAccess(
     return { action: "ALLOW" };
   }
 
+  // User manual is accessible for training, onboarding, and reference
+  if (normalized === "/manual" || normalized.startsWith("/manual/")) {
+    return { action: "ALLOW" };
+  }
+
   if (session.isInactive) {
     return {
       action: "REDIRECT",
