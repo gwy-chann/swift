@@ -75,7 +75,7 @@ export default function ManualLayout({
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full">{children}</main>
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">{children}</main>
     </div>
   );
 }

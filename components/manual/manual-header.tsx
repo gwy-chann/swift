@@ -19,6 +19,7 @@ interface ManualHeaderProps {
   onSearchChange: (q: string) => void;
   onPrint?: () => void;
   showRoleBadge?: boolean;
+  tabs?: React.ReactNode;
 }
 
 export function ManualHeader({
@@ -27,6 +28,7 @@ export function ManualHeader({
   onSearchChange,
   onPrint,
   showRoleBadge = true,
+  tabs,
 }: Readonly<ManualHeaderProps>) {
   function getRoleIcon(role: string) {
     switch (role) {
@@ -115,6 +117,13 @@ export function ManualHeader({
           </button>
         </div>
       </div>
+
+      {/* Optional Tabs Bar */}
+      {tabs && (
+        <div className="pt-4 mt-4 border-t border-border">
+          {tabs}
+        </div>
+      )}
     </header>
   );
 }

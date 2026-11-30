@@ -93,9 +93,16 @@ export function ProcedureCard({ procedure }: Readonly<ProcedureCardProps>) {
       {/* Header: Title, Summary & Jump Link */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3.5">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-text-primary">
-            {procedure.title}
-          </h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-base sm:text-lg font-bold text-text-primary">
+              {procedure.title}
+            </h2>
+            {(procedure as unknown as { roleOrigin?: string }).roleOrigin && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-bg-base border border-border text-text-secondary uppercase tracking-wider">
+                {(procedure as unknown as { roleOrigin?: string }).roleOrigin}
+              </span>
+            )}
+          </div>
           <p className="text-xs sm:text-sm text-text-secondary mt-0.5">
             {procedure.summary}
           </p>
