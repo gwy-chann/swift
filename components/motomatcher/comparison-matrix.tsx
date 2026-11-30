@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   Zap,
   PackageOpen,
-  Plus,
   Check,
   TrendingUp,
   AlertTriangle,
@@ -87,12 +86,7 @@ function renderAddToCartButtonContent(isAdded: boolean, isOutOfStock: boolean) {
   if (isOutOfStock) {
     return <span>Out of Stock</span>;
   }
-  return (
-    <>
-      <Plus className="w-4 h-4" />
-      <span>Add to POS Cart</span>
-    </>
-  );
+  return <span>Add to Cart</span>;
 }
 
 export function ComparisonMatrix({
@@ -217,7 +211,7 @@ export function ComparisonMatrix({
               type="button"
               disabled={isOutOfStock}
               onClick={() => handleCardAddToCart(part)}
-              aria-label={isOutOfStock ? `${part.name} is out of stock` : `Add ${part.name} to POS Cart`}
+              aria-label={isOutOfStock ? `${part.name} is out of stock` : `Add ${part.name} to Cart`}
               className={`px-3 py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${buttonTouchClass} active:scale-98 ${buttonClasses}`}
             >
               {renderAddToCartButtonContent(isAdded, isOutOfStock)}
