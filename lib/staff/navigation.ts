@@ -26,7 +26,7 @@ export interface RoleRouteRedirection {
 export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
   mechanic: {
     targetPath: "/staff/work-orders",
-    notificationMessage: "Redirected: Your profile is scoped to active repair jobs (work orders).",
+    notificationMessage: "Redirected: Your profile is scoped to active repair jobs.",
     isAuthorizedForPos: false,
   },
   inventory_clerk: {
@@ -58,7 +58,7 @@ export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
 export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "pos",
-    label: "Cash Register (Checkout)",
+    label: "Cash Register",
     href: "/staff/pos",
     category: "Shop Floor Operations",
     icon: Zap,
@@ -66,7 +66,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "work-orders",
-    label: "Repair Jobs (Work Orders)",
+    label: "Repair Jobs",
     href: "/staff/work-orders",
     category: "Shop Floor Operations",
     icon: ClipboardList,
@@ -82,7 +82,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "compat",
-    label: "Check What Fits (Compatibility)",
+    label: "Check What Fits",
     href: "/staff/compat",
     category: "Shop Floor Operations",
     icon: Wrench,
@@ -106,7 +106,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "clock",
-    label: "Time Clock (Clock In / Out)",
+    label: "Time Clock",
     href: "/staff/clock",
     category: "Shop Floor Operations",
     badge: {
@@ -118,7 +118,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "manual",
-    label: "Step-by-Step Guides (How-To)",
+    label: "Step-by-Step Guides",
     href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,
@@ -190,7 +190,7 @@ export const DEFAULT_STAFF_SHIFT: StaffShiftState = {
  */
 export function getStaffViewTitle(pathname: string): string {
   if (!pathname || pathname === "/staff" || pathname === "/staff/pos") {
-    return "Cash Register (Checkout)";
+    return "Cash Register";
   }
 
   const matchingItem = STAFF_NAV_ITEMS.find((item) => pathname.startsWith(item.href));

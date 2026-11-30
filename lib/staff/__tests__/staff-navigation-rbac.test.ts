@@ -78,7 +78,7 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(routeInfo.isAuthorizedForPos, false);
       assert.equal(
         routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to active repair jobs (work orders).'
+        'Redirected: Your profile is scoped to active repair jobs.'
       );
     });
 
@@ -129,27 +129,27 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
     it('verifies all 8 navigation items display simplified, intuitive labels', () => {
       const labelMap = new Map(STAFF_NAV_ITEMS.map((item) => [item.id, item.label]));
 
-      assert.equal(labelMap.get('pos'), 'Cash Register (Checkout)');
-      assert.equal(labelMap.get('work-orders'), 'Repair Jobs (Work Orders)');
+      assert.equal(labelMap.get('pos'), 'Cash Register');
+      assert.equal(labelMap.get('work-orders'), 'Repair Jobs');
       assert.equal(labelMap.get('search'), 'Find Parts & Shelf Location');
-      assert.equal(labelMap.get('compat'), 'Check What Fits (Compatibility)');
+      assert.equal(labelMap.get('compat'), 'Check What Fits');
       assert.equal(labelMap.get('pricecheck'), 'Quick Price Checker');
       assert.equal(labelMap.get('history'), 'Daily Register History & Past Receipts');
-      assert.equal(labelMap.get('clock'), 'Time Clock (Clock In / Out)');
-      assert.equal(labelMap.get('manual'), 'Step-by-Step Guides (How-To)');
+      assert.equal(labelMap.get('clock'), 'Time Clock');
+      assert.equal(labelMap.get('manual'), 'Step-by-Step Guides');
     });
 
     it('resolves header view title to beginner-friendly labels', () => {
-      assert.equal(getStaffViewTitle(''), 'Cash Register (Checkout)');
-      assert.equal(getStaffViewTitle('/staff'), 'Cash Register (Checkout)');
-      assert.equal(getStaffViewTitle('/staff/pos'), 'Cash Register (Checkout)');
-      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Repair Jobs (Work Orders)');
+      assert.equal(getStaffViewTitle(''), 'Cash Register');
+      assert.equal(getStaffViewTitle('/staff'), 'Cash Register');
+      assert.equal(getStaffViewTitle('/staff/pos'), 'Cash Register');
+      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Repair Jobs');
       assert.equal(getStaffViewTitle('/staff/search'), 'Find Parts & Shelf Location');
-      assert.equal(getStaffViewTitle('/staff/compat'), 'Check What Fits (Compatibility)');
+      assert.equal(getStaffViewTitle('/staff/compat'), 'Check What Fits');
       assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Quick Price Checker');
       assert.equal(getStaffViewTitle('/staff/history'), 'Daily Register History & Past Receipts');
-      assert.equal(getStaffViewTitle('/staff/clock'), 'Time Clock (Clock In / Out)');
-      assert.equal(getStaffViewTitle('/staff/manual'), 'Step-by-Step Guides (How-To)');
+      assert.equal(getStaffViewTitle('/staff/clock'), 'Time Clock');
+      assert.equal(getStaffViewTitle('/staff/manual'), 'Step-by-Step Guides');
     });
   });
 });
