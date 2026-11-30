@@ -9,7 +9,6 @@ interface AttendanceFilterBarProps {
   onFilterChange: (newFilters: AttendanceFilterState) => void;
   onReset: () => void;
   onRefresh: () => void;
-  onResetAttendance?: () => void;
   isRefreshing?: boolean;
 }
 
@@ -18,7 +17,6 @@ export function AttendanceFilterBar({
   onFilterChange,
   onReset,
   onRefresh,
-  onResetAttendance,
   isRefreshing = false,
 }: Readonly<AttendanceFilterBarProps>) {
   const hasActiveFilters =
@@ -125,20 +123,6 @@ export function AttendanceFilterBar({
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-primary' : ''}`} />
             <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
           </button>
-
-          {/* Reset Attendance Button */}
-          {onResetAttendance && (
-            <button
-              type="button"
-              disabled={isRefreshing}
-              onClick={onResetAttendance}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-bg-subtle text-text-muted hover:text-danger hover:bg-danger/10 border border-border-subtle transition-colors cursor-pointer disabled:opacity-50"
-              title="Reset and complete all active staff attendance and shifts"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Shifts</span>
-            </button>
-          )}
         </div>
       </div>
     </div>

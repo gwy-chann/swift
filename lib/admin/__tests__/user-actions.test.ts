@@ -389,7 +389,7 @@ describe('STORY-7.6: Supabase RBAC Extension, Granular Permission Flags Schema &
       // 4. Authentication reflects the new role and target inventory route (/staff/search) directly without PIN
       const authResult = await authenticateUserAction({
         email: reneEmail,
-        password: 'any-password',
+        password: 'staff123',
         selectedRole: 'staff',
         rememberTerminal: false,
       });

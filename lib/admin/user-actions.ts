@@ -1115,6 +1115,17 @@ export async function getStaffUserRole(
 }
 
 /**
+ * Resolves the in-memory password for a staff member if set
+ */
+export async function getStaffUserInMemoryPassword(userIdOrEmail: string): Promise<string | null> {
+  const normalized = userIdOrEmail.trim().toLowerCase();
+  const u = memoryStaffUsers.find(
+    (user) => user.id === userIdOrEmail || user.email.toLowerCase() === normalized
+  );
+  return u?.password || null;
+}
+
+/**
  * Resets a staff member's password and numeric PIN (SIAA-104).
  */
 export async function resetStaffCredentialsAction(
@@ -1157,6 +1168,7 @@ export async function resetStaffCredentialsAction(
   const targetUser = memoryStaffUsers[existingIndex];
   const nowIso = new Date().toISOString();
   targetUser.pinCode = pin;
+  targetUser.password = password;
   targetUser.updatedAt = nowIso;
 
   // Supabase Auth Admin password update

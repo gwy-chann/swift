@@ -7,7 +7,7 @@ import { ADMIN_NAV_ITEMS, DEFAULT_ADMIN_USER } from "@/lib/admin/navigation";
 import { NavCategory } from "@/lib/admin/types";
 import { NavMenuItem } from "./nav-menu-item";
 import { logoutAction } from "@/lib/auth/actions";
-import { LogOut, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 interface AdminSidebarProps {
   onItemClick?: () => void;
@@ -107,10 +107,7 @@ export function AdminSidebar({ onItemClick, className = "" }: Readonly<AdminSide
               <span>Logging out...</span>
             </>
           ) : (
-            <>
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out Account</span>
-            </>
+            <span>Log Out Account</span>
           )}
         </button>
       </div>

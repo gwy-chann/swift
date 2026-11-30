@@ -7,7 +7,7 @@ import type {
   AttendanceSummaryMetrics,
 } from '@/lib/types/logs';
 import { filterAdminShifts, computeElapsedShiftSeconds, formatSecondsToDuration } from '@/lib/admin/attendance-utils';
-import { getAdminStaffAttendanceAction, resetStaffAttendanceAction } from '@/lib/admin/attendance-actions';
+import { getAdminStaffAttendanceAction } from '@/lib/admin/attendance-actions';
 import { useStaffRealtimeShifts } from '@/lib/hooks/use-staff-realtime-shifts';
 import { AttendanceKpiCards } from './attendance-kpi-cards';
 import { AttendanceFilterBar } from './attendance-filter-bar';
@@ -44,22 +44,6 @@ export function AttendanceView({
         }
       } catch (err) {
         console.error('[AttendanceView] Error refreshing attendance records:', err);
-      }
-    });
-  }, []);
-
-  // 1b. Reset Action
-  const handleResetAttendance = React.useCallback(() => {
-    startTransition(async () => {
-      try {
-        await resetStaffAttendanceAction();
-        const result = await getAdminStaffAttendanceAction();
-        if (result.success) {
-          setShifts(result.shifts);
-          setMetrics(result.metrics);
-        }
-      } catch (err) {
-        console.error('[AttendanceView] Error resetting attendance records:', err);
       }
     });
   }, []);
@@ -154,7 +138,6 @@ export function AttendanceView({
           onFilterChange={setFilters}
           onReset={handleResetFilters}
           onRefresh={handleRefresh}
-          onResetAttendance={handleResetAttendance}
           isRefreshing={isPending}
         />
       </section>

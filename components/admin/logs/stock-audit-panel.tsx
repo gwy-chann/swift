@@ -124,29 +124,25 @@ export function StockAuditPanel({
 
   return (
     <div className="space-y-4">
-      {/* 1. Aggregated Shrinkage & Inventory KPIs */}
-      <StockAuditSummaryKpis metrics={metrics} isLoading={isPending} />
+      {/* 1. Action Toolbar (Search, Filter, Export) - Positioned Above with Extended Space */}
+      <div className="p-4 sm:p-5 rounded-xl bg-bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-3">
+        {/* SKU / Fulltext Search - Extended width */}
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input
+            id="stockAuditFilterSku"
+            type="text"
+            placeholder="Search SKU, reason, user..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              fetchFilteredLogs(selectedType, e.target.value);
+            }}
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-border-focus"
+          />
+        </div>
 
-      {/* 2. Ledger Panel Container */}
-      <div className="rounded-xl bg-bg-card border border-border shadow-xs overflow-hidden">
-        {/* Action Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-border bg-bg-surface flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-          {/* SKU / Fulltext Search */}
-          <div className="relative min-w-50 flex-1 sm:flex-initial">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input
-              id="stockAuditFilterSku"
-              type="text"
-              placeholder="Search SKU, reason, user..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                fetchFilteredLogs(selectedType, e.target.value);
-              }}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-focus"
-            />
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
           {/* Adjustment Type Dropdown Filter */}
           <div className="relative flex items-center">
             <Filter className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" />
@@ -158,7 +154,7 @@ export function StockAuditPanel({
                 setSelectedType(val);
                 fetchFilteredLogs(val, searchQuery);
               }}
-              className="pl-8 pr-7 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary focus:outline-none focus:border-border-focus cursor-pointer appearance-none"
+              className="pl-8 pr-7 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary focus:outline-hidden focus:border-border-focus cursor-pointer appearance-none"
             >
               <option value="All">All Adjustment Types</option>
               <option value="Physical Count">Physical Count</option>
@@ -195,8 +191,14 @@ export function StockAuditPanel({
             {isExporting ? 'Exporting...' : 'Export Stock Audit Trail'}
           </button>
         </div>
+      </div>
 
-        {/* 3. Table of Records */}
+      {/* 2. Aggregated Shrinkage & Inventory KPIs */}
+      <StockAuditSummaryKpis metrics={metrics} isLoading={isPending} />
+
+      {/* 3. Ledger Panel Container */}
+      <div className="rounded-xl bg-bg-card border border-border shadow-xs overflow-hidden">
+        {/* Table of Records */}
         <StockAuditTable logs={logs} isLoading={isPending} />
       </div>
     </div>

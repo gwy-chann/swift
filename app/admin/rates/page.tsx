@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Plus,
   Search,
   Activity,
   Layers,
@@ -235,7 +234,6 @@ export default function AdminRatesPage() {
           onClick={() => setIsNewModalOpen(true)}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light shadow-xs transition-colors cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
           <span>Register New Service</span>
         </button>
       </div>

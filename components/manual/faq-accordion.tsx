@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import type { FaqItem } from "@/lib/manual/types";
-import { HelpCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 interface FaqAccordionProps {
   faqs: FaqItem[];
@@ -41,18 +41,13 @@ export function FaqAccordion({ faqs, roleTitle }: Readonly<FaqAccordionProps>) {
   return (
     <section className="bg-bg-surface border border-border rounded-xl p-5 sm:p-6 mb-6 shadow-xs print:hidden">
       <div className="flex items-center justify-between gap-3 mb-4 border-b border-border pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-info-light text-info border border-info/30">
-            <HelpCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-text-primary">
-              Frequently Asked Questions ({roleTitle})
-            </h2>
-            <p className="text-xs text-text-secondary">
-              Direct operational answers to real shop floor scenarios.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-base sm:text-lg font-bold text-text-primary">
+            Frequently Asked Questions ({roleTitle})
+          </h2>
+          <p className="text-xs text-text-secondary">
+            Direct operational answers to real shop floor scenarios.
+          </p>
         </div>
 
         <button
