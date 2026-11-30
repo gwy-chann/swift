@@ -19,7 +19,7 @@ export const MANUAL_CASHIER: RoleManualData = {
     {
       id: "c-onb-2",
       title: "Verify Cash Register & Starting Drawer Money",
-      description: "Check barcode scanner, ensure receipt paper roll is installed in printer, and count starting drawer money (change fund).",
+      description: "Check barcode scanner, ensure receipt paper roll is installed in printer, and count starting drawer money.",
       estimatedMinutes: 3,
     },
     {
@@ -38,7 +38,7 @@ export const MANUAL_CASHIER: RoleManualData = {
   procedures: [
     {
       id: "cashier-clock",
-      title: "Time Clock (Clock In / Out)",
+      title: "Time Clock",
       routePath: "/staff/clock",
       routeLabel: "Go to Time Clock",
       summary: "How to clock in at shift start, record break periods, and clock out when your workday is complete.",
@@ -47,7 +47,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'Time Clock (Clock In / Out)' in the staff navigation or visit /staff/clock.",
+          instruction: "Click 'Time Clock' in the staff navigation or visit /staff/clock.",
           detail: "Locate the digital time display showing current terminal time.",
         },
         {
@@ -82,9 +82,9 @@ export const MANUAL_CASHIER: RoleManualData = {
     },
     {
       id: "cashier-pos",
-      title: "Cash Register (Checkout) Counter Sales",
+      title: "Cash Register Counter Sales",
       routePath: "/staff/pos",
-      routeLabel: "Open Cash Register (Checkout)",
+      routeLabel: "Open Cash Register",
       summary: "Step-by-step counter sales guide: scanning items, adjusting quantities, applying customer discounts, and collecting payment.",
       tags: [
         "pos",
@@ -106,7 +106,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Scan",
-          instruction: "Scan product barcode with handheld scanner, or type part number / item code (SKU) in search bar.",
+          instruction: "Scan product barcode with handheld scanner, or type part number / item code in search bar.",
           detail: "The item immediately appears in the active cart with wholesale and retail pricing.",
         },
         {
@@ -193,7 +193,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 2,
           actionVerb: "Scan",
-          instruction: "Scan the product barcode directly, or type the part number / item code (SKU) or part name.",
+          instruction: "Scan the product barcode directly, or type the part number / item code or part name.",
         },
         {
           stepNumber: 3,
@@ -260,7 +260,7 @@ export const MANUAL_CASHIER: RoleManualData = {
     },
     {
       id: "cashier-drawer",
-      title: "End-of-Day Cash Drawer Count & Balancing",
+      title: "End-of-Day Cash Drawer Count",
       summary: "Step-by-step procedures for counting cash bills and coins, verifying drawer balance against computer records, and safe drops.",
       tags: [
         "drawer count",
@@ -286,7 +286,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Count",
-          instruction: "Count and separate the starting drawer money (change fund, e.g. ₱2,000 baseline) from today's collected customer cash.",
+          instruction: "Count and separate the starting drawer money (e.g. ₱2,000 baseline) from today's collected customer cash.",
         },
         {
           stepNumber: 2,
@@ -296,12 +296,12 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 3,
           actionVerb: "Review",
-          instruction: "Compare the counted total against the register summary 'Total Cash Collected'. Note any cash difference (extra money or missing money).",
+          instruction: "Compare the counted total against the register summary 'Total Cash Collected'. Note any cash difference.",
         },
         {
           stepNumber: 4,
           actionVerb: "Inspect",
-          instruction: "Safe Drop: Transfer large excess bills (₱1,000 and ₱500 notes) into the store safe turnover envelope and deliver to Store Administrator.",
+          instruction: "Safe Drop: Transfer large excess bills into the store safe turnover envelope and deliver to Store Administrator.",
         },
       ],
       alerts: [
@@ -312,7 +312,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         },
         {
           type: "caution",
-          title: "Cash Difference (Extra or Missing Money)",
+          title: "Cash Difference",
           message: "Any cash discrepancy over ₱50 between counted cash and computer sales records must be reported immediately.",
         },
       ],
@@ -371,7 +371,7 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "c-faq-1",
       question: "What should I do if a barcode is scratched or cannot be scanned?",
       answer:
-        "Type the Part Number / Item Code (SKU) printed below the barcode directly into the search bar, or search by part name (e.g. 'Honda Click Drive Belt'). If still unfound, use the 'Quick Price Checker' to look up the item.",
+        "Type the Part Number / Item Code printed below the barcode directly into the search bar, or search by part name (e.g. 'Honda Click Drive Belt'). If still unfound, use the 'Quick Price Checker' to look up the item.",
     },
     {
       id: "c-faq-2",
@@ -393,9 +393,9 @@ export const MANUAL_CASHIER: RoleManualData = {
     },
     {
       id: "c-faq-5",
-      question: "What is 'Starting Drawer Money (Change Fund)' and why do we separate it?",
+      question: "What is 'Starting Drawer Money' and why do we separate it?",
       answer:
-        "Starting drawer money (traditionally called a 'cash float') is the base money provided in the drawer at shift start so you can give change to customers paying with large bills. It is not part of today's sales and must be kept separate during your end-of-day count.",
+        "Starting drawer money (also called cash float or change fund) is the base money provided in the drawer at shift start so you can give change to customers paying with large bills. It is not part of today's sales and must be kept separate during your end-of-day count.",
     },
     {
       id: "c-faq-6",
@@ -430,7 +430,7 @@ export const MANUAL_CASHIER: RoleManualData = {
       heading: "End-of-Shift Routine",
       keyPoints: [
         "1. Clock out on Time Clock (/staff/clock).",
-        "2. Separate ₱2,000 starting drawer money (change fund) from daily revenue.",
+        "2. Separate ₱2,000 starting drawer money from daily revenue.",
         "3. Bundle currency by denomination facing upright.",
         "4. Safe Drop: Hand turnover pouch with large bills to Store Administrator.",
       ],
@@ -443,9 +443,9 @@ export const MANUAL_MECHANIC: RoleManualData = {
   title: "Mechanic & Workshop Manual",
   roleBadge: "Workshop & Repair Operations",
   roleMission:
-    "Inspect motorcycles, diagnose mechanical issues, open and complete repair jobs (work orders), attach parts used from stock, check motorcycle compatibility, and ensure road-tested customer safety.",
+    "Inspect motorcycles, diagnose mechanical issues, open and complete repair jobs, attach parts used from stock, check motorcycle compatibility, and ensure road-tested customer safety.",
   quickstartSummary:
-    "Operational guide for workshop mechanics: clocking in, managing repair jobs (work orders), checking motorcycle compatibility in MotoMatcher, and requisitioning parts used for repairs.",
+    "Operational guide for workshop mechanics: clocking in, managing repair jobs, checking motorcycle compatibility in MotoMatcher, and requisitioning parts used for repairs.",
   cheatSheetTitle: "Mechanic Workstation & Repair Quick-Reference Guide",
   onboardingTasks: [
     {
@@ -456,13 +456,13 @@ export const MANUAL_MECHANIC: RoleManualData = {
     },
     {
       id: "m-onb-2",
-      title: "Inspect Active Repair Jobs (Work Orders)",
+      title: "Inspect Active Repair Jobs",
       description: "Visit /staff/work-orders to see today's pending motorcycle repair jobs and customer complaints.",
       estimatedMinutes: 3,
     },
     {
       id: "m-onb-3",
-      title: "Test Check What Fits (Motorcycle Compatibility)",
+      title: "Test Check What Fits",
       description: "Open /staff/compat, select 'Yamaha -> NMAX 155 -> 2024' to understand compatibility filtering.",
       estimatedMinutes: 3,
     },
@@ -476,7 +476,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
   procedures: [
     {
       id: "mechanic-clock",
-      title: "Time Clock (Clock In / Out)",
+      title: "Time Clock",
       routePath: "/staff/clock",
       routeLabel: "Go to Time Clock",
       summary: "How to clock in when starting workshop shifts and clock out upon finishing daily repair work.",
@@ -513,10 +513,10 @@ export const MANUAL_MECHANIC: RoleManualData = {
     },
     {
       id: "mechanic-work-orders",
-      title: "Repair Jobs (Work Orders) Lifecycle",
+      title: "Repair Jobs Lifecycle",
       routePath: "/staff/work-orders",
       routeLabel: "Open Repair Jobs",
-      summary: "Complete repair job lifecycle: customer intake, mechanic workstation inspection, parts used for repair, service fees (labor costs), and customer handover.",
+      summary: "Complete repair job lifecycle: customer intake, mechanic workstation inspection, parts used for repair, service fees, and customer handover.",
       tags: [
         "repair jobs",
         "repair job",
@@ -542,7 +542,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'New Repair Job' (Work Order) to intake an incoming motorcycle.",
+          instruction: "Click 'New Repair Job' to intake an incoming motorcycle.",
           detail: "Record Plate Number, Make/Model, Odometer reading, and the customer's reported symptoms.",
         },
         {
@@ -582,7 +582,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
     },
     {
       id: "mechanic-compat",
-      title: "Check What Fits (Motorcycle Compatibility)",
+      title: "Check What Fits",
       routePath: "/staff/compat",
       routeLabel: "Check Compatibility",
       summary: "Filter by Motorcycle Brand -> Model -> Year to confirm exact part compatibility before opening parts packaging.",
@@ -653,7 +653,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Enter",
-          instruction: "Type part name, specification, or part number / item code (SKU) into the search field.",
+          instruction: "Type part name, specification, or part number / item code into the search field.",
         },
         {
           stepNumber: 2,
@@ -686,7 +686,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
       id: "m-faq-2",
       question: "What if a customer requests additional repairs midway through an ongoing job?",
       answer:
-        "Open the active repair job (work order), click 'Add Service Fee' or 'Attach Parts', and record the new items. Contact the customer to obtain verbal or written consent before installing parts that exceed the initial estimate.",
+        "Open the active repair job, click 'Add Service Fee' or 'Attach Parts', and record the new items. Contact the customer to obtain verbal or written consent before installing parts that exceed the initial estimate.",
     },
     {
       id: "m-faq-3",
@@ -698,17 +698,17 @@ export const MANUAL_MECHANIC: RoleManualData = {
       id: "m-faq-4",
       question: "How is labor cost billed to the customer?",
       answer:
-        "Service fees (labor costs) are predefined in the system schedule (flat rate or hourly). When you select the service name in the repair job, the standard service fee is automatically added to the customer's checkout balance.",
+        "Service fees are predefined in the system schedule (flat rate or hourly). When you select the service name in the repair job, the standard service fee is automatically added to the customer's checkout balance.",
     },
   ],
   cheatSheetSections: [
     {
       id: "m-cs-1",
-      heading: "Repair Job (Work Order) Status Checklist",
+      heading: "Repair Job Status Checklist",
       keyPoints: [
         "1. Intake: Record Plate #, Make/Model, Odometer, Customer Complaint.",
         "2. Diagnosis: Inspect motorcycle, check compatibility in MotoMatcher.",
-        "3. In Progress: Log service fees (labor costs) & attach parts used for this repair.",
+        "3. In Progress: Log service fees & attach parts used for this repair.",
         "4. Quality Check: Test drive, check brakes/lights/fluids.",
         "5. Complete: Mark Complete -> Cashier prints final bill at Cash Register.",
       ],
@@ -716,7 +716,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
     },
     {
       id: "m-cs-2",
-      heading: "Common Fluid Capacities (Quick Guide)",
+      heading: "Common Fluid Capacities",
       keyPoints: [
         "Honda Click 125/150: Engine Oil 0.8L (10W-30), Gear Oil 120ml",
         "Yamaha NMAX 155: Engine Oil 0.9L (10W-40), Gear Oil 150ml",
@@ -732,9 +732,9 @@ export const MANUAL_INVENTORY: RoleManualData = {
   title: "Inventory Clerk User Manual",
   roleBadge: "Stockroom & Warehouse Operations",
   roleMission:
-    "Manage stockroom inventory, receive deliveries from suppliers, check part numbers / item codes (SKUs), verify shelf & box locations, monitor low stock warning levels, and correct stock counts.",
+    "Manage stockroom inventory, receive deliveries from suppliers, check part numbers and item codes, verify shelf & box locations, monitor low stock warning levels, and correct stock counts.",
   quickstartSummary:
-    "Complete stockroom guide: receiving supplier shipments, registering part numbers / item codes (SKUs), tagging shelf & box locations, monitoring low stock warnings, and cycle counts.",
+    "Complete stockroom guide: receiving supplier shipments, registering part numbers and item codes, tagging shelf & box locations, monitoring low stock warnings, and cycle counts.",
   cheatSheetTitle: "Stockroom & Shelf Location Quick-Reference Guide",
   onboardingTasks: [
     {
@@ -823,7 +823,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
       title: "Parts Catalog & Shelf / Box Location Tagging",
       routePath: "/admin/inventory",
       routeLabel: "Go to Parts Catalog",
-      summary: "How to register new parts, assign Part Numbers / Item Codes (SKUs), scan barcodes, and set physical aisle, shelf, and box locations.",
+      summary: "How to register new parts, assign Part Numbers and Item Codes, scan barcodes, and set physical aisle, shelf, and box locations.",
       tags: [
         "catalog",
         "part number",
@@ -869,7 +869,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           type: "caution",
           title: "Unique Part Numbers",
-          message: "The system enforces unique Part Numbers (SKUs). Never reuse an existing code for a different part revision.",
+          message: "The system enforces unique Part Numbers. Never reuse an existing code for a different part revision.",
         },
       ],
     },
@@ -944,7 +944,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
         {
           stepNumber: 2,
           actionVerb: "Verify",
-          instruction: "Ensure the displayed description, Part Number (SKU), and retail price match the physical shelf label exactly.",
+          instruction: "Ensure the displayed description, Part Number, and retail price match the physical shelf label exactly.",
         },
         {
           stepNumber: 3,
@@ -1002,7 +1002,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
       alerts: [
         {
           type: "caution",
-          title: "Activity History (Who Did What & When)",
+          title: "Activity History",
           message: "All stock adjustments write an immutable record with your staff ID and timestamp to Activity History (/admin/logs).",
         },
       ],
@@ -1019,7 +1019,7 @@ export const MANUAL_INVENTORY: RoleManualData = {
       id: "i-faq-2",
       question: "What if a replacement part arrives without a barcode?",
       answer:
-        "Open Parts Catalog (/admin/inventory), find the item by Part Number / Item Code (SKU), and print an internal SWIFT barcode label to affix directly to the unit's box before shelving.",
+        "Open Parts Catalog (/admin/inventory), find the item by Part Number or Item Code, and print an internal SWIFT barcode label to affix directly to the unit's box before shelving.",
     },
     {
       id: "i-faq-3",
@@ -1084,7 +1084,7 @@ export const MANUAL_ADMIN: RoleManualData = {
     {
       id: "a-onb-3",
       title: "Review Service Fees & Pricing Rules",
-      description: "Visit /admin/rates to confirm shop service fees (labor costs) and global markup percentages.",
+      description: "Visit /admin/rates to confirm shop service fees and global markup percentages.",
       estimatedMinutes: 3,
     },
     {
@@ -1097,7 +1097,7 @@ export const MANUAL_ADMIN: RoleManualData = {
   procedures: [
     {
       id: "admin-users",
-      title: "Staff Roles & Access Permissions (Staff Accounts)",
+      title: "Staff Roles & Access Permissions",
       routePath: "/admin/users",
       routeLabel: "Go to Staff Management",
       summary: "Create staff accounts, assign operational roles, configure permissions, and reset staff PINs or passwords.",
@@ -1186,10 +1186,10 @@ export const MANUAL_ADMIN: RoleManualData = {
     },
     {
       id: "admin-rates",
-      title: "Service Fees (Labor Costs) & Pricing Markup Rules",
+      title: "Service Fees & Pricing Markup Rules",
       routePath: "/admin/rates",
       routeLabel: "Configure Rates & Markup",
-      summary: "Configure workshop service fees (labor costs), set flat rates for common repairs, and adjust global retail markup percentages.",
+      summary: "Configure workshop service fees, set flat rates for common repairs, and adjust global retail markup percentages.",
       tags: [
         "service fee",
         "service fee (labor cost)",
@@ -1271,7 +1271,7 @@ export const MANUAL_ADMIN: RoleManualData = {
     },
     {
       id: "admin-logs",
-      title: "Activity History (Who Did What & When)",
+      title: "Activity History",
       routePath: "/admin/logs",
       routeLabel: "Inspect Activity History",
       summary: "Review security events, inventory overrides, price changes, manager elevations, and discount approvals.",
