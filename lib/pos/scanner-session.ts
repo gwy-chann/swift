@@ -136,3 +136,29 @@ export function getScannerChannelName(sessionKey: string): string {
   const cleanKey = sessionKey.trim();
   return `pos-channel:${cleanKey}`;
 }
+
+/**
+ * Returns Tailwind CSS classes for the terminal scanner pairing button based on connection state.
+ */
+export function getScannerButtonClass(state: string): string {
+  if (state === "CONNECTED") {
+    return "bg-success-light text-success border-success/30 font-semibold";
+  }
+  if (state === "DISCONNECTED") {
+    return "bg-bg-surface text-text-primary border-border hover:bg-bg-hover";
+  }
+  return "bg-warning-light text-warning border-warning/30 animate-pulse font-semibold";
+}
+
+/**
+ * Returns formatted human-readable label for the scanner pairing button.
+ */
+export function getScannerButtonLabel(state: string, latencyMs?: number): string {
+  if (state === "CONNECTED") {
+    return `Phone Connected (${latencyMs ?? 15}ms)`;
+  }
+  if (state === "WAITING_FOR_DEVICE") {
+    return "Waiting for Phone...";
+  }
+  return "Pair Phone Scanner";
+}
