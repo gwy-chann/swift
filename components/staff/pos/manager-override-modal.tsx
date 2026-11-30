@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, Check, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Product } from '@/lib/types/product';
 
 interface ManagerOverrideModalProps {
@@ -58,18 +58,13 @@ export function ManagerOverrideModal({
       <div className="w-full max-w-md bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden animate-scaleIn">
         {/* Modal Header */}
         <div className="p-4 border-b border-border bg-danger-light flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-danger text-text-light">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="override-modal-title" className="text-sm font-bold text-text-primary">
-                Manager Override Required
-              </h3>
-              <p className="text-xs text-danger font-semibold">
-                Zero Stock Out-of-Stock Protection
-              </p>
-            </div>
+          <div>
+            <h3 id="override-modal-title" className="text-sm font-bold text-text-primary">
+              Manager Override Required
+            </h3>
+            <p className="text-xs text-danger font-semibold mt-0.5">
+              Zero Stock Out-of-Stock Protection
+            </p>
           </div>
         </div>
 
@@ -138,19 +133,18 @@ export function ManagerOverrideModal({
           </div>
 
           {/* Action CTAs */}
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
+          <div className="pt-2 grid grid-cols-2 gap-3 border-t border-border w-full">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold rounded-md bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 text-xs font-semibold rounded-md bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors cursor-pointer text-center"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-bold rounded-md bg-danger hover:bg-danger/90 text-text-light shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 px-4 text-xs font-bold rounded-md bg-danger hover:bg-danger/90 text-text-light shadow-xs transition-colors cursor-pointer text-center"
             >
-              <Check className="w-3.5 h-3.5" />
               <span>Authorize Sale</span>
             </button>
           </div>

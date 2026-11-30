@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Laptop, ShieldCheck, AlertCircle, KeyRound, RefreshCw } from "lucide-react";
+import { AlertCircle, KeyRound } from "lucide-react";
 import {
   enrollTerminalDeviceAction,
   resetTerminalDeviceAction,
@@ -125,21 +125,16 @@ export function TerminalEnrollmentModal({
       <div className="bg-bg-card border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-surface">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary-light text-primary">
-              <Laptop className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="terminal-enrollment-title"
-                className="text-base font-bold text-text-primary"
-              >
-                Terminal Device Binding
-              </h2>
-              <p className="text-xs text-text-muted">
-                Authorize physical counter laptop or shop tablet
-              </p>
-            </div>
+          <div>
+            <h2
+              id="terminal-enrollment-title"
+              className="text-base font-bold text-text-primary"
+            >
+              Terminal Device Binding
+            </h2>
+            <p className="text-xs text-text-muted mt-0.5">
+              Authorize physical counter laptop or shop tablet
+            </p>
           </div>
         </div>
 
@@ -216,21 +211,20 @@ export function TerminalEnrollmentModal({
           </div>
 
           <div className="pt-2 flex flex-col gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="grid grid-cols-2 gap-3 w-full">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 px-4 rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-sm font-semibold transition-colors cursor-pointer text-center"
+                className="w-full py-2.5 px-4 rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-sm font-semibold transition-colors cursor-pointer text-center"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-text-light text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-text-light text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer text-center"
               >
-                <ShieldCheck className="w-4 h-4" />
                 <span>{isSubmitting ? "Authorizing..." : "Authorize & Enroll"}</span>
               </button>
             </div>
@@ -240,9 +234,8 @@ export function TerminalEnrollmentModal({
                 type="button"
                 onClick={handleResetBinding}
                 disabled={isSubmitting}
-                className="w-full py-2 px-3 rounded-lg border border-border hover:bg-bg-hover text-text-muted hover:text-danger text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+                className="w-full py-2 px-3 rounded-lg border border-border hover:bg-bg-hover text-text-muted hover:text-danger text-xs font-medium transition-colors text-center cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Reset Device Binding (Simulate Remote Device)</span>
               </button>
             )}

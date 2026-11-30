@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Lock, AlertCircle, Loader2, Delete, RotateCcw, ChevronDown, Check } from "lucide-react";
+import { AlertCircle, Loader2, Delete, RotateCcw, ChevronDown, Check } from "lucide-react";
 import { verifyStaffPinAction } from "@/lib/staff/actions";
 import { MOCK_STAFF_PROFILES } from "@/lib/mock-data/users";
 import type { StaffKioskProfile } from "@/lib/staff/types";
@@ -142,8 +142,7 @@ export function StaffPinModal({
       <div className="bg-bg-surface border border-border rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center animate-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-          <div className="flex items-center gap-2 text-primary">
-            {!isClockIn && <Lock className="w-5 h-5" />}
+          <div>
             <span id="pin-modal-title" className="text-sm font-extrabold text-text-primary uppercase tracking-wider">
               {actionTitle}
             </span>
@@ -294,12 +293,12 @@ export function StaffPinModal({
         )}
 
         {/* Action Controls */}
-        <div className="flex gap-2.5">
+        <div className="grid grid-cols-2 gap-3 w-full">
           <button
             type="button"
             onClick={onClose}
             disabled={isVerifying}
-            className="flex-1 py-2.5 px-3 bg-bg-card hover:bg-bg-hover text-text-secondary border border-border rounded-lg text-xs font-bold transition-colors cursor-pointer"
+            className="w-full py-2.5 px-3 bg-bg-card hover:bg-bg-hover text-text-secondary border border-border rounded-lg text-xs font-bold transition-colors cursor-pointer text-center"
           >
             Cancel
           </button>
@@ -307,7 +306,7 @@ export function StaffPinModal({
             type="button"
             onClick={() => void handleSubmit()}
             disabled={isVerifying || pin.length !== 4}
-            className="flex-1 py-2.5 px-3 bg-primary hover:bg-primary-hover text-text-light rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs cursor-pointer"
+            className="w-full py-2.5 px-3 bg-primary hover:bg-primary-hover text-text-light rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs cursor-pointer text-center"
           >
             Verify & Unlock
           </button>

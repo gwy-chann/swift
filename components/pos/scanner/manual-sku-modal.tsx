@@ -56,12 +56,9 @@ export function ManualSkuModal({
       {/* Slide-up Bottom Sheet Container */}
       <div className="relative w-full sm:max-w-md bg-bg-surface border-t sm:border border-border rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl z-10 flex flex-col gap-4 text-text-primary">
         <div className="flex items-center justify-between border-b border-border/40 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl" aria-hidden="true">⌨️</span>
-            <h2 id="manual-sku-title" className="text-lg font-bold">
-              Type SKU Manually
-            </h2>
-          </div>
+          <h2 id="manual-sku-title" className="text-lg font-bold">
+            Type SKU Manually
+          </h2>
         </div>
 
         <p className="text-xs text-text-muted">
@@ -96,17 +93,17 @@ export function ManualSkuModal({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="grid grid-cols-2 gap-3 pt-2 w-full">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2.5 rounded-xl border border-border bg-bg-base text-text-muted hover:text-text-primary font-medium text-sm transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl border border-border bg-bg-base text-text-muted hover:text-text-primary font-medium text-sm transition-colors text-center cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-sm transition-colors shadow-xs active:scale-98"
+              className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-sm transition-colors shadow-xs active:scale-98 text-center cursor-pointer"
               data-testid="manual-sku-submit-btn"
             >
               Submit SKU

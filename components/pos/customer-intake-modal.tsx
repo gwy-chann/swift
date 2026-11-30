@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { UserCheck, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import {
   customerIntakeSchema,
   type CustomerIntakeInput,
@@ -106,18 +106,13 @@ export function CustomerIntakeModal({
       <div className="w-full max-w-lg bg-bg-card border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-5 py-4 border-b border-border bg-bg-surface flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 id="intake-modal-title" className="text-base font-bold text-text-primary">
-                Customer & Vehicle Intake
-              </h2>
-              <p className="text-xs text-text-muted">
-                Required for repair and labor workshop service jobs
-              </p>
-            </div>
+          <div>
+            <h2 id="intake-modal-title" className="text-base font-bold text-text-primary">
+              Customer & Vehicle Intake
+            </h2>
+            <p className="text-xs text-text-muted mt-0.5">
+              Required for repair and labor workshop service jobs
+            </p>
           </div>
         </div>
 
@@ -287,17 +282,17 @@ export function CustomerIntakeModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-border grid grid-cols-2 gap-3 w-full">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold rounded-lg border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 text-xs font-semibold rounded-lg border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer text-center"
             >
               Back to Cart
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-extrabold uppercase tracking-wider rounded-lg bg-primary text-text-light hover:bg-primary-hover transition-colors shadow-sm cursor-pointer"
+              className="w-full py-2.5 px-4 text-xs font-extrabold uppercase tracking-wider rounded-lg bg-primary text-text-light hover:bg-primary-hover transition-colors shadow-sm cursor-pointer text-center"
             >
               Proceed to Payment
             </button>

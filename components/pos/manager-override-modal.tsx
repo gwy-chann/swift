@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ShieldCheck, Lock, AlertCircle, KeyRound } from 'lucide-react';
+import { Lock, AlertCircle } from 'lucide-react';
 import { verifyAdminElevationAction } from '@/lib/staff/actions';
 
 export interface ManagerOverrideModalProps {
@@ -100,18 +100,13 @@ export function ManagerOverrideModal({
       <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden animate-scaleIn">
         {/* Modal Header */}
         <div className="p-4 border-b border-border bg-bg-card flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary/15 text-primary">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="manager-override-title" className="text-sm font-extrabold text-text-primary">
-                Manager Elevation Override
-              </h3>
-              <p className="text-[11px] text-text-muted font-medium">
-                Authorize One-Time Fast-Lane POS Checkout
-              </p>
-            </div>
+          <div>
+            <h3 id="manager-override-title" className="text-sm font-extrabold text-text-primary">
+              Manager Elevation Override
+            </h3>
+            <p className="text-[11px] text-text-muted font-medium mt-0.5">
+              Authorize One-Time Fast-Lane POS Checkout
+            </p>
           </div>
         </div>
 
@@ -182,28 +177,21 @@ export function ManagerOverrideModal({
           </div>
 
           {/* Modal Footer */}
-          <div className="pt-2 flex items-center justify-end gap-2.5">
+          <div className="pt-2 grid grid-cols-2 gap-3 w-full">
             <button
               type="button"
               onClick={handleDismiss}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-xs font-bold transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-xs font-bold transition-colors cursor-pointer text-center disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !credential.trim()}
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+              className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-center"
             >
-              {isSubmitting ? (
-                <span>Verifying...</span>
-              ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Authorize Checkout</span>
-                </>
-              )}
+              <span>{isSubmitting ? "Verifying..." : "Authorize Checkout"}</span>
             </button>
           </div>
         </form>
