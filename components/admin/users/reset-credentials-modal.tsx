@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { KeyRound, Check, AlertCircle, ShieldAlert, Hash } from "lucide-react";
+import { KeyRound, AlertCircle, ShieldAlert, Hash } from "lucide-react";
 import type { StaffUserSummary } from "@/specs/030-supabase-rbac-extension-granular-permission-flags/contracts/rbac-permissions.contract";
 import { resetStaffCredentialsAction } from "@/lib/admin/user-actions";
 
@@ -100,18 +100,13 @@ export function ResetCredentialsModal({
       <div className="bg-bg-card border border-border w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-surface">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="reset-credentials-modal-title" className="text-base font-bold text-text-primary">
-                Reset Staff Credentials
-              </h3>
-              <p className="text-xs text-text-secondary">
-                Configure replacement password and terminal PIN
-              </p>
-            </div>
+          <div>
+            <h3 id="reset-credentials-modal-title" className="text-base font-bold text-text-primary">
+              Reset Staff Credentials
+            </h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Configure replacement password and terminal PIN
+            </p>
           </div>
         </div>
 
@@ -195,12 +190,12 @@ export function ResetCredentialsModal({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+          <div className="grid grid-cols-2 gap-3 pt-4 border-t border-border w-full">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl border border-border text-xs font-semibold text-text-secondary hover:bg-bg-hover transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl border border-border text-xs font-semibold text-text-secondary hover:bg-bg-hover transition-colors text-center cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
@@ -208,9 +203,8 @@ export function ResetCredentialsModal({
               type="submit"
               data-testid="btn-submit-reset-credentials"
               disabled={loading}
-              className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50 text-center cursor-pointer"
             >
-              <Check className="w-4 h-4" />
               <span>{loading ? "Updating..." : "Reset Credentials"}</span>
             </button>
           </div>

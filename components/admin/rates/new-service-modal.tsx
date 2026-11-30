@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Plus, AlertCircle, Lock } from "lucide-react";
+import { AlertCircle, Lock } from "lucide-react";
 import type { CreateLaborServicePayload } from "@/lib/types/service";
 import { generateServiceCode } from "@/lib/admin/service-utils";
 
@@ -110,18 +110,13 @@ export function NewServiceModal({
       <div className="w-full max-w-lg bg-bg-surface border border-border rounded-xl shadow-xl overflow-hidden">
         {/* Header */}
         <div className="p-4 border-b border-border bg-bg-surface flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center">
-              <Plus className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-text-primary">
-                Register New Workshop Service
-              </h3>
-              <p className="text-[11px] text-text-muted">
-                Add standard flat-rate workshop labor service
-              </p>
-            </div>
+          <div>
+            <h3 className="text-sm font-bold text-text-primary">
+              Register New Workshop Service
+            </h3>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              Add standard flat-rate workshop labor service
+            </p>
           </div>
         </div>
 
@@ -261,21 +256,20 @@ export function NewServiceModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
+          <div className="pt-3 border-t border-border grid grid-cols-2 gap-3 w-full">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-bg-base hover:bg-bg-hover text-text-secondary border border-border transition-colors"
+              className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-bg-base hover:bg-bg-hover text-text-secondary border border-border transition-colors text-center cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light flex items-center gap-1.5 shadow-xs transition-colors"
+              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors shadow-xs text-center cursor-pointer disabled:opacity-50"
             >
-              <Plus className="w-3.5 h-3.5" />
               <span>{isSubmitting ? "Registering..." : "Register Service"}</span>
             </button>
           </div>

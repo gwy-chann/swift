@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Wrench, AlertCircle, Save } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
 
 interface EditServiceModalProps {
@@ -95,16 +95,11 @@ function EditServiceModalContent({
     <div className="w-full max-w-lg bg-bg-surface border border-border rounded-xl shadow-xl overflow-hidden">
       {/* Header */}
       <div className="p-4 border-b border-border bg-bg-surface flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center">
-            <Wrench className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-text-primary">
-              Edit Workshop Service Rate
-            </h3>
-            <p className="text-[11px] font-mono text-text-muted">{service.code}</p>
-          </div>
+        <div>
+          <h3 className="text-sm font-bold text-text-primary">
+            Edit Workshop Service Rate
+          </h3>
+          <p className="text-[11px] font-mono text-text-muted mt-0.5">{service.code}</p>
         </div>
       </div>
 
@@ -229,21 +224,20 @@ function EditServiceModalContent({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
+        <div className="pt-3 border-t border-border grid grid-cols-2 gap-3 w-full">
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="px-4 py-2 rounded-lg text-xs font-semibold bg-bg-base hover:bg-bg-hover text-text-secondary border border-border transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-bg-base hover:bg-bg-hover text-text-secondary border border-border transition-colors text-center cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="px-4 py-2 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors shadow-xs text-center cursor-pointer disabled:opacity-50"
           >
-            <Save className="w-3.5 h-3.5" />
             <span>{isSaving ? "Saving..." : "Save Rate Changes"}</span>
           </button>
         </div>

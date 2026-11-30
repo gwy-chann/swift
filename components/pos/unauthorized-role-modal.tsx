@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { ShieldAlert, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 export interface UnauthorizedRoleModalProps {
   isOpen: boolean;
@@ -61,18 +61,13 @@ export function UnauthorizedRoleModal({
       <div className="w-full max-w-md bg-bg-surface border border-danger/40 rounded-2xl shadow-2xl overflow-hidden animate-scaleIn">
         {/* Modal Header */}
         <div className="p-4 border-b border-border bg-danger/10 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-danger/20 text-danger">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="unauthorized-role-title" className="text-sm font-extrabold text-text-primary">
-                Access Restricted: Cashier Only
-              </h3>
-              <p className="text-[11px] text-danger font-semibold">
-                Cash Drawer Segregation &amp; Accountability Guard
-              </p>
-            </div>
+          <div>
+            <h3 id="unauthorized-role-title" className="text-sm font-extrabold text-text-primary">
+              Access Restricted: Cashier Only
+            </h3>
+            <p className="text-[11px] text-danger font-semibold mt-0.5">
+              Cash Drawer Segregation &amp; Accountability Guard
+            </p>
           </div>
         </div>
 
@@ -108,13 +103,12 @@ export function UnauthorizedRoleModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-border bg-bg-card/50 flex flex-col sm:flex-row items-center justify-end gap-2.5">
+        <div className="p-4 border-t border-border bg-bg-card/50 flex w-full">
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            className="w-full py-2.5 px-4 rounded-xl border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary text-xs font-bold transition-colors cursor-pointer text-center"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Cart</span>
           </button>
         </div>

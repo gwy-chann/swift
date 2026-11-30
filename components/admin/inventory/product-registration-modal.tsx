@@ -2,10 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  PlusCircle,
   DollarSign,
-  AlertCircle,
-  CheckCircle2
+  AlertCircle
 } from 'lucide-react';
 import type { Product } from '@/lib/types/product';
 import type { PricingRules } from '@/lib/types/pricing';
@@ -370,21 +368,16 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
       <div className="relative w-full max-w-2xl bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] z-10">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0 bg-bg-surface">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
-              <PlusCircle className="w-5 h-5" />
-            </div>
-            <div>
-              <h3
-                id="product-registration-modal-title"
-                className="text-base sm:text-lg font-bold text-text-primary"
-              >
-                Add New Inventory Product
-              </h3>
-              <p className="text-xs text-text-secondary">
-                Master parts catalog entry with automatic wholesale/retail markup calculation.
-              </p>
-            </div>
+          <div>
+            <h3
+              id="product-registration-modal-title"
+              className="text-base sm:text-lg font-bold text-text-primary"
+            >
+              Add New Inventory Product
+            </h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Master parts catalog entry with automatic wholesale/retail markup calculation.
+            </p>
           </div>
         </div>
 
@@ -726,12 +719,12 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
         </form>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-border bg-bg-surface flex items-center justify-end gap-3 shrink-0">
+        <div className="px-6 py-4 border-t border-border bg-bg-surface grid grid-cols-2 gap-3 w-full shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors"
+            className="w-full py-2.5 px-4 rounded-lg text-xs sm:text-sm font-semibold bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors text-center cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -739,18 +732,15 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
             type="submit"
             form="productRegistrationForm"
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-primary hover:bg-primary-hover text-text-light shadow-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold bg-primary hover:bg-primary-hover text-text-light shadow-xs transition-colors disabled:opacity-50 text-center cursor-pointer"
           >
             {isSubmitting ? (
-              <>
+              <span className="flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-text-light border-t-transparent rounded-full animate-spin" />
                 <span>Saving...</span>
-              </>
+              </span>
             ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Save & Register Product</span>
-              </>
+              <span>Save & Register Product</span>
             )}
           </button>
         </div>

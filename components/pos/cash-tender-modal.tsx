@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Banknote, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import {
   calculateCashTender,
   generateQuickDenominations,
@@ -95,16 +95,11 @@ export function CashTenderModal({
       <div className="relative w-full max-w-md bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col z-10">
         {/* Header */}
         <div className="p-4 border-b border-border bg-bg-surface flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary-light text-primary border border-primary/20">
-              <Banknote className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="cash-tender-modal-title" className="text-sm font-bold text-text-primary">
-                Cash Tender & Payment
-              </h3>
-              <p className="text-xs text-text-muted">Fast-lane change calculator & validation</p>
-            </div>
+          <div>
+            <h3 id="cash-tender-modal-title" className="text-sm font-bold text-text-primary">
+              Cash Tender & Payment
+            </h3>
+            <p className="text-xs text-text-muted mt-0.5">Fast-lane change calculator & validation</p>
           </div>
         </div>
 
@@ -234,12 +229,12 @@ export function CashTenderModal({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="p-4 border-t border-border bg-bg-surface flex items-center justify-end gap-2.5">
+        <div className="p-4 border-t border-border bg-bg-surface grid grid-cols-2 gap-3 w-full">
           <button
             type="button"
             onClick={onClose}
             disabled={isProcessing}
-            className="px-4 py-2.5 rounded-lg text-xs font-bold bg-bg-muted hover:bg-bg-hover text-text-secondary transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-bg-muted hover:bg-bg-hover text-text-secondary transition-colors cursor-pointer text-center disabled:opacity-50"
           >
             Cancel (Esc)
           </button>
@@ -248,13 +243,12 @@ export function CashTenderModal({
             data-testid="complete-payment-button"
             disabled={!tenderResult.isValid || isProcessing}
             onClick={handleConfirm}
-            className={`px-5 py-2.5 rounded-lg text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all ${
+            className={`w-full py-2.5 px-4 rounded-lg text-xs font-extrabold uppercase tracking-wider transition-all text-center ${
               !tenderResult.isValid || isProcessing
                 ? 'bg-bg-muted text-text-muted border border-border-subtle cursor-not-allowed opacity-60'
                 : 'bg-primary hover:bg-primary-hover text-text-light cursor-pointer shadow-md'
             }`}
           >
-            <CheckCircle2 className="w-4 h-4" />
             <span>{isProcessing ? 'Processing...' : 'Complete Payment (F12)'}</span>
           </button>
         </div>
