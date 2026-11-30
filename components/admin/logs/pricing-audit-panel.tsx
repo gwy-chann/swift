@@ -32,6 +32,23 @@ interface PricingAuditPanelProps {
   serviceRateLogs: ServiceRateAuditLog[];
 }
 
+function formatAuditTimestamp(isoString?: string): string {
+  if (!isoString) return '—';
+  try {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return isoString.replace('T', ' ').substring(0, 19);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+  } catch {
+    return isoString.replace('T', ' ').substring(0, 19);
+  }
+}
+
 export function PricingAuditPanel({
   pricingLogs,
   serviceRateLogs
@@ -295,7 +312,7 @@ export function PricingAuditPanel({
                 filteredEntries.map((entry) => (
                   <tr key={entry.id} className="hover:bg-bg-hover/50 transition-colors">
                     <td className="py-3 px-4 whitespace-nowrap font-mono text-text-secondary text-[11px]">
-                      {entry.timestamp ? entry.timestamp.replace('T', ' ').substring(0, 19) : '—'}
+                      {formatAuditTimestamp(entry.timestamp)}
                     </td>
                     <td className="py-3 px-4 font-semibold text-text-primary whitespace-nowrap">
                       {entry.user}
