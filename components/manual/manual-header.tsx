@@ -85,9 +85,9 @@ export function ManualHeader({
         )}
 
         {/* Action Controls: Search & Print */}
-        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 ${!showTitleBlock ? "w-full justify-between" : ""}`}>
+        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-3 ${!showTitleBlock ? "w-full" : "shrink-0"}`}>
           {/* Live Search Input */}
-          <div className={`relative ${!showTitleBlock ? "flex-1 max-w-md" : "min-w-[240px] sm:w-64"}`}>
+          <div className={`relative ${!showTitleBlock ? "flex-1 w-full" : "min-w-[240px] sm:w-64"}`}>
             <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
