@@ -26,12 +26,12 @@ export interface RoleRouteRedirection {
 export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
   mechanic: {
     targetPath: "/staff/work-orders",
-    notificationMessage: "Redirected: Your profile is scoped to the workshop work order queue.",
+    notificationMessage: "Redirected: Your profile is scoped to active repair jobs (work orders).",
     isAuthorizedForPos: false,
   },
   inventory_clerk: {
     targetPath: "/staff/search",
-    notificationMessage: "Redirected: Your profile is scoped to inventory management tools.",
+    notificationMessage: "Redirected: Your profile is scoped to parts catalog and shelf location tools.",
     isAuthorizedForPos: false,
   },
   cashier: {
@@ -46,19 +46,19 @@ export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
   },
   staff: {
     targetPath: "/staff/clock",
-    notificationMessage: "Redirected: Your profile is scoped to attendance and clock tools.",
+    notificationMessage: "Redirected: Your profile is scoped to attendance and time clock tools.",
     isAuthorizedForPos: false,
   },
 };
 
 /**
  * Authoritative navigation items for Staff Shop Floor Portal
- * Replicates the menu items and categories from mockup/staff.html
+ * Replicates the menu items and categories from mockup/staff.html with beginner-friendly labels (SIAA-117)
  */
 export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "pos",
-    label: "Fast-Lane POS",
+    label: "Cash Register (Checkout)",
     href: "/staff/pos",
     category: "Shop Floor Operations",
     icon: Zap,
@@ -66,7 +66,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "work-orders",
-    label: "Work Order Queue",
+    label: "Repair Jobs (Work Orders)",
     href: "/staff/work-orders",
     category: "Shop Floor Operations",
     icon: ClipboardList,
@@ -74,7 +74,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "search",
-    label: "Stock & Shelf Finder",
+    label: "Find Parts & Shelf Location",
     href: "/staff/search",
     category: "Shop Floor Operations",
     icon: PackageSearch,
@@ -82,7 +82,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "compat",
-    label: "Model Fitment Search",
+    label: "Check What Fits (Compatibility)",
     href: "/staff/compat",
     category: "Shop Floor Operations",
     icon: Wrench,
@@ -90,7 +90,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "pricecheck",
-    label: "Item Code Price Check",
+    label: "Quick Price Checker",
     href: "/staff/pricecheck",
     category: "Shop Floor Operations",
     icon: Barcode,
@@ -98,7 +98,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "history",
-    label: "Purchase History",
+    label: "Daily Register History & Past Receipts",
     href: "/staff/history",
     category: "Shop Floor Operations",
     icon: History,
@@ -106,7 +106,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "clock",
-    label: "Punch Clock",
+    label: "Time Clock (Clock In / Out)",
     href: "/staff/clock",
     category: "Shop Floor Operations",
     badge: {
@@ -118,7 +118,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "manual",
-    label: "User Manual",
+    label: "Step-by-Step Guides (How-To)",
     href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,
@@ -190,7 +190,7 @@ export const DEFAULT_STAFF_SHIFT: StaffShiftState = {
  */
 export function getStaffViewTitle(pathname: string): string {
   if (!pathname || pathname === "/staff" || pathname === "/staff/pos") {
-    return "Fast-Lane POS";
+    return "Cash Register (Checkout)";
   }
 
   const matchingItem = STAFF_NAV_ITEMS.find((item) => pathname.startsWith(item.href));
