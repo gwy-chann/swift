@@ -1,7 +1,6 @@
 import type { WorkOrderStatus } from '../types/service.ts';
 import type { DetailedWorkOrder } from '../types/workshop.ts';
 import {
-  INITIAL_MOCK_WORK_ORDERS,
   DANTE_REYES_PROFILE_ID,
 } from './workshop-mock-data.ts';
 import {
@@ -22,7 +21,7 @@ async function safeRevalidatePaths() {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // In-memory cache for demo and offline test resilient mode
-let inMemoryOrders: DetailedWorkOrder[] = [...INITIAL_MOCK_WORK_ORDERS];
+let inMemoryOrders: DetailedWorkOrder[] = [];
 
 export function appendInMemoryWorkOrder(order: DetailedWorkOrder): void {
   inMemoryOrders = [
@@ -35,8 +34,8 @@ export function getInMemoryWorkOrders(): DetailedWorkOrder[] {
   return [...inMemoryOrders];
 }
 
-export function resetInMemoryWorkOrders(): void {
-  inMemoryOrders = [...INITIAL_MOCK_WORK_ORDERS];
+export function resetInMemoryWorkOrders(initialOrders: DetailedWorkOrder[] = []): void {
+  inMemoryOrders = [...initialOrders];
 }
 
 export interface WorkshopActionResult<T = unknown> {

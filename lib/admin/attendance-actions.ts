@@ -184,7 +184,7 @@ async function fetchShiftsFromSupabase(
   }
 }
 
-let memoryAdminShifts: AdminStaffShift[] = [...MOCK_ADMIN_SHIFTS];
+let memoryAdminShifts: AdminStaffShift[] = [];
 
 export async function resetMemoryAdminShifts(mode: 'complete_active' | 'clear_all' = 'complete_active'): Promise<void> {
   if (mode === 'clear_all') {

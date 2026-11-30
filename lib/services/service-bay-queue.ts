@@ -3,7 +3,7 @@ import type { WorkOrderStatus } from '../types/service.ts';
 export interface ServiceBayDisplayItem {
   id: string;
   bayName: string;
-  status: WorkOrderStatus;
+  status: WorkOrderStatus | 'AVAILABLE';
   vehicleService: string;
   mechanicInfo: string;
 }
@@ -15,8 +15,9 @@ export interface ServiceBayDisplayItem {
  * - COMPLETED: 'Ready for Inspection / Pickup'
  * - PENDING_PARTS: 'Waiting for Parts'
  * - CANCELLED: 'Cancelled'
+ * - AVAILABLE: 'Available'
  */
-export function formatWorkOrderStatusLabel(status: WorkOrderStatus): string {
+export function formatWorkOrderStatusLabel(status: WorkOrderStatus | 'AVAILABLE'): string {
   switch (status) {
     case 'IN PROGRESS':
       return 'In Progress';
@@ -26,6 +27,8 @@ export function formatWorkOrderStatusLabel(status: WorkOrderStatus): string {
       return 'Waiting for Parts';
     case 'CANCELLED':
       return 'Cancelled';
+    case 'AVAILABLE':
+      return 'Available';
     case 'QUEUED':
     default:
       return 'Queued';
@@ -39,12 +42,14 @@ export function formatWorkOrderStatusLabel(status: WorkOrderStatus): string {
  * - COMPLETED: success green badge ('bg-success-light text-success border border-success/30')
  * - PENDING_PARTS: amber badge ('bg-accent-light text-accent border border-accent/30')
  * - CANCELLED: danger red badge ('bg-danger-light text-danger border border-danger/30')
+ * - AVAILABLE: success green badge ('bg-success-light text-success border border-success/30')
  */
-export function getWorkOrderStatusBadgeClass(status: WorkOrderStatus): string {
+export function getWorkOrderStatusBadgeClass(status: WorkOrderStatus | 'AVAILABLE'): string {
   switch (status) {
     case 'IN PROGRESS':
       return 'bg-accent-light text-accent border border-accent/30';
     case 'COMPLETED':
+    case 'AVAILABLE':
       return 'bg-success-light text-success border border-success/30';
     case 'PENDING_PARTS':
       return 'bg-accent-light text-accent border border-accent/30';
@@ -97,7 +102,7 @@ export function formatMechanicTurnaround(
  * Calculates active bays count (occupied by jobs in progress or waiting for parts).
  */
 export function calculateActiveBaysCount(
-  bays: { status: WorkOrderStatus }[]
+  bays: { status: WorkOrderStatus | 'AVAILABLE' }[]
 ): number {
   return bays.filter(
     (bay) => bay.status === 'IN PROGRESS' || bay.status === 'PENDING_PARTS'
