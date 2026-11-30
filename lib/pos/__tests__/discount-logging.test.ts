@@ -42,7 +42,7 @@ describe('POS Discount Override & Security Audit Logging (SIAA-42 / STORY-7.5)',
     assert.ok(auditRes.data);
 
     const discountLog = auditRes.data.find(
-      (l) => l.action.includes('Senior Citizen Discount') && l.action.includes(receiptNumber)
+      (l) => l.action?.includes('Senior Citizen Discount') && l.action?.includes(receiptNumber)
     );
     assert.ok(discountLog, 'Audit log entry must be created for Senior Citizen discount checkout');
     assert.equal(discountLog.severity, 'info');
@@ -85,7 +85,7 @@ describe('POS Discount Override & Security Audit Logging (SIAA-42 / STORY-7.5)',
     assert.ok(auditRes.data);
 
     const discountLog = auditRes.data.find(
-      (l) => l.action.includes('15% Discount Override') && l.action.includes(receiptNumber)
+      (l) => l.action?.includes('15% Discount Override') && l.action?.includes(receiptNumber)
     );
     assert.ok(discountLog, 'Audit log entry must be created for discount override');
     assert.equal(discountLog.severity, 'info');

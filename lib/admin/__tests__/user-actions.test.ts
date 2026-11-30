@@ -19,9 +19,11 @@ import {
   UpdateStaffUserSchema,
 } from '../../../specs/031-user-account-provisioning-rbac-management/contracts/user-management.contract.ts';
 import { DEFAULT_ROLE_PERMISSIONS, mapDbRoleToDisplay } from '../../types/auth.ts';
+import { clearTestStore } from '../../supabase/server.ts';
 
 describe('STORY-7.6: Supabase RBAC Extension, Granular Permission Flags Schema & Admin Provisioning Actions (SIAA-56)', () => {
   beforeEach(async () => {
+    clearTestStore();
     await resetInMemoryStaffUsers();
   });
 
@@ -301,6 +303,9 @@ describe('STORY-7.6: Supabase RBAC Extension, Granular Permission Flags Schema &
   });
 
   describe('Employee ID Assignment and Management', () => {
+    beforeEach(async () => {
+      await resetInMemoryStaffUsers();
+    });
     it('provides baseline employee IDs EMP-001 through EMP-004 for seed staff', async () => {
       const users = await listStaffUsersAction();
       const admin = users.find((u) => u.email === 'admin@swift.local');

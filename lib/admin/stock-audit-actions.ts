@@ -14,9 +14,7 @@ import {
 } from './stock-audit-utils.ts';
 import { MOCK_STOCK_ADJUSTMENT_LOGS } from './mock-data/stock-adjustments.ts';
 
-let memoryStockAdjustmentLogs: StockAdjustmentLogEntry[] = [
-  ...MOCK_STOCK_ADJUSTMENT_LOGS,
-];
+let memoryStockAdjustmentLogs: StockAdjustmentLogEntry[] = [];
 let forceMemoryStore = false;
 
 /**
@@ -32,8 +30,10 @@ export async function setForceMemoryStockLogs(force: boolean): Promise<void> {
  * Resets in-memory fallback logs to initial mock data.
  * Used for testing and state isolation.
  */
-export async function resetMemoryStockAdjustmentLogs(): Promise<void> {
-  memoryStockAdjustmentLogs = MOCK_STOCK_ADJUSTMENT_LOGS.map((item) => ({
+export async function resetMemoryStockAdjustmentLogs(
+  initialLogs: StockAdjustmentLogEntry[] = MOCK_STOCK_ADJUSTMENT_LOGS
+): Promise<void> {
+  memoryStockAdjustmentLogs = initialLogs.map((item) => ({
     ...item,
   }));
   await Promise.resolve();

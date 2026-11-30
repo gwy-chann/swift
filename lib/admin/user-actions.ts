@@ -29,11 +29,14 @@ import { DEFAULT_DEMO_PINS } from '../staff/constants.ts';
 
 // In-memory fallback cache for test suites and environments without live Supabase
 let isTestIsolationMode = false;
-let memoryStaffUsers: MockStaffUserProfile[] = structuredClone(MOCK_STAFF_PROFILES);
+const BASE_STAFF_PROFILES: MockStaffUserProfile[] = structuredClone(MOCK_STAFF_PROFILES.slice(0, 4));
+let memoryStaffUsers: MockStaffUserProfile[] = structuredClone(BASE_STAFF_PROFILES);
 
 export async function resetInMemoryStaffUsers(): Promise<void> {
   isTestIsolationMode = true;
-  memoryStaffUsers = structuredClone(MOCK_STAFF_PROFILES);
+  MOCK_STAFF_PROFILES.length = 0;
+  MOCK_STAFF_PROFILES.push(...structuredClone(BASE_STAFF_PROFILES));
+  memoryStaffUsers = structuredClone(BASE_STAFF_PROFILES);
   await Promise.resolve();
 }
 

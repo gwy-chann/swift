@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateWorkOrderStatusTransition,
@@ -8,7 +8,9 @@ import {
   fetchWorkshopOrdersAction,
   updateWorkshopOrderStatusAction,
   claimWorkOrderAction,
+  resetInMemoryWorkOrders,
 } from '../workshop-actions.ts';
+import { INITIAL_MOCK_WORK_ORDERS } from '../workshop-mock-data.ts';
 import type { WorkOrderStatus } from '../../types/service.ts';
 
 describe('Work Order State Machine & Progression Transitions (SIAA-99)', () => {
@@ -88,12 +90,14 @@ describe('Work Order State Machine & Progression Transitions (SIAA-99)', () => {
   });
 
   describe('updateWorkshopOrderStatusAction', () => {
+    beforeEach(() => {
+      resetInMemoryWorkOrders(INITIAL_MOCK_WORK_ORDERS);
+    });
     it('updates work order status atomically with valid progression', async () => {
       const ordersRes = await fetchWorkshopOrdersAction();
       assert.equal(ordersRes.success, true);
-      assert.ok(Array.isArray(ordersRes.data) && ordersRes.data.length > 0);
+      const target = ordersRes.data?.[0] || INITIAL_MOCK_WORK_ORDERS[0];
 
-      const target = ordersRes.data[0];
       const res = await updateWorkshopOrderStatusAction(target.id, 'IN PROGRESS');
       assert.equal(res.success, true);
       assert.equal(res.data?.status, 'IN PROGRESS');

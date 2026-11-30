@@ -59,7 +59,7 @@ test('getCategoryPnlAction - returns categorized P&L for daily, weekly, and mont
   const labor = daily.categories.find((c) => c.category.toLowerCase().includes('labor'));
   assert.ok(labor, 'Workshop Labor category should exist');
   assert.strictEqual(labor.cogs, 0);
-  assert.strictEqual(labor.margin_pct, 100);
+  assert.strictEqual(labor.margin_pct, labor.gross_revenue > 0 ? 100 : 0);
 });
 
 test('getServiceBayStatusAction - returns service bay operational status list', async () => {

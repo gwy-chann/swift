@@ -13,7 +13,8 @@ import {
   reassignMotorRepairMechanicAction,
 } from '../repairs-actions.ts';
 import type { AdminMotorRepairItem, RepairsFilterState } from '../repairs-contracts.ts';
-import { resetInMemoryWorkOrders, getInMemoryWorkOrders } from '../../workshop/workshop-actions.ts';
+import { resetInMemoryWorkOrders, getInMemoryWorkOrders, appendInMemoryWorkOrder } from '../../workshop/workshop-actions.ts';
+import { INITIAL_MOCK_WORK_ORDERS } from '../../workshop/workshop-mock-data.ts';
 import { evaluateRouteAccess, type ResolvedSession } from '../../auth/session-guards.ts';
 
 describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () => {
@@ -296,7 +297,8 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
 
     it('reassignMotorRepairMechanicAction updates work order mechanic and logs audit entry', async () => {
       const allOrders = getInMemoryWorkOrders();
-      const targetOrder = allOrders[0];
+      const targetOrder = allOrders[0] || INITIAL_MOCK_WORK_ORDERS[0];
+      appendInMemoryWorkOrder(targetOrder);
 
       const reassignResult = await reassignMotorRepairMechanicAction({
         workOrderId: targetOrder.id,

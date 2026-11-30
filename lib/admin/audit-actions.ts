@@ -115,8 +115,8 @@ function filterInMemoryAuditLogs(
     const q = filter.searchQuery.trim().toLowerCase();
     result = result.filter(
       (log) =>
-        log.action.toLowerCase().includes(q) ||
-        log.userEmail.toLowerCase().includes(q) ||
+        (log.action || '').toLowerCase().includes(q) ||
+        (log.userEmail || '').toLowerCase().includes(q) ||
         log.terminalIp?.toLowerCase().includes(q)
     );
   }
@@ -173,16 +173,18 @@ export async function getSecurityAuditLogsAction(
     const from = filter.offset ?? 0;
     const to = from + (filter.limit ?? 50) - 1;
 
-    const { data, error, count } = await query
+    const { data, error } = await query
       .order('created_at', { ascending: false })
       .range(from, to);
 
     if (!error && data && data.length > 0) {
       const mapped = (data as DbSecurityAuditLog[]).map(mapDbSecurityAuditLog);
+      const combined = [...memoryAuditLogs.filter((m) => !mapped.some((d) => d.id === m.id)), ...mapped];
+      const filtered = filterInMemoryAuditLogs(combined, filter);
       return {
         success: true,
-        data: mapped,
-        totalCount: count ?? mapped.length,
+        data: filtered.slice(from, from + (filter.limit ?? 50)),
+        totalCount: filtered.length,
       };
     }
   } catch {
