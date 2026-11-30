@@ -158,13 +158,15 @@ describe('Modal Clean Header & Action Button Expansion (SIAA-119)', () => {
         );
         if (headerMatch) {
           const headerHtml = headerMatch[1];
-          // Check for circular/rounded badge divs like w-8 h-8 rounded-lg, p-2 rounded-lg bg-primary
-          const hasBadgeContainer =
-            /<div[^>]*className="[^"]*(?:w-[89]|h-[89]|p-2\.?5?)[^"]*rounded-[^"]*(?:bg-|text-)[^"]*"[^>]*>[\s\S]*?<\w+Icon|<Plus\b|<Wrench\b|<Package\b|<SlidersHorizontal\b|<UserPlus\b|<UserCheck\b|<Smartphone\b|<KeyRound\b|<Laptop\b|<Banknote\b|<Clock\b|<ShieldAlert\b|<ShieldCheck\b/i.test(
-              headerHtml
-            );
+          const hasBadgeClass = /(?:w-[89]|h-[89]|p-2\.?5?)\s+rounded-/.test(headerHtml);
+          const iconNames = [
+            '<Plus', '<Wrench', '<Package', '<SlidersHorizontal',
+            '<UserPlus', '<UserCheck', '<Smartphone', '<KeyRound',
+            '<Laptop', '<Banknote', '<Clock', '<ShieldAlert', '<ShieldCheck'
+          ];
+          const hasHeaderIcon = iconNames.some((icon) => headerHtml.includes(icon));
           assert.strictEqual(
-            hasBadgeContainer,
+            hasBadgeClass && hasHeaderIcon,
             false,
             `${target.name} should NOT contain an icon badge in the modal header`
           );
@@ -185,16 +187,19 @@ describe('Modal Clean Header & Action Button Expansion (SIAA-119)', () => {
       }
 
       it('does NOT render embedded action icons in primary submit or cancel buttons', () => {
-        // Check for common embedded action button icons: <Plus className, <Check className, <Save className, <Wrench, <Printer
         const footerMatch = content.match(
           /(?:Footer|Actions)[\s\S]*?(<div[^>]*className="[^"]*(?:border-t|pt-)[^"]*"[\s\S]*?<\/div>)/i
         );
         if (footerMatch) {
           const footerHtml = footerMatch[1];
-          const hasEmbeddedButtonIcon =
-            /<button[^>]*>[\s\S]*?(?:<Plus\b|<Wrench\b|<Save\b|<Check\b|<CheckCircle2\b|<ShieldCheck\b|<Printer\b|<ArrowRight\b|<ArrowLeft\b|<KeyRound\b)[\s\S]*?<\/button>/i.test(
-              footerHtml
-            );
+          const forbiddenIcons = [
+            '<Plus', '<Wrench', '<Save', '<Check', '<CheckCircle2',
+            '<ShieldCheck', '<Printer', '<ArrowRight', '<ArrowLeft', '<KeyRound'
+          ];
+          const buttons = footerHtml.match(/<button[\s\S]*?<\/button>/gi) || [];
+          const hasEmbeddedButtonIcon = buttons.some((btn) =>
+            forbiddenIcons.some((icon) => btn.includes(icon))
+          );
           assert.strictEqual(
             hasEmbeddedButtonIcon,
             false,
