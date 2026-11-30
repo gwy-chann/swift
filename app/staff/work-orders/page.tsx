@@ -7,7 +7,7 @@ import {
 import { WorkshopQueueClient } from "@/components/staff/workshop/workshop-queue-client";
 
 export const metadata: Metadata = {
-  title: "SWIFT - Dedicated Mechanic Workshop Queue & Jobs",
+  title: "Workshop Repairs | SWIFT Staff Terminal",
   description: "Live workshop repair queue, technician job progression, parts inventory check and service bay status.",
 };
 

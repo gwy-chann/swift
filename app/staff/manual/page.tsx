@@ -3,7 +3,7 @@ import { Metadata } from "next";
 import { StaffManualView } from "@/components/manual/staff-manual-view";
 
 export const metadata: Metadata = {
-  title: "User Manual & Standard Operating Procedures | SWIFT Staff",
+  title: "User Manual | SWIFT Staff Terminal",
   description: "Standard operating procedures, onboarding checklists, and quick reference cheat-sheets for shop floor staff.",
 };
 

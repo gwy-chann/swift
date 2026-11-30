@@ -2,7 +2,7 @@ import React from "react";
 import { AdminMasterView } from "@/components/manual/admin-master-view";
 
 export const metadata = {
-  title: "User Manual & Staff Directory | SWIFT Admin",
+  title: "User Manual | SWIFT Admin",
   description: "Store administration governance procedures and supervisory staff user manuals.",
 };
 
