@@ -12,7 +12,7 @@ import {
 import { StaffNavItemComponent } from "./staff-nav-item";
 import { logoutAction } from "@/lib/auth/actions";
 import { clockOutShiftAction } from "@/lib/staff/actions";
-import { LogOut, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useCartStore } from "@/lib/store/cart-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 import { mapDbRoleToDisplay, type DbUserRole } from "@/lib/types/auth";
@@ -198,10 +198,7 @@ export function StaffSidebar({
               <span>Logging out...</span>
             </>
           ) : (
-            <>
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out Account</span>
-            </>
+            <span>Log Out Account</span>
           )}
         </button>
       </div>
