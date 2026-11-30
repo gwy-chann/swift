@@ -81,6 +81,18 @@ describe('SIAA-123: Claiming Unassigned Job Guard, Queued Status Retention & Adm
       assert.strictEqual(claimRes.success, true);
       assert.strictEqual(claimRes.data?.status, 'QUEUED', 'autoStart default must keep status as QUEUED');
     });
+
+    it('normalizes client kiosk demo profile ID (00000000-...) to canonical database ID (d0000000-...) on claim', async () => {
+      const claimRes = await claimWorkOrderAction(
+        UNASSIGNED_TEST_ORDER.id,
+        '00000000-0000-0000-0000-000000000003',
+        'Dante Reyes',
+        false
+      );
+
+      assert.strictEqual(claimRes.success, true);
+      assert.strictEqual(claimRes.data?.mechanicId, 'd0000000-0000-0000-0000-000000000003');
+    });
   });
 
   describe('User Story 2: Strict Assignment Precondition on Job Start', () => {
