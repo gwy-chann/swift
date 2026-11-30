@@ -93,6 +93,10 @@ export function GlobalMarkupCard({
 
       if (res.success && res.data) {
         setSaveSuccess(true);
+        setRetailInput(res.data.retailMarkup.toString());
+        setWholesaleInput(res.data.wholesaleMarkup.toString());
+        setAftermarketInput(res.data.aftermarketMarkup.toString());
+        setReasonInput("");
         onRulesUpdated?.(res.data);
         setTimeout(() => setSaveSuccess(false), 3500);
       } else {

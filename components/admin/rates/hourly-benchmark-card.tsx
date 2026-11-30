@@ -36,6 +36,13 @@ export function HourlyBenchmarkCard({
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [prevInitialHourlyRate, setPrevInitialHourlyRate] = useState(initialHourlyRate);
+  if (initialHourlyRate !== prevInitialHourlyRate) {
+    setPrevInitialHourlyRate(initialHourlyRate);
+    setBaseRate(initialHourlyRate);
+    setInputRate(initialHourlyRate.toString());
+  }
+
   // Dynamic pro-rated calculation
   const calculatedCharge = useMemo(() => {
     return calculateProRatedLaborCharge(selectedMinutes, baseRate);
@@ -62,6 +69,7 @@ export function HourlyBenchmarkCard({
 
     if (res.success && res.data) {
       setBaseRate(res.data.hourlyLaborRate);
+      setInputRate(res.data.hourlyLaborRate.toString());
       setSaveSuccess(true);
       if (onRateUpdated) {
         onRateUpdated(res.data.hourlyLaborRate);
