@@ -1,6 +1,6 @@
 'use server';
 
-import type { PricingRules } from '../types/pricing.ts';
+import type { PricingRules, PricingRulesAuditLog } from '../types/pricing.ts';
 import { MOCK_PRICING_RULES } from '../mock-data/pricing.ts';
 import { SWIFT_SEED_DATABASE } from '../mock-data/index.ts';
 
@@ -255,14 +255,15 @@ export async function updatePricingRulesAction(
     };
   }
 
-  const previousRules = { ...memoryPricingRules };
+  const currentRules = await getPricingRulesAction();
+  const previousRules = { ...currentRules };
 
   const newRules: PricingRules = {
-    ...memoryPricingRules,
-    retailMarkup: updates.retailMarkup ?? memoryPricingRules.retailMarkup,
-    wholesaleMarkup: updates.wholesaleMarkup ?? memoryPricingRules.wholesaleMarkup,
-    aftermarketMarkup: updates.aftermarketMarkup ?? memoryPricingRules.aftermarketMarkup,
-    hourlyLaborRate: updates.hourlyLaborRate ?? memoryPricingRules.hourlyLaborRate,
+    ...currentRules,
+    retailMarkup: updates.retailMarkup !== undefined ? updates.retailMarkup : currentRules.retailMarkup,
+    wholesaleMarkup: updates.wholesaleMarkup !== undefined ? updates.wholesaleMarkup : currentRules.wholesaleMarkup,
+    aftermarketMarkup: updates.aftermarketMarkup !== undefined ? updates.aftermarketMarkup : currentRules.aftermarketMarkup,
+    hourlyLaborRate: updates.hourlyLaborRate !== undefined ? updates.hourlyLaborRate : currentRules.hourlyLaborRate,
     updatedAt: new Date().toISOString()
   };
 
@@ -318,4 +319,82 @@ export async function updatePricingRulesAction(
     success: true,
     data: { ...memoryPricingRules }
   };
+}
+
+/**
+ * Server action to retrieve immutable pricing rules audit logs from Supabase
+ * or fallback mock store.
+ */
+export async function getPricingRulesAuditLogsAction(
+  limit = 50
+): Promise<PricingRulesAuditLog[]> {
+  try {
+    const { createClient, createAdminClient } = await import('../supabase/server.ts');
+    const supabase = await createClient();
+    let { data, error } = await supabase
+      .from('pricing_rules_audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !data || data.length === 0) {
+      const adminClient = createAdminClient();
+      const res = await adminClient
+        .from('pricing_rules_audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (!res.error && res.data) {
+        data = res.data;
+        error = null;
+      }
+    }
+
+    if (!error && data && data.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return data.map((d: any) => ({
+        id: String(d.id),
+        changedBy: d.changed_by ?? d.changedBy ?? null,
+        userName: d.user_name ?? d.userName ?? 'Admin Manager',
+        oldRetailMarkup: Number(d.old_retail_markup ?? d.oldRetailMarkup ?? 35),
+        newRetailMarkup: Number(d.new_retail_markup ?? d.newRetailMarkup ?? 35),
+        oldWholesaleMarkup: Number(d.old_wholesale_markup ?? d.oldWholesaleMarkup ?? 18),
+        newWholesaleMarkup: Number(d.new_wholesale_markup ?? d.newWholesaleMarkup ?? 18),
+        oldAftermarketMarkup: Number(d.old_aftermarket_markup ?? d.oldAftermarketMarkup ?? 40),
+        newAftermarketMarkup: Number(d.new_aftermarket_markup ?? d.newAftermarketMarkup ?? 40),
+        oldHourlyLaborRate: Number(d.old_hourly_labor_rate ?? d.oldHourlyLaborRate ?? 450),
+        newHourlyLaborRate: Number(d.new_hourly_labor_rate ?? d.newHourlyLaborRate ?? 450),
+        reason: d.reason || undefined,
+        createdAt: d.created_at ?? d.createdAt ?? new Date().toISOString()
+      }));
+    }
+  } catch (err) {
+    console.warn('[getPricingRulesAuditLogsAction] Supabase query error:', err);
+  }
+
+  // Fallback: derive from SWIFT_SEED_DATABASE.auditLogs in test/mock mode
+  const fallbackLogs = SWIFT_SEED_DATABASE.auditLogs
+    .filter(
+      (log) =>
+        log.action.includes('Pricing') ||
+        log.action.includes('Markup') ||
+        log.action.includes('Labor Rate')
+    )
+    .slice(0, limit);
+
+  return fallbackLogs.map((log) => ({
+    id: log.id,
+    changedBy: null,
+    userName: log.user,
+    oldRetailMarkup: 35,
+    newRetailMarkup: 35,
+    oldWholesaleMarkup: 18,
+    newWholesaleMarkup: 18,
+    oldAftermarketMarkup: 40,
+    newAftermarketMarkup: 40,
+    oldHourlyLaborRate: 450,
+    newHourlyLaborRate: 450,
+    reason: log.action,
+    createdAt: log.timestamp
+  }));
 }
