@@ -66,10 +66,15 @@ export function LoginForm({
     setErrorMessage(null);
 
     const targetEmail = email.trim() || portalConfig.demoAccount.email;
-    const targetPassword = password.trim() || (selectedRole === "admin" ? "admin123" : "staff123");
+    const targetPassword = password.trim();
 
     if (!targetEmail) {
       setErrorMessage("Please enter your username or email.");
+      return;
+    }
+
+    if (!targetPassword) {
+      setErrorMessage("Please enter your password.");
       return;
     }
 

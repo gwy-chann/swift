@@ -21,7 +21,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('directly logs in cashier demo account and routes to /staff/pos without PIN challenge', async () => {
       const result = await authenticateUserAction({
         email: 'cashier@swift.local',
-        password: 'any-password',
+        password: 'staff123',
         selectedRole: 'staff',
         rememberTerminal: true,
       });
@@ -45,7 +45,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('directly logs in mechanic demo account and routes to /staff/work-orders', async () => {
       const result = await authenticateUserAction({
         email: 'mechanic1@swift.local',
-        password: 'any-password',
+        password: 'staff123',
         selectedRole: 'staff',
         rememberTerminal: false,
       });
@@ -66,7 +66,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('directly logs in inventory clerk demo account and routes to /staff/search', async () => {
       const result = await authenticateUserAction({
         email: 'warehouse@swift.local',
-        password: 'any-password',
+        password: 'staff123',
         selectedRole: 'staff',
         rememberTerminal: false,
       });
@@ -87,7 +87,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('directly logs in admin accounts without triggering two-step PIN challenge', async () => {
       const result = await authenticateUserAction({
         email: 'admin@swift.local',
-        password: 'admin-password',
+        password: 'admin123',
         selectedRole: 'admin',
         rememberTerminal: true,
       });
@@ -107,7 +107,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('rejects admin accounts attempting to log in on the staff portal', async () => {
       const result = await authenticateUserAction({
         email: 'admin@swift.local',
-        password: 'admin-password',
+        password: 'admin123',
         selectedRole: 'staff',
         rememberTerminal: true,
       });
@@ -124,7 +124,7 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
     it('rejects staff accounts attempting to log in on the admin portal', async () => {
       const result = await authenticateUserAction({
         email: 'cashier@swift.local',
-        password: 'any-password',
+        password: 'staff123',
         selectedRole: 'admin',
         rememberTerminal: true,
       });
@@ -136,6 +136,54 @@ describe('Staff Direct Login Sequence (PIN bypassed)', () => {
       }
       assert.equal(__getTestCookie('swift-session-role'), undefined);
       assert.equal(__getTestCookie('swift-pending-staff-auth'), undefined);
+    });
+
+    it('rejects admin accounts when a wrong password is provided', async () => {
+      const result = await authenticateUserAction({
+        email: 'admin@swift.local',
+        password: 'wrong-admin-password',
+        selectedRole: 'admin',
+        rememberTerminal: true,
+      });
+
+      assert.equal(result.success, false);
+      if (!result.success) {
+        assert.equal(result.code, 'INVALID_CREDENTIALS');
+        assert.equal(result.error, 'Invalid email or password. Please check your credentials.');
+      }
+      assert.equal(__getTestCookie('swift-session-role'), undefined);
+    });
+
+    it('rejects staff accounts when a wrong password is provided', async () => {
+      const result = await authenticateUserAction({
+        email: 'cashier@swift.local',
+        password: 'wrong-staff-password',
+        selectedRole: 'staff',
+        rememberTerminal: true,
+      });
+
+      assert.equal(result.success, false);
+      if (!result.success) {
+        assert.equal(result.code, 'INVALID_CREDENTIALS');
+        assert.equal(result.error, 'Invalid email or password. Please check your credentials.');
+      }
+      assert.equal(__getTestCookie('swift-session-role'), undefined);
+    });
+
+    it('rejects authentication when password is empty', async () => {
+      const result = await authenticateUserAction({
+        email: 'admin@swift.local',
+        password: '   ',
+        selectedRole: 'admin',
+        rememberTerminal: true,
+      });
+
+      assert.equal(result.success, false);
+      if (!result.success) {
+        assert.equal(result.code, 'INVALID_CREDENTIALS');
+        assert.equal(result.error, 'Password is required.');
+      }
+      assert.equal(__getTestCookie('swift-session-role'), undefined);
     });
   });
 

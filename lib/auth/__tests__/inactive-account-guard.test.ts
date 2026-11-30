@@ -11,7 +11,7 @@ describe('Inactive Staff Account Login Blocking (SIAA-103)', () => {
   it('allows authentication for active cashier demo credentials', async () => {
     const result = await authenticateUserAction({
       email: 'cashier@swift.local',
-      password: 'AnyPassword#2026',
+      password: 'staff123',
       selectedRole: 'staff',
       rememberTerminal: false,
     });
@@ -47,7 +47,7 @@ describe('Inactive Staff Account Login Blocking (SIAA-103)', () => {
     // 2. Attempt login as inactive cashier
     const loginRes = await authenticateUserAction({
       email: 'cashier@swift.local',
-      password: 'ValidPassword123',
+      password: 'staff123',
       selectedRole: 'staff',
       rememberTerminal: false,
     });
@@ -71,7 +71,7 @@ describe('Inactive Staff Account Login Blocking (SIAA-103)', () => {
     await toggleUserStatusAction(cashierId, 'Inactive', adminId, 'admin');
     const blockedRes = await authenticateUserAction({
       email: 'cashier@swift.local',
-      password: 'Pass',
+      password: 'staff123',
       selectedRole: 'staff',
       rememberTerminal: false,
     });
@@ -81,7 +81,7 @@ describe('Inactive Staff Account Login Blocking (SIAA-103)', () => {
     await toggleUserStatusAction(cashierId, 'Active', adminId, 'admin');
     const allowedRes = await authenticateUserAction({
       email: 'cashier@swift.local',
-      password: 'Pass',
+      password: 'staff123',
       selectedRole: 'staff',
       rememberTerminal: false,
     });

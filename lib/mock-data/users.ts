@@ -46,6 +46,7 @@ export interface MockStaffUserProfile {
   status: 'Active' | 'Inactive' | 'Suspended';
   permissions: StaffPermissions;
   pinCode?: string;
+  password?: string;
   createdAt: string;
   updatedAt: string;
 }

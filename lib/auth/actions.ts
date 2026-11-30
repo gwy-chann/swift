@@ -111,22 +111,6 @@ function setSessionCookies(
   }
 }
 
-function setPendingStaffChallengeCookie(
-  cookieStore: CookieWriter,
-  challenge: PendingStaffAuthChallenge
-) {
-  cookieStore.set(
-    "swift-pending-staff-auth",
-    encodeURIComponent(JSON.stringify(challenge)),
-    {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 900, // 15 minutes
-    }
-  );
-}
-
 function clearPendingStaffChallengeCookie(cookieStore: CookieWriter) {
   cookieStore.delete("swift-pending-staff-auth");
 }
@@ -150,14 +134,66 @@ function resolveDemoAccount(normalizedEmail: string) {
 
 type ResolvedDemoAccount = NonNullable<ReturnType<typeof resolveDemoAccount>>;
 
+async function verifyDemoPassword(
+  cleanPassword: string,
+  isDemoAdmin: boolean,
+  demoAccountId: string,
+  normalizedEmail: string
+): Promise<boolean> {
+  const validDemoPasswords = isDemoAdmin
+    ? ["admin123", "admin123••••••••"]
+    : ["staff123", "staff123••••••••"];
+
+  if (validDemoPasswords.includes(cleanPassword)) {
+    return true;
+  }
+
+  try {
+    const { getStaffUserInMemoryPassword } = await import("../admin/user-actions.ts");
+    const customPwd =
+      (await getStaffUserInMemoryPassword(demoAccountId)) ||
+      (await getStaffUserInMemoryPassword(normalizedEmail));
+    if (customPwd && cleanPassword === customPwd) {
+      return true;
+    }
+  } catch {
+    // Suppress in environments without user-actions
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: cleanPassword,
+    });
+    if (!error && data?.user) {
+      return true;
+    }
+  } catch {
+    // Offline / network fallback
+  }
+
+  return false;
+}
+
 async function handleDemoAuthentication(
   demoAccount: ResolvedDemoAccount,
+  password: string,
   normalizedEmail: string,
   selectedRole: string,
   rememberTerminal: boolean,
   targetRedirect: string,
   cookieStore: CookieWriter
 ): Promise<AuthResult> {
+  const cleanPassword = password?.trim() || "";
+  if (!cleanPassword) {
+    return {
+      success: false,
+      error: "Password is required.",
+      code: "INVALID_CREDENTIALS",
+    };
+  }
+
   const status =
     (await getStaffUserStatus(normalizedEmail)) ||
     (await getStaffUserStatus(demoAccount.id));
@@ -189,6 +225,17 @@ async function handleDemoAuthentication(
       success: false,
       error: "Staff accounts cannot log in to the Admin Portal. Please switch to the Staff Portal tab.",
       code: "STAFF_ADMIN_PORTAL_FORBIDDEN",
+    };
+  }
+
+  const isDemoAdmin = demoAccount.role === "admin" || liveRole === "admin";
+  const isMatch = await verifyDemoPassword(cleanPassword, isDemoAdmin, demoAccount.id, normalizedEmail);
+
+  if (!isMatch) {
+    return {
+      success: false,
+      error: "Invalid email or password. Please check your credentials.",
+      code: "INVALID_CREDENTIALS",
     };
   }
 
@@ -287,15 +334,24 @@ export async function authenticateUserAction(
     };
   }
 
+  if (!password?.trim()) {
+    return {
+      success: false,
+      error: "Password is required.",
+      code: "INVALID_CREDENTIALS",
+    };
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const targetRedirect = PORTAL_CONFIG[selectedRole].defaultRoute;
   const cookieStore = await getSafeCookieStore();
 
-  // 2. Demo account bypass check
+  // 2. Demo account check
   const demoAccount = resolveDemoAccount(normalizedEmail);
   if (demoAccount) {
     return handleDemoAuthentication(
       demoAccount,
+      password,
       normalizedEmail,
       selectedRole,
       Boolean(rememberTerminal),
