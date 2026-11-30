@@ -9,41 +9,42 @@ import {
 
 describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
   describe('filterNavItemsByRole', () => {
-    it('filters navigation items for Mechanic to clock, compat, search, and work-orders', () => {
+    it('filters navigation items for Mechanic to clock, compat, search, work-orders, and manual', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'mechanic');
       const ids = filtered.map((item) => item.id);
 
-      assert.deepEqual(ids.sort(), ['clock', 'compat', 'search', 'work-orders'].sort());
+      assert.deepEqual(ids.sort(), ['clock', 'compat', 'manual', 'search', 'work-orders'].sort());
       assert.ok(!ids.includes('pos'), 'Fast-Lane POS must be hidden for mechanic');
       assert.ok(!ids.includes('history'), 'Purchase History must be hidden for mechanic');
       assert.ok(!ids.includes('pricecheck'), 'Item Code Price Check must be hidden for mechanic');
     });
 
-    it('filters navigation items for Inventory Clerk to clock, search, and pricecheck', () => {
+    it('filters navigation items for Inventory Clerk to clock, search, pricecheck, and manual', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'inventory_clerk');
       const ids = filtered.map((item) => item.id);
 
-      assert.deepEqual(ids.sort(), ['clock', 'pricecheck', 'search'].sort());
+      assert.deepEqual(ids.sort(), ['clock', 'manual', 'pricecheck', 'search'].sort());
       assert.ok(!ids.includes('pos'), 'Fast-Lane POS must be hidden for inventory clerk');
       assert.ok(!ids.includes('history'), 'Purchase History must be hidden for inventory clerk');
       assert.ok(!ids.includes('compat'), 'Model Fitment Search must be hidden for inventory clerk');
       assert.ok(!ids.includes('work-orders'), 'Work Order Queue must be hidden for inventory clerk');
     });
 
-    it('filters navigation items for Cashier to pos, search, compat, history, and clock (hiding pricecheck and work-orders)', () => {
+    it('filters navigation items for Cashier to pos, search, compat, history, clock, and manual (hiding pricecheck and work-orders)', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'cashier');
       const ids = filtered.map((item) => item.id);
 
-      assert.deepEqual(ids.sort(), ['clock', 'compat', 'history', 'pos', 'search'].sort());
+      assert.deepEqual(ids.sort(), ['clock', 'compat', 'history', 'manual', 'pos', 'search'].sort());
       assert.ok(!ids.includes('pricecheck'), 'Item Code Price Check must be hidden for cashier');
       assert.ok(!ids.includes('work-orders'), 'Work Order Queue must be hidden for cashier');
     });
 
-    it('renders all 7 navigation items for Admin including work-orders', () => {
+    it('renders all 8 navigation items for Admin including work-orders and manual', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'admin');
       const ids = filtered.map((item) => item.id);
-      assert.equal(filtered.length, 7);
+      assert.equal(filtered.length, 8);
       assert.ok(ids.includes('work-orders'));
+      assert.ok(ids.includes('manual'));
     });
 
     it('returns all items when role is undefined or empty', () => {
@@ -58,13 +59,13 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       const mechanicMixed = filterNavItemsByRole(STAFF_NAV_ITEMS, 'Mechanic');
       assert.deepEqual(
         mechanicMixed.map((i) => i.id).sort(),
-        ['clock', 'compat', 'search', 'work-orders'].sort()
+        ['clock', 'compat', 'manual', 'search', 'work-orders'].sort()
       );
 
       const clerkUpper = filterNavItemsByRole(STAFF_NAV_ITEMS, 'INVENTORY_CLERK');
       assert.deepEqual(
         clerkUpper.map((i) => i.id).sort(),
-        ['clock', 'pricecheck', 'search'].sort()
+        ['clock', 'manual', 'pricecheck', 'search'].sort()
       );
     });
   });

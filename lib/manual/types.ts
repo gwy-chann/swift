@@ -79,19 +79,19 @@ export function resolveManualRouteForRole(
   }
 
   if (normalizedStaff === "cashier") {
-    return "/manual/cashier";
+    return "/staff/manual?role=cashier";
   }
 
   if (normalizedStaff === "mechanic") {
-    return "/manual/mechanic";
+    return "/staff/manual?role=mechanic";
   }
 
   if (normalizedStaff === "inventory_clerk" || normalizedStaff === "inventory") {
-    return "/manual/inventory";
+    return "/staff/manual?role=inventory";
   }
 
   // Fallback to role hub
-  return "/manual";
+  return "/staff/manual";
 }
 
 /**
