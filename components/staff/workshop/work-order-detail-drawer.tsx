@@ -164,47 +164,27 @@ function getMechanicSelectPlaceholder(mechanicName?: string | null, mechanicsCou
   return "Assign on-shift mechanic...";
 }
 
-export function WorkOrderDetailDrawer({
-  order,
-  isOpen,
-  onClose,
-  onStatusChange,
-  isUpdating = false,
-  isAdmin = false,
-  isTimedIn = true,
-  availableMechanics: initialMechanics,
-  onAssignMechanic,
-  onUpdateLaborTasks,
-}: Readonly<WorkOrderDetailDrawerProps>) {
-  const defaultTasks: WorkOrderLaborTask[] = [
-    { id: "1", description: "Initial diagnostic & safety check", completed: false },
-    { id: "2", description: "Execute scheduled repair service", completed: false },
-    { id: "3", description: "Post-service road test & inspection", completed: false },
-  ];
+const DEFAULT_TASKS: readonly WorkOrderLaborTask[] = [
+  { id: "1", description: "Initial diagnostic & safety check", completed: false },
+  { id: "2", description: "Execute scheduled repair service", completed: false },
+  { id: "3", description: "Post-service road test & inspection", completed: false },
+];
 
+function useLaborTasksState(
+  order: DetailedWorkOrder | null,
+  onUpdateLaborTasks?: (orderId: string, tasks: WorkOrderLaborTask[]) => void | Promise<void>
+) {
   const [tasks, setTasks] = useState<WorkOrderLaborTask[]>(
-    () => (order?.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : defaultTasks)
+    () => (order?.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : [...DEFAULT_TASKS])
   );
   const [prevOrderId, setPrevOrderId] = useState<string | undefined>(order?.id);
   const [prevLaborTasks, setPrevLaborTasks] = useState(order?.laborTasks);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
-  const [onShiftMechanics, setOnShiftMechanics] = useState<OnShiftMechanic[]>(
-    initialMechanics || []
-  );
-  const [prevInitialMechanics, setPrevInitialMechanics] = useState(initialMechanics);
-
-  if (initialMechanics !== prevInitialMechanics) {
-    setPrevInitialMechanics(initialMechanics);
-    if (initialMechanics && initialMechanics.length > 0) {
-      setOnShiftMechanics(initialMechanics);
-    }
-  }
-
   if (order && order.id !== prevOrderId) {
     setPrevOrderId(order.id);
     setPrevLaborTasks(order.laborTasks);
-    setTasks(order.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : defaultTasks);
+    setTasks(order.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : [...DEFAULT_TASKS]);
     setSaveStatus("idle");
   } else if (order && order.laborTasks !== prevLaborTasks && saveStatus === "idle") {
     setPrevLaborTasks(order.laborTasks);
@@ -212,24 +192,6 @@ export function WorkOrderDetailDrawer({
       setTasks(order.laborTasks);
     }
   }
-
-  useEffect(() => {
-    let ignore = false;
-    if (isOpen && isAdmin && onShiftMechanics.length === 0) {
-      void fetchOnShiftMechanicsAction().then((res) => {
-        if (!ignore && res.success && res.data) {
-          setOnShiftMechanics(res.data);
-        }
-      });
-    }
-    return () => {
-      ignore = true;
-    };
-  }, [isOpen, isAdmin, onShiftMechanics.length]);
-
-  if (!isOpen || !order) return null;
-
-  const canToggle = order.status === "IN PROGRESS" || order.status === "PENDING_PARTS" || isAdmin;
 
   async function toggleTask(taskId: string) {
     if (!order) return;
@@ -263,6 +225,134 @@ export function WorkOrderDetailDrawer({
       setSaveStatus("error");
     }
   }
+
+  return { tasks, saveStatus, toggleTask };
+}
+
+function LaborChecklistSection({
+  tasks,
+  saveStatus,
+  canToggle,
+  onToggleTask,
+}: {
+  tasks: WorkOrderLaborTask[];
+  saveStatus: "idle" | "saving" | "saved" | "error";
+  canToggle: boolean;
+  onToggleTask: (taskId: string) => void;
+}) {
+  return (
+    <div>
+      <div className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span>Diagnostic & Labor Checklist</span>
+          {saveStatus === "saving" && (
+            <span className="text-[10px] text-text-muted font-normal lowercase flex items-center gap-1 animate-pulse">
+              <Loader2 className="w-3 h-3 animate-spin text-primary" />
+              saving...
+            </span>
+          )}
+          {saveStatus === "saved" && (
+            <span className="text-[10px] text-success font-semibold lowercase flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3 text-success" />
+              saved
+            </span>
+          )}
+          {saveStatus === "error" && (
+            <span className="text-[10px] text-danger font-semibold lowercase flex items-center gap-1">
+              <AlertCircle className="w-3 h-3 text-danger" />
+              failed to save
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-text-muted lowercase">
+          {tasks.filter((t) => t.completed).length} / {tasks.length} done
+        </span>
+      </div>
+
+      <div className="divide-y divide-border border border-border rounded-lg bg-bg-surface overflow-hidden">
+        {tasks && tasks.length > 0 ? (
+          tasks.map((task) => {
+            const isChecked = task.completed;
+            return (
+              <button
+                key={task.id}
+                type="button"
+                disabled={!canToggle}
+                onClick={() => onToggleTask(task.id)}
+                className={`w-full px-3.5 py-2.5 flex items-start gap-2.5 text-left transition-colors ${
+                  canToggle
+                    ? "hover:bg-bg-hover cursor-pointer"
+                    : "cursor-default opacity-90"
+                }`}
+              >
+                {isChecked ? (
+                  <CheckSquare className="w-4 h-4 text-success mt-0.5 shrink-0" />
+                ) : (
+                  <Square className="w-4 h-4 text-text-muted mt-0.5 shrink-0" />
+                )}
+                <span
+                  className={`text-xs ${
+                    isChecked ? "line-through text-text-muted" : "text-text-primary font-medium"
+                  }`}
+                >
+                  {task.description}
+                </span>
+              </button>
+            );
+          })
+        ) : (
+          <div className="p-3 text-xs text-text-muted text-center">
+            Standard factory maintenance checklist applied.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function WorkOrderDetailDrawer({
+  order,
+  isOpen,
+  onClose,
+  onStatusChange,
+  isUpdating = false,
+  isAdmin = false,
+  isTimedIn = true,
+  availableMechanics: initialMechanics,
+  onAssignMechanic,
+  onUpdateLaborTasks,
+}: Readonly<WorkOrderDetailDrawerProps>) {
+  const { tasks, saveStatus, toggleTask } = useLaborTasksState(order, onUpdateLaborTasks);
+
+  const [onShiftMechanics, setOnShiftMechanics] = useState<OnShiftMechanic[]>(
+    initialMechanics || []
+  );
+  const [prevInitialMechanics, setPrevInitialMechanics] = useState(initialMechanics);
+
+  if (initialMechanics !== prevInitialMechanics) {
+    setPrevInitialMechanics(initialMechanics);
+    if (initialMechanics && initialMechanics.length > 0) {
+      setOnShiftMechanics(initialMechanics);
+    }
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    if (isOpen && isAdmin && onShiftMechanics.length === 0) {
+      void fetchOnShiftMechanicsAction().then((res) => {
+        if (!ignore && res.success && res.data) {
+          setOnShiftMechanics(res.data);
+        }
+      });
+    }
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, isAdmin, onShiftMechanics.length]);
+
+  if (!isOpen || !order) return null;
+
+  const canToggle = order.status === "IN PROGRESS" || order.status === "PENDING_PARTS" || isAdmin;
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -397,72 +487,12 @@ export function WorkOrderDetailDrawer({
           )}
 
           {/* Section 3: Diagnostic / Labor Checklist */}
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span>Diagnostic & Labor Checklist</span>
-                {saveStatus === "saving" && (
-                  <span className="text-[10px] text-text-muted font-normal lowercase flex items-center gap-1 animate-pulse">
-                    <Loader2 className="w-3 h-3 animate-spin text-primary" />
-                    saving...
-                  </span>
-                )}
-                {saveStatus === "saved" && (
-                  <span className="text-[10px] text-success font-semibold lowercase flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-success" />
-                    saved
-                  </span>
-                )}
-                {saveStatus === "error" && (
-                  <span className="text-[10px] text-danger font-semibold lowercase flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3 text-danger" />
-                    failed to save
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] text-text-muted lowercase">
-                {tasks.filter((t) => t.completed).length} / {tasks.length} done
-              </span>
-            </div>
-
-            <div className="divide-y divide-border border border-border rounded-lg bg-bg-surface overflow-hidden">
-              {tasks && tasks.length > 0 ? (
-                tasks.map((task) => {
-                  const isChecked = task.completed;
-                  return (
-                    <button
-                      key={task.id}
-                      type="button"
-                      disabled={!canToggle}
-                      onClick={() => void toggleTask(task.id)}
-                      className={`w-full px-3.5 py-2.5 flex items-start gap-2.5 text-left transition-colors ${
-                        canToggle
-                          ? "hover:bg-bg-hover cursor-pointer"
-                          : "cursor-default opacity-90"
-                      }`}
-                    >
-                      {isChecked ? (
-                        <CheckSquare className="w-4 h-4 text-success mt-0.5 shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 text-text-muted mt-0.5 shrink-0" />
-                      )}
-                      <span
-                        className={`text-xs ${
-                          isChecked ? "line-through text-text-muted" : "text-text-primary font-medium"
-                        }`}
-                      >
-                        {task.description}
-                      </span>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="p-3 text-xs text-text-muted text-center">
-                  Standard factory maintenance checklist applied.
-                </div>
-              )}
-            </div>
-          </div>
+          <LaborChecklistSection
+            tasks={tasks}
+            saveStatus={saveStatus}
+            canToggle={canToggle}
+            onToggleTask={toggleTask}
+          />
 
           {/* Section 4: Required Replacement Parts with Live Stock & Shelf Locator */}
           <div>

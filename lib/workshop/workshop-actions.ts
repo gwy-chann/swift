@@ -255,6 +255,10 @@ async function syncOrderStatusToDatabase(
   }
 }
 
+function getFallbackOrderStatus(order?: DetailedWorkOrder) {
+  return order ? { status: order.status, mechanicId: order.mechanicId } : undefined;
+}
+
 /**
  * Updates a work order status with state machine validation and bay synchronization.
  */
@@ -263,7 +267,7 @@ async function fetchCurrentOrderStatusFromDb(
   existingOrder?: DetailedWorkOrder
 ): Promise<{ status?: WorkOrderStatus; mechanicId?: string | null } | undefined> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    return getFallbackOrderStatus(existingOrder);
   }
   try {
     const { createAdminClient } = await import('../supabase/server.ts');
@@ -277,7 +281,7 @@ async function fetchCurrentOrderStatusFromDb(
     if (fetchErr) {
       console.error('[Workshop Action] Supabase status check fetch error:', fetchErr);
     }
-    if (!dbOrder?.status) return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    if (!dbOrder?.status) return getFallbackOrderStatus(existingOrder);
 
     const currentStatus = dbOrder.status as WorkOrderStatus;
     if (existingOrder) {
@@ -291,7 +295,7 @@ async function fetchCurrentOrderStatusFromDb(
     };
   } catch (err) {
     console.warn('[Workshop Action] Supabase status check warning:', err);
-    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    return getFallbackOrderStatus(existingOrder);
   }
 }
 
@@ -769,19 +773,9 @@ export async function assignMechanicAction(
   return { success: true, data: updatedTarget };
 }
 
-/**
- * Persists diagnostic & labor checklist tasks for a work order (SIAA-124).
- * Updates in-memory store and Supabase database, and broadcasts realtime event.
- */
-export async function updateWorkOrderLaborTasksAction(
-  orderId: string,
-  tasks: WorkOrderLaborTask[]
-): Promise<WorkshopActionResult<{ orderId: string; laborTasks: WorkOrderLaborTask[]; updatedAt: string }>> {
+function validateLaborTasksArray(tasks: unknown): string | null {
   if (!Array.isArray(tasks)) {
-    return {
-      success: false,
-      error: 'Labor tasks must be an array',
-    };
+    return 'Labor tasks must be an array';
   }
 
   for (let i = 0; i < tasks.length; i++) {
@@ -793,108 +787,123 @@ export async function updateWorkOrderLaborTasksAction(
       typeof item.description !== 'string' ||
       typeof item.completed !== 'boolean'
     ) {
-      return {
-        success: false,
-        error: `Invalid labor task item at index ${i}`,
-      };
+      return `Invalid labor task item at index ${i}`;
     }
   }
 
-  const now = new Date().toISOString();
+  return null;
+}
 
-  // Find in-memory target
+async function broadcastLaborTasksUpdate(
+  orderId: string,
+  orderNumber: string | undefined,
+  tasks: WorkOrderLaborTask[],
+  now: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any
+): Promise<void> {
+  try {
+    const channel = supabase.channel('operational-intelligence');
+    await channel.send({
+      type: 'broadcast',
+      event: 'WORK_ORDER_LABOR_TASKS_UPDATED',
+      payload: {
+        orderId,
+        orderNumber,
+        laborTasks: tasks,
+        updatedAt: now,
+      },
+    });
+  } catch {
+    // Non-blocking broadcast
+  }
+}
+
+async function executeDbUpdateLaborTasks(
+  orderId: string,
+  tasks: WorkOrderLaborTask[],
+  now: string,
+  inMemoryTarget?: DetailedWorkOrder
+): Promise<{ success: boolean; orderNumber?: string; error?: string }> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return { success: true };
+  }
+
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
+
+    const baseQuery = supabase.from('work_orders').select('id, order_number');
+    const query = UUID_REGEX.test(orderId) ? baseQuery.eq('id', orderId) : baseQuery.eq('order_number', orderId);
+    const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+
+    if (fetchErr) {
+      console.error('[Workshop Action] Supabase fetch error in executeDbUpdateLaborTasks:', fetchErr);
+    }
+
+    const orderNumber = dbOrder?.order_number ?? inMemoryTarget?.orderNumber;
+    const targetId = dbOrder?.id ?? (UUID_REGEX.test(orderId) ? orderId : inMemoryTarget?.id);
+
+    if (!targetId) {
+      return { success: false, error: `Work order not found: ${orderId}` };
+    }
+
+    const { error: updateErr } = await supabase
+      .from('work_orders')
+      .update({ labor_tasks: tasks, updated_at: now })
+      .eq('id', targetId);
+
+    if (updateErr) {
+      console.error('[Workshop Action] Supabase update labor_tasks error:', updateErr);
+      if (!inMemoryTarget) {
+        return { success: false, error: `Database update failed: ${updateErr.message}` };
+      }
+    }
+
+    await broadcastLaborTasksUpdate(orderId, orderNumber, tasks, now, supabase);
+
+    return { success: true, orderNumber };
+  } catch (err) {
+    console.warn('[Workshop Action] Supabase executeDbUpdateLaborTasks warning:', err);
+    if (!inMemoryTarget) {
+      return { success: false, error: `Failed to update labor tasks: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    return { success: true };
+  }
+}
+
+/**
+ * Persists diagnostic & labor checklist tasks for a work order (SIAA-124).
+ * Updates in-memory store and Supabase database, and broadcasts realtime event.
+ */
+export async function updateWorkOrderLaborTasksAction(
+  orderId: string,
+  tasks: WorkOrderLaborTask[]
+): Promise<WorkshopActionResult<{ orderId: string; laborTasks: WorkOrderLaborTask[]; updatedAt: string }>> {
+  const validationError = validateLaborTasksArray(tasks);
+  if (validationError) {
+    return { success: false, error: validationError };
+  }
+
+  const now = new Date().toISOString();
   const inMemoryTarget = inMemoryOrders.find((o) => o.id === orderId || o.orderNumber === orderId);
 
-  // Update in-memory orders
   let foundInMemory = false;
   inMemoryOrders = inMemoryOrders.map((order) => {
     if (order.id !== orderId && order.orderNumber !== orderId) {
       return order;
     }
     foundInMemory = true;
-    return {
-      ...order,
-      laborTasks: tasks,
-      updatedAt: now,
-    };
+    return { ...order, laborTasks: tasks, updatedAt: now };
   });
 
-  // Database persistence
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    try {
-      const { createAdminClient } = await import('../supabase/server.ts');
-      const supabase = createAdminClient();
+  const dbRes = await executeDbUpdateLaborTasks(orderId, tasks, now, inMemoryTarget);
+  if (!dbRes.success) {
+    return { success: false, error: dbRes.error };
+  }
 
-      const baseQuery = supabase.from('work_orders').select('id, order_number');
-      const query = UUID_REGEX.test(orderId)
-        ? baseQuery.eq('id', orderId)
-        : baseQuery.eq('order_number', orderId);
-
-      const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
-
-      if (fetchErr) {
-        console.error('[Workshop Action] Supabase fetch error in updateWorkOrderLaborTasksAction:', fetchErr);
-      }
-
-      if (!dbOrder && !foundInMemory) {
-        return {
-          success: false,
-          error: `Work order not found: ${orderId}`,
-        };
-      }
-
-      const targetId = dbOrder?.id ?? (UUID_REGEX.test(orderId) ? orderId : inMemoryTarget?.id);
-
-      if (targetId) {
-        const { error: updateErr } = await supabase
-          .from('work_orders')
-          .update({
-            labor_tasks: tasks,
-            updated_at: now,
-          })
-          .eq('id', targetId);
-
-        if (updateErr) {
-          console.error('[Workshop Action] Supabase update labor_tasks error:', updateErr);
-          if (!foundInMemory) {
-            return {
-              success: false,
-              error: `Database update failed: ${updateErr.message}`,
-            };
-          }
-        }
-      }
-
-      // Broadcast Realtime Event
-      try {
-        const channel = supabase.channel('operational-intelligence');
-        await channel.send({
-          type: 'broadcast',
-          event: 'WORK_ORDER_LABOR_TASKS_UPDATED',
-          payload: {
-            orderId,
-            orderNumber: dbOrder?.order_number ?? inMemoryTarget?.orderNumber,
-            laborTasks: tasks,
-            updatedAt: now,
-          },
-        });
-      } catch {
-        // Non-blocking
-      }
-    } catch (err) {
-      console.warn('[Workshop Action] Supabase updateWorkOrderLaborTasksAction warning:', err);
-      if (!foundInMemory) {
-        return {
-          success: false,
-          error: `Failed to update labor tasks: ${err instanceof Error ? err.message : String(err)}`,
-        };
-      }
-    }
-  } else if (!foundInMemory) {
-    return {
-      success: false,
-      error: `Work order not found: ${orderId}`,
-    };
+  if (!foundInMemory && !dbRes.orderNumber) {
+    return { success: false, error: `Work order not found: ${orderId}` };
   }
 
   await safeRevalidatePaths();
