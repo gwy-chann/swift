@@ -14,6 +14,12 @@ describe('Admin Staff Attendance Server Actions (Feature 099)', () => {
     assert.equal(typeof res.metrics.currentlyOnBreak, 'number');
     assert.equal(typeof res.metrics.shiftsCompletedToday, 'number');
     assert.equal(typeof res.metrics.totalHoursLoggedToday, 'string');
+
+    // SIAA-122: Verify break duration attributes are populated on all returned shifts
+    for (const shift of res.shifts) {
+      assert.equal(typeof shift.breakDuration, 'string', 'breakDuration must be a string');
+      assert.equal(typeof shift.breakDurationSeconds, 'number', 'breakDurationSeconds must be a number');
+    }
   });
 
   it('filters shifts by status', async () => {

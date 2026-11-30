@@ -37,6 +37,7 @@ export interface DbStaffShift {
   clock_in: string; // ISO 8601 UTC
   clock_out: string | null;
   duration_seconds: number | null;
+  break_duration_seconds?: number | null;
   status: 'on_shift' | 'break' | 'completed';
   notes: string | null;
   created_at: string;
@@ -121,6 +122,8 @@ export interface AdminStaffShift {
   clockOutIso: string | null;
   duration: string;
   durationSeconds: number;
+  breakDuration: string;
+  breakDurationSeconds: number;
   status: ShiftStatus;
   statusLabel: 'On Shift' | 'Break' | 'Completed';
   isExtendedShift: boolean;

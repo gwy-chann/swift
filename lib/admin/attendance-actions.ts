@@ -11,6 +11,7 @@ import {
   computeAttendanceMetrics,
   computeElapsedShiftSeconds,
   filterAdminShifts,
+  formatBreakDuration,
   formatSecondsToDuration,
   formatShiftDate,
   formatWallClockTime,
@@ -84,6 +85,16 @@ function mapDbRowToAdminShift(row: DbStaffShift): AdminStaffShift {
   }
   const resolvedRole = matchedMeta?.role || 'Staff';
 
+  const isOnBreak = row.status === 'break';
+  let breakSeconds = row.break_duration_seconds ?? 0;
+  if (isOnBreak && breakSeconds === 0 && row.updated_at) {
+    const breakStartMs = new Date(row.updated_at).getTime();
+    if (!Number.isNaN(breakStartMs)) {
+      breakSeconds = Math.max(0, Math.floor((nowMs - breakStartMs) / 1000));
+    }
+  }
+  const breakDuration = formatBreakDuration(breakSeconds, isOnBreak);
+
   return {
     id: row.id,
     profileId: row.profile_id,
@@ -98,6 +109,8 @@ function mapDbRowToAdminShift(row: DbStaffShift): AdminStaffShift {
     clockOutIso: row.clock_out,
     duration: formatSecondsToDuration(rawDurationSeconds),
     durationSeconds: rawDurationSeconds,
+    breakDuration,
+    breakDurationSeconds: breakSeconds,
     status: row.status,
     statusLabel: STATUS_LABELS[row.status] || 'Completed',
     isExtendedShift: isExtendedShift(rawDurationSeconds),
@@ -285,8 +298,9 @@ export async function getAdminStaffAttendanceAction(
   }
 
   // 2. Deterministic Mock Fallback
-  const filtered = filterAdminShifts(memoryAdminShifts, filterState);
-  const metrics = computeAttendanceMetrics(memoryAdminShifts);
+  const baseline = memoryAdminShifts.length > 0 ? memoryAdminShifts : MOCK_ADMIN_SHIFTS;
+  const filtered = filterAdminShifts(baseline, filterState);
+  const metrics = computeAttendanceMetrics(baseline);
 
   return {
     success: true,
