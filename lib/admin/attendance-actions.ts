@@ -184,6 +184,55 @@ async function fetchShiftsFromSupabase(
       return true;
     });
 
+    // SIAA-122 / FR-004: Ensure cumulative break duration is populated from staff_shift_audit_logs
+    // when break_duration_seconds is 0 or null, or when actively on break
+    if (validData.length > 0) {
+      const shiftIdsNeedingAudit = validData
+        .filter((r) => (!r.break_duration_seconds || r.break_duration_seconds === 0 || r.status === 'break'))
+        .map((r) => r.id);
+
+      if (shiftIdsNeedingAudit.length > 0) {
+        try {
+          const { data: auditLogs } = await supabase
+            .from('staff_shift_audit_logs')
+            .select('shift_id, action, created_at')
+            .in('shift_id', shiftIdsNeedingAudit)
+            .in('action', ['break_start', 'break_end', 'clock_out'])
+            .order('created_at', { ascending: true });
+
+          if (auditLogs && auditLogs.length > 0) {
+            const breaksByShift = new Map<string, number>();
+            const activeBreakStarts = new Map<string, number>();
+
+            for (const log of auditLogs) {
+              if (log.action === 'break_start') {
+                activeBreakStarts.set(log.shift_id, new Date(log.created_at).getTime());
+              } else if ((log.action === 'break_end' || log.action === 'clock_out') && activeBreakStarts.has(log.shift_id)) {
+                const startMs = activeBreakStarts.get(log.shift_id)!;
+                const endMs = new Date(log.created_at).getTime();
+                const diffSec = Math.max(0, Math.floor((endMs - startMs) / 1000));
+                breaksByShift.set(log.shift_id, (breaksByShift.get(log.shift_id) || 0) + diffSec);
+                activeBreakStarts.delete(log.shift_id);
+              }
+            }
+
+            for (const row of validData) {
+              const auditBreakSec = breaksByShift.get(row.id);
+              if (auditBreakSec !== undefined && auditBreakSec > 0) {
+                row.break_duration_seconds = Math.max(row.break_duration_seconds || 0, auditBreakSec);
+              } else if (activeBreakStarts.has(row.id) && row.status === 'break') {
+                const startMs = activeBreakStarts.get(row.id)!;
+                const ongoingSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+                row.break_duration_seconds = (breaksByShift.get(row.id) || 0) + ongoingSec;
+              }
+            }
+          }
+        } catch (auditErr) {
+          console.warn('[getAdminStaffAttendanceAction] Could not calculate break duration from audit logs:', auditErr);
+        }
+      }
+    }
+
     return {
       data: validData,
       count: count ?? validData.length,

@@ -1604,6 +1604,18 @@ export class PunchStore {
     return { isShiftActive, activeShiftId, shiftStatus, shiftSeconds, currentStaff };
   }
 
+  private computeWorkedSecondsAtBreak(activeShift: DbStaffShift, elapsed: number): number {
+    if (activeShift.duration_seconds && activeShift.duration_seconds > 0) {
+      return activeShift.duration_seconds;
+    }
+    const clockInMs = new Date(activeShift.clock_in).getTime();
+    const breakStartMs = activeShift.updated_at ? new Date(activeShift.updated_at).getTime() : NaN;
+    if (Number.isFinite(breakStartMs) && breakStartMs >= clockInMs) {
+      return Math.floor((breakStartMs - clockInMs) / 1000);
+    }
+    return elapsed;
+  }
+
   private computeActiveShiftRehydration(
     activeShift: DbStaffShift,
     now: number
@@ -1617,7 +1629,9 @@ export class PunchStore {
         activeShiftId: activeShift.id,
         isShiftActive: true,
         shiftStatus: 'break',
-        shiftSeconds: activeShift.duration_seconds ?? elapsed,
+        // DB duration_seconds is 0 until clock-out; the break began at updated_at,
+        // so worked time so far = updated_at - clock_in (frozen while on break).
+        shiftSeconds: this.computeWorkedSecondsAtBreak(activeShift, elapsed),
       };
     }
     if (activeShift.status === 'on_shift') {
@@ -1645,7 +1659,16 @@ export class PunchStore {
     profileId?: string
   ): void => {
     const now = nowTimestamp ?? Date.now();
-    const targetProfileId = activeShift?.profile_id || profileId || this.state.currentProfileId;
+    // Prefer the caller's kiosk profile ID when it aliases the DB profile_id
+    // (e.g. mock '00000000-...-0002' ↔ canonical 'c0000000-...-0002') so the
+    // session is stored under the same key the UI reads from.
+    const dbProfileId = activeShift?.profile_id;
+    const callerMatchesDb =
+      Boolean(profileId && dbProfileId) &&
+      (profileId === dbProfileId || normalizeProfileId(profileId) === normalizeProfileId(dbProfileId));
+    const targetProfileId = callerMatchesDb
+      ? (profileId as string)
+      : dbProfileId || profileId || this.state.currentProfileId;
     const isTargetCurrent =
       targetProfileId === this.state.currentProfileId ||
       Boolean(activeShift?.staff_name === this.state.currentStaff);
