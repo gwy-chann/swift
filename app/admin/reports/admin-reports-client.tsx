@@ -9,6 +9,7 @@ import {
   Percent,
   Printer,
   Loader2,
+  Receipt,
 } from 'lucide-react';
 import { PesoIcon } from '@/components/icons/peso-icon';
 import type { CategoryPnlData } from '@/lib/types/analytics';
@@ -94,19 +95,40 @@ export function AdminReportsClient({
   const summary = pnlData.summary || {
     total_units_sold: 0,
     total_gross_revenue: 0,
+    total_vatable_sales: 0,
+    total_vat_collected: 0,
     total_cogs: 0,
     total_net_profit: 0,
     overall_margin_pct: 0,
   };
+
+  const vatCollected =
+    summary.total_vat_collected !== undefined && summary.total_vat_collected > 0
+      ? summary.total_vat_collected
+      : Math.round(((summary.total_gross_revenue - (summary.total_gross_revenue / 1.12)) + Number.EPSILON) * 100) / 100;
+
+  const netSales =
+    summary.total_net_revenue ||
+    summary.total_vatable_sales ||
+    Math.round(((summary.total_gross_revenue - vatCollected) + Number.EPSILON) * 100) / 100;
 
   const summaryCards = [
     {
       title: 'Total Gross Revenue',
       badge: period.toUpperCase(),
       value: formatCurrency(summary.total_gross_revenue),
-      subtext: `${summary.total_units_sold.toLocaleString()} total units & services delivered`,
+      subtext: `Net Sales: ${formatCurrency(netSales)} (excl. VAT)`,
       subtextColor: 'text-text-muted',
       icon: PesoIcon,
+    },
+    {
+      title: 'Output Tax (12% VAT)',
+      badge: 'BIR Liability',
+      value: formatCurrency(vatCollected),
+      valueColor: 'text-text-primary',
+      subtext: 'Accumulated tax liability for remittance',
+      subtextColor: 'text-text-muted',
+      icon: Receipt,
     },
     {
       title: 'Cost of Goods (COGS)',
@@ -209,8 +231,8 @@ export function AdminReportsClient({
         </div>
       </div>
 
-      {/* Top 4 Summary Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Top 5 Summary Metric Cards (SIAA-121) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -282,6 +304,9 @@ export function AdminReportsClient({
                   Gross Revenue
                 </th>
                 <th scope="col" className="py-3 px-4 text-right">
+                  12% VAT
+                </th>
+                <th scope="col" className="py-3 px-4 text-right">
                   COGS
                 </th>
                 <th scope="col" className="py-3 px-4 text-right">
@@ -295,6 +320,10 @@ export function AdminReportsClient({
             <tbody className="divide-y divide-border">
               {pagination.paginatedItems.map((cat) => {
                 const isHighMargin = cat.margin_pct >= 70.0;
+                const catVat =
+                  cat.vat_amount !== undefined
+                    ? cat.vat_amount
+                    : Math.round(((cat.gross_revenue - (cat.gross_revenue / 1.12)) + Number.EPSILON) * 100) / 100;
                 return (
                   <tr
                     key={cat.category}
@@ -308,6 +337,9 @@ export function AdminReportsClient({
                     </td>
                     <td className="py-3 px-4 text-right text-text-primary font-medium">
                       {formatCurrency(cat.gross_revenue)}
+                    </td>
+                    <td className="py-3 px-4 text-right text-text-secondary font-medium">
+                      {formatCurrency(catVat)}
                     </td>
                     <td className="py-3 px-4 text-right text-text-muted">
                       {cat.cogs === 0 ? '—' : formatCurrency(cat.cogs)}
@@ -340,6 +372,9 @@ export function AdminReportsClient({
                 </td>
                 <td className="py-3.5 px-4 text-right font-black">
                   {formatCurrency(summary.total_gross_revenue)}
+                </td>
+                <td className="py-3.5 px-4 text-right font-bold text-text-secondary">
+                  {formatCurrency(vatCollected)}
                 </td>
                 <td className="py-3.5 px-4 text-right text-text-muted font-bold">
                   {formatCurrency(summary.total_cogs)}

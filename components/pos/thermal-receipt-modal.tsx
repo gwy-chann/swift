@@ -208,6 +208,43 @@ export function ThermalReceiptModal({
                   </div>
                 )}
 
+                {/* VAT Breakdown Section (SIAA-121) */}
+                {(() => {
+                  const isExempt =
+                    activeReceipt.discountType?.toLowerCase() === 'senior' ||
+                    activeReceipt.discountType?.toLowerCase() === 'pwd' ||
+                    activeReceipt.discountType?.toLowerCase() === 'senior_pwd';
+                  const vatable =
+                    activeReceipt.vatableSales ??
+                    (isExempt ? 0 : Math.round(((activeReceipt.totalDue / 1.12) + Number.EPSILON) * 100) / 100);
+                  const vatAmt =
+                    activeReceipt.vatAmount ??
+                    (isExempt ? 0 : Math.round(((activeReceipt.totalDue - vatable) + Number.EPSILON) * 100) / 100);
+                  const taxExempt =
+                    activeReceipt.taxExemptSales ?? (isExempt ? activeReceipt.totalDue : 0);
+
+                  return (
+                    <div className="border-t border-dashed border-border-subtle pt-1 space-y-0.5 text-[9px] sm:text-[10px] text-text-secondary print:text-black">
+                      {(vatable > 0 || taxExempt === 0) && (
+                        <div className="flex justify-between">
+                          <span>VATABLE SALES:</span>
+                          <span>₱{vatable.toFixed(2)}</span>
+                        </div>
+                      )}
+                      {taxExempt > 0 && (
+                        <div className="flex justify-between">
+                          <span>VAT-EXEMPT SALES:</span>
+                          <span>₱{taxExempt.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span>12% VAT:</span>
+                        <span>₱{vatAmt.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="flex justify-between text-xs sm:text-sm font-black text-text-primary border-t border-dashed border-border pt-1 print:text-black">
                   <span>TOTAL DUE:</span>
                   <span>₱{activeReceipt.totalDue.toFixed(2)}</span>
