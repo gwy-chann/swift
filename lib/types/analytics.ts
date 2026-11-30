@@ -8,6 +8,8 @@ export interface ExecutiveKpiData {
   gross_revenue_today: number;
   gross_revenue_yesterday: number;
   revenue_growth_pct: number;
+  vat_collected_today?: number;
+  net_revenue_today?: number;
   active_work_orders_count: number;
   pending_parts_count: number;
   net_profit_margin_pct: number;
@@ -39,6 +41,9 @@ export interface CategoryPnlItem {
   category: string;
   units_sold: number;
   gross_revenue: number;
+  vatable_sales?: number;
+  vat_amount?: number;
+  tax_exempt_sales?: number;
   cogs: number;
   net_profit: number;
   margin_pct: number;
@@ -47,6 +52,10 @@ export interface CategoryPnlItem {
 export interface CategoryPnlSummary {
   total_units_sold: number;
   total_gross_revenue: number;
+  total_vatable_sales?: number;
+  total_vat_collected?: number;
+  total_tax_exempt_sales?: number;
+  total_net_revenue?: number;
   total_cogs: number;
   total_net_profit: number;
   overall_margin_pct: number;

@@ -6,8 +6,8 @@ import {
   formatReceiptCurrency,
   generateReceiptBarcodePattern
 } from '../thermal-receipt.ts';
-import { validateThermalReceiptData } from '../contracts.ts';
-import type { ThermalReceiptData } from '../../types/transaction.ts';
+import { validateThermalReceiptData, mapDbTransactionToThermalReceipt } from '../contracts.ts';
+import type { ThermalReceiptData, DbTransaction } from '../../types/transaction.ts';
 
 describe('Thermal Receipt Generation & Printable Modal (SIAA-22)', () => {
   const sampleHybridReceipt: ThermalReceiptData = {
@@ -142,6 +142,70 @@ describe('Thermal Receipt Generation & Printable Modal (SIAA-22)', () => {
       assert.ok(dim80.containerClass.includes('87.5') || dim80.containerClass.includes('350px'));
       assert.ok(dim80.fontSizeClass.includes('text-xs'));
       assert.strictEqual(dim80.maxNameLength, 32);
+    });
+  });
+
+  describe('Scenario 5: Value Added Tax (12% VAT) Receipt Breakdown (SIAA-121)', () => {
+    it('validates receipt data schema containing explicit VAT breakdown', () => {
+      const receiptWithVat: ThermalReceiptData = {
+        ...sampleHybridReceipt,
+        vatableSales: 892.86,
+        vatAmount: 107.14,
+        taxExemptSales: 0.0
+      };
+      const validation = validateThermalReceiptData(receiptWithVat);
+      assert.strictEqual(validation.success, true);
+    });
+
+    it('maps database transaction to thermal receipt with accurate retroactive VAT calculation', () => {
+      const dbTx: DbTransaction = {
+        id: 'db-tx-121',
+        receipt_number: 'TX-121-001',
+        cashier_name: 'Cashier Alice',
+        pricing_mode: 'retail',
+        subtotal: 1120.0,
+        discount_type: 'none',
+        discount_rate: 0,
+        discount_amount: 0,
+        total_due: 1120.0,
+        cash_tendered: 1200.0,
+        change_due: 80.0,
+        payment_method: 'Cash',
+        created_at: new Date().toISOString(),
+        items: []
+      };
+
+      const mapped = mapDbTransactionToThermalReceipt(dbTx);
+      assert.strictEqual(mapped.vatableSales, 1000.0);
+      assert.strictEqual(mapped.vatAmount, 120.0);
+      assert.strictEqual(mapped.taxExemptSales, 0.0);
+    });
+
+    it('preserves existing stored VAT breakdown when available on database transaction', () => {
+      const dbTx: DbTransaction = {
+        id: 'db-tx-121-stored',
+        receipt_number: 'TX-121-002',
+        cashier_name: 'Cashier Bob',
+        pricing_mode: 'retail',
+        subtotal: 1120.0,
+        discount_type: 'senior',
+        discount_rate: 0.20,
+        discount_amount: 224.0,
+        total_due: 896.0,
+        cash_tendered: 1000.0,
+        change_due: 104.0,
+        payment_method: 'Cash',
+        vatable_sales: 0.0,
+        vat_amount: 0.0,
+        tax_exempt_sales: 896.0,
+        created_at: new Date().toISOString(),
+        items: []
+      };
+
+      const mapped = mapDbTransactionToThermalReceipt(dbTx);
+      assert.strictEqual(mapped.vatableSales, 0.0);
+      assert.strictEqual(mapped.vatAmount, 0.0);
+      assert.strictEqual(mapped.taxExemptSales, 896.0);
     });
   });
 });

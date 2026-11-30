@@ -139,7 +139,28 @@ export async function fetchCategoryPnl(
       return getEmptyCategoryPnl();
     }
 
-    return validation.data;
+    const pnlResult = validation.data;
+    if (pnlResult.categories && pnlResult.categories.length > 0) {
+      for (const c of pnlResult.categories) {
+        if (c.vatable_sales === undefined || c.vat_amount === undefined) {
+          c.vatable_sales = Math.round(((c.gross_revenue / 1.12) + Number.EPSILON) * 100) / 100;
+          c.vat_amount = Math.round(((c.gross_revenue - c.vatable_sales) + Number.EPSILON) * 100) / 100;
+          c.tax_exempt_sales = 0;
+        }
+      }
+      if (pnlResult.summary && (!pnlResult.summary.total_vat_collected || pnlResult.summary.total_vat_collected === 0)) {
+        pnlResult.summary.total_vatable_sales = Math.round(
+          (pnlResult.categories.reduce((s, c) => s + (c.vatable_sales || 0), 0) + Number.EPSILON) * 100
+        ) / 100;
+        pnlResult.summary.total_vat_collected = Math.round(
+          (pnlResult.categories.reduce((s, c) => s + (c.vat_amount || 0), 0) + Number.EPSILON) * 100
+        ) / 100;
+        pnlResult.summary.total_net_revenue = pnlResult.summary.total_vatable_sales;
+        pnlResult.summary.total_tax_exempt_sales = 0;
+      }
+    }
+
+    return pnlResult;
   } catch (err) {
     console.warn('[Analytics RPC] Unexpected exception in fetchCategoryPnl:', err);
     return getEmptyCategoryPnl();

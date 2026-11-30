@@ -19,6 +19,66 @@ export interface QuickDenomination {
   isExact: boolean;
 }
 
+export interface VatBreakdown {
+  vatableSales: number;
+  vatAmount: number;
+  taxExemptSales: number;
+  vatRate: number;
+}
+
+/**
+ * Calculates statutory Philippine Value Added Tax (VAT 12%) breakdown for a given total amount.
+ *
+ * Rules:
+ * - VAT-inclusive retail standard: Vatable Sales = Total / 1.12
+ * - VAT Amount = Total - Vatable Sales
+ * - Invariant: vatableSales + vatAmount + taxExemptSales === totalDue
+ * - Statutory exemptions: Senior citizen / PWD discounts (RA 9994 / RA 10754) are VAT-exempt:
+ *   vatableSales = 0, vatAmount = 0, taxExemptSales = totalDue
+ */
+export function calculateVatBreakdown(
+  totalDue: number,
+  discountType?: string | null,
+  customVatRate = 0.12
+): VatBreakdown {
+  const safeTotal = roundMoney(Math.max(0, totalDue));
+
+  if (safeTotal <= 0) {
+    return {
+      vatableSales: 0,
+      vatAmount: 0,
+      taxExemptSales: 0,
+      vatRate: customVatRate,
+    };
+  }
+
+  const normalizedDiscount = discountType ? discountType.toLowerCase().trim() : '';
+  const isVatExempt =
+    normalizedDiscount === 'senior' ||
+    normalizedDiscount === 'pwd' ||
+    normalizedDiscount === 'senior_pwd';
+
+  if (isVatExempt) {
+    return {
+      vatableSales: 0,
+      vatAmount: 0,
+      taxExemptSales: safeTotal,
+      vatRate: 0,
+    };
+  }
+
+  // Standard 12% Philippine VAT calculation
+  const vatableSales = roundMoney(safeTotal / (1 + customVatRate));
+  const vatAmount = roundMoney(safeTotal - vatableSales);
+
+  return {
+    vatableSales,
+    vatAmount,
+    taxExemptSales: 0,
+    vatRate: customVatRate,
+  };
+}
+
 /**
  * Rounds a financial amount half-up to two decimal places, guarding against floating-point inaccuracies.
  */

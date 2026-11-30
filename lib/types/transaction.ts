@@ -31,6 +31,9 @@ export interface DbTransaction {
   cash_tendered: number;
   change_due: number;
   payment_method: TransactionPaymentMethod;
+  vatable_sales?: number;
+  vat_amount?: number;
+  tax_exempt_sales?: number;
   technician_notes?: string | null;
   created_at?: string;
   items?: DbTransactionItem[];
@@ -47,6 +50,9 @@ export interface Transaction {
   discountRate: number; // 0, 0.05, 0.20
   discountAmount: number;
   total: number;
+  vatableSales?: number;
+  vatAmount?: number;
+  taxExemptSales?: number;
   cashTendered?: number;
   change?: number;
   paymentMethod?: TransactionPaymentMethod;
@@ -78,6 +84,9 @@ export interface CheckoutPayload {
   discountType?: TransactionDiscountType | null;
   discountRate: number;
   discountAmount: number;
+  vatableSales?: number;
+  vatAmount?: number;
+  taxExemptSales?: number;
   totalDue: number;
   cashTendered: number;
   changeDue: number;
@@ -129,6 +138,9 @@ export interface ThermalReceiptData {
   discountType?: string | null;
   discountRate: number;
   discountAmount: number;
+  vatableSales?: number;
+  vatAmount?: number;
+  taxExemptSales?: number;
   totalDue: number;
   cashTendered: number;
   changeDue: number;
