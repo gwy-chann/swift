@@ -131,12 +131,12 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
 
       assert.equal(labelMap.get('pos'), 'Cash Register');
       assert.equal(labelMap.get('work-orders'), 'Repair Jobs');
-      assert.equal(labelMap.get('search'), 'Find Parts & Shelf Location');
+      assert.equal(labelMap.get('search'), 'Find Parts');
       assert.equal(labelMap.get('compat'), 'Check What Fits');
-      assert.equal(labelMap.get('pricecheck'), 'Quick Price Checker');
-      assert.equal(labelMap.get('history'), 'Daily Register History & Past Receipts');
+      assert.equal(labelMap.get('pricecheck'), 'Price Checker');
+      assert.equal(labelMap.get('history'), 'Receipt History');
       assert.equal(labelMap.get('clock'), 'Time Clock');
-      assert.equal(labelMap.get('manual'), 'Step-by-Step Guides');
+      assert.equal(labelMap.get('manual'), 'User Guides');
     });
 
     it('resolves header view title to beginner-friendly labels', () => {
@@ -144,12 +144,12 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(getStaffViewTitle('/staff'), 'Cash Register');
       assert.equal(getStaffViewTitle('/staff/pos'), 'Cash Register');
       assert.equal(getStaffViewTitle('/staff/work-orders'), 'Repair Jobs');
-      assert.equal(getStaffViewTitle('/staff/search'), 'Find Parts & Shelf Location');
+      assert.equal(getStaffViewTitle('/staff/search'), 'Find Parts');
       assert.equal(getStaffViewTitle('/staff/compat'), 'Check What Fits');
-      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Quick Price Checker');
-      assert.equal(getStaffViewTitle('/staff/history'), 'Daily Register History & Past Receipts');
+      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Price Checker');
+      assert.equal(getStaffViewTitle('/staff/history'), 'Receipt History');
       assert.equal(getStaffViewTitle('/staff/clock'), 'Time Clock');
-      assert.equal(getStaffViewTitle('/staff/manual'), 'Step-by-Step Guides');
+      assert.equal(getStaffViewTitle('/staff/manual'), 'User Guides');
     });
   });
 });

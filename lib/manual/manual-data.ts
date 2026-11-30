@@ -31,7 +31,7 @@ export const MANUAL_CASHIER: RoleManualData = {
     {
       id: "c-onb-4",
       title: "Review Receipt History Flow",
-      description: "Visit Daily Register History & Past Receipts (/staff/history) to understand how duplicate customer receipts are retrieved.",
+      description: "Visit Receipt History (/staff/history) to understand how duplicate customer receipts are retrieved.",
       estimatedMinutes: 3,
     },
   ],
@@ -232,7 +232,7 @@ export const MANUAL_CASHIER: RoleManualData = {
         {
           stepNumber: 1,
           actionVerb: "Click",
-          instruction: "Click 'Daily Register History & Past Receipts' in the navigation bar (/staff/history).",
+          instruction: "Click 'Receipt History' in the navigation bar (/staff/history).",
         },
         {
           stepNumber: 2,
@@ -634,7 +634,7 @@ export const MANUAL_MECHANIC: RoleManualData = {
       id: "mechanic-search",
       title: "Find Parts & Shelf Location in Stockroom",
       routePath: "/staff/search",
-      routeLabel: "Find Parts & Shelf Location",
+      routeLabel: "Find Parts",
       summary: "How to check available stock quantities, shelf numbers, and box locations for motorcycle maintenance parts.",
       tags: [
         "find parts",

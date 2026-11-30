@@ -74,7 +74,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "search",
-    label: "Find Parts & Shelf Location",
+    label: "Find Parts",
     href: "/staff/search",
     category: "Shop Floor Operations",
     icon: PackageSearch,
@@ -90,7 +90,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "pricecheck",
-    label: "Quick Price Checker",
+    label: "Price Checker",
     href: "/staff/pricecheck",
     category: "Shop Floor Operations",
     icon: Barcode,
@@ -98,7 +98,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "history",
-    label: "Daily Register History & Past Receipts",
+    label: "Receipt History",
     href: "/staff/history",
     category: "Shop Floor Operations",
     icon: History,
@@ -118,7 +118,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "manual",
-    label: "Step-by-Step Guides",
+    label: "User Guides",
     href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,

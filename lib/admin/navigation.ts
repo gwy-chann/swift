@@ -36,7 +36,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "pos",
-    label: "Point of Sale (POS)",
+    label: "Point of Sale",
     href: "/admin/pos",
     category: "Store Intelligence",
     icon: ShoppingCart,
