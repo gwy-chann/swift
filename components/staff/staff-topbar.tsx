@@ -76,7 +76,7 @@ export function StaffTopbar({ onMenuToggle }: Readonly<StaffTopbarProps>) {
 
         {/* User Manual Help Link */}
         <Link
-          href="/manual"
+          href="/staff/manual"
           className="p-1.5 rounded-md hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border transition-colors cursor-pointer"
           title="User Manual"
           aria-label="Open User Manual"
