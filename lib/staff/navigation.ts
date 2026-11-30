@@ -119,7 +119,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "manual",
     label: "User Manual",
-    href: "/manual",
+    href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,
     allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
