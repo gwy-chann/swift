@@ -52,7 +52,6 @@ export default function StaffPriceCheckPage() {
   const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
   const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
   const [scannerSession, setScannerSession] = useState<ScannerSessionInfo | null>(null);
-  const [hasScannerDisconnected, setHasScannerDisconnected] = useState(false);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -63,7 +62,6 @@ export default function StaffPriceCheckPage() {
   const handleRegenerateSession = useCallback(() => {
     const newSession = createScannerSessionInfo('INV-01');
     setScannerSession(newSession);
-    setHasScannerDisconnected(false);
   }, []);
 
   const handleOpenPairingModal = useCallback(() => {
@@ -114,12 +112,6 @@ export default function StaffPriceCheckPage() {
       }
       setQuery(code);
       executeLookup(code);
-    },
-    onDeviceConnected: () => {
-      setHasScannerDisconnected(false);
-    },
-    onDeviceDisconnected: () => {
-      setHasScannerDisconnected(true);
     },
   });
 
@@ -235,23 +227,6 @@ export default function StaffPriceCheckPage() {
           )}
         </div>
       </div>
-
-      {/* Scanner Disconnection Recovery Alert Banner */}
-      {isTimedIn && hasScannerDisconnected && scannerConnectionState === 'DISCONNECTED' && (
-        <div className="p-3 bg-warning-light border border-warning/30 rounded-lg flex items-center justify-between text-xs text-warning shrink-0 print:hidden shadow-xs">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Phone scanner disconnected. Click to re-pair or scan the terminal QR code again.</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleOpenPairingModal}
-            className="px-2.5 py-1 bg-warning text-white rounded font-medium hover:bg-warning/90 transition-colors cursor-pointer shrink-0"
-          >
-            Reconnect
-          </button>
-        </div>
-      )}
 
       {/* 1. Barcode & SKU Lookup Scanner Box (mockup/staff.html lines 226-238) */}
       <div className="p-6 bg-bg-surface border border-border rounded-xl shadow-xs">
