@@ -96,12 +96,29 @@ describe('Work Order State Machine & Progression Transitions (SIAA-99)', () => {
     it('updates work order status atomically with valid progression', async () => {
       const ordersRes = await fetchWorkshopOrdersAction();
       assert.equal(ordersRes.success, true);
-      const target = ordersRes.data?.[0] || INITIAL_MOCK_WORK_ORDERS[0];
+      let target = ordersRes.data?.find((o) => o.mechanicId) || INITIAL_MOCK_WORK_ORDERS[0];
+      if (!target.mechanicId) {
+        const claimRes = await claimWorkOrderAction(target.id, 'd0000000-0000-0000-0000-000000000003', 'Dante Reyes', false);
+        if (claimRes.data) target = claimRes.data;
+      }
 
       const res = await updateWorkshopOrderStatusAction(target.id, 'IN PROGRESS');
       assert.equal(res.success, true);
       assert.equal(res.data?.status, 'IN PROGRESS');
       assert.ok(typeof res.data?.updatedAt === 'string');
+    });
+
+    it('rejects starting an unassigned work order with pre-condition guard', async () => {
+      const ordersRes = await fetchWorkshopOrdersAction();
+      const unassigned = ordersRes.data?.find((o) => !o.mechanicId && o.status === 'QUEUED');
+      if (unassigned) {
+        const res = await updateWorkshopOrderStatusAction(unassigned.id, 'IN PROGRESS');
+        assert.equal(res.success, false);
+        assert.equal(
+          res.error,
+          'Cannot start job: Work order must be claimed by a mechanic or assigned by an admin before starting'
+        );
+      }
     });
 
     it('rejects invalid status jumps and returns error message', async () => {
@@ -119,22 +136,25 @@ describe('Work Order State Machine & Progression Transitions (SIAA-99)', () => {
   });
 
   describe('claimWorkOrderAction', () => {
-    it('self-assigns mechanic to an unassigned work order', async () => {
+    beforeEach(() => {
+      resetInMemoryWorkOrders(INITIAL_MOCK_WORK_ORDERS);
+    });
+
+    it('self-assigns mechanic to an unassigned work order and retains QUEUED status', async () => {
       const ordersRes = await fetchWorkshopOrdersAction();
-      const queuedOrder = ordersRes.data?.find((o) => o.status === 'QUEUED' || !o.mechanicId);
+      const queuedOrder = ordersRes.data?.find((o) => o.status === 'QUEUED' && !o.mechanicId);
 
       if (queuedOrder) {
         const res = await claimWorkOrderAction(
           queuedOrder.id,
           'd0000000-0000-0000-0000-000000000003',
-          'Dante Reyes',
-          true
+          'Dante Reyes'
         );
 
         assert.equal(res.success, true);
         assert.equal(res.data?.mechanicId, 'd0000000-0000-0000-0000-000000000003');
         assert.equal(res.data?.mechanicName, 'Dante Reyes');
-        assert.equal(res.data?.status, 'IN PROGRESS');
+        assert.equal(res.data?.status, 'QUEUED');
       }
     });
   });
