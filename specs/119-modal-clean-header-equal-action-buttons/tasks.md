@@ -29,12 +29,12 @@ flowchart TD
 
 ## Phase 2: Admin Rates Modals (`/admin/rates`)
 
-- [ ] **Task 2.1**: Update `components/admin/rates/new-service-modal.tsx`:
+- [x] **Task 2.1**: Update `components/admin/rates/new-service-modal.tsx`:
   - Remove `<Plus>` circular header badge container.
   - Remove `<Plus>` icon from "Register Service" button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 2.2**: Update `components/admin/rates/edit-service-modal.tsx`:
+- [x] **Task 2.2**: Update `components/admin/rates/edit-service-modal.tsx`:
   - Remove `<Wrench>` circular header badge container.
   - Remove `<Save>` icon from "Save Rate Changes" button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
@@ -44,17 +44,17 @@ flowchart TD
 
 ## Phase 3: Admin Inventory Modals (`/admin/inventory`)
 
-- [ ] **Task 3.1**: Update `components/admin/inventory/product-registration-modal.tsx`:
+- [x] **Task 3.1**: Update `components/admin/inventory/product-registration-modal.tsx`:
   - Remove `<PlusCircle>` header badge container.
   - Remove `<PlusCircle>` from submit button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 3.2**: Update `components/admin/inventory/product-edit-modal.tsx`:
+- [x] **Task 3.2**: Update `components/admin/inventory/product-edit-modal.tsx`:
   - Remove `<Package>` header badge container.
   - Remove button icons from submit/action button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 3.3**: Update `components/admin/inventory/stock-adjustment-modal.tsx`:
+- [x] **Task 3.3**: Update `components/admin/inventory/stock-adjustment-modal.tsx`:
   - Remove `<SlidersHorizontal>` header badge container.
   - Remove `<Check>` icon from confirm button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
@@ -64,22 +64,22 @@ flowchart TD
 
 ## Phase 4: Admin Staff Modals (`/admin/users` & `/staff`)
 
-- [ ] **Task 4.1**: Update `components/admin/users/add-staff-modal.tsx`:
+- [x] **Task 4.1**: Update `components/admin/users/add-staff-modal.tsx`:
   - Remove `<UserPlus>` header badge container.
   - Remove `<UserPlus>` icon from provision button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 4.2**: Update `components/admin/users/edit-staff-modal.tsx`:
+- [x] **Task 4.2**: Update `components/admin/users/edit-staff-modal.tsx`:
   - Remove `<UserCheck>` header badge container.
   - Remove `<Save>` icon from save button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 4.3**: Update `components/admin/users/reset-credentials-modal.tsx`:
+- [x] **Task 4.3**: Update `components/admin/users/reset-credentials-modal.tsx`:
   - Remove `<KeyRound>` header badge container.
   - Remove `<KeyRound>` icon from reset button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
   - Remove unused Lucide imports.
-- [ ] **Task 4.4**: Update `components/staff/admin-switch-modal.tsx`:
+- [x] **Task 4.4**: Update `components/staff/admin-switch-modal.tsx`:
   - Remove `<ShieldCheck>` header badge container.
   - Remove `<Shield>` icon from switch button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
@@ -89,23 +89,23 @@ flowchart TD
 
 ## Phase 5: Cashier & POS Modals (`/admin/pos`, `/staff/pos`)
 
-- [ ] **Task 5.1**: Update `components/pos/customer-intake-modal.tsx`:
+- [x] **Task 5.1**: Update `components/pos/customer-intake-modal.tsx`:
   - Remove header icon badge container.
   - Remove icon from submit button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
-- [ ] **Task 5.2**: Update `components/pos/cash-tender-modal.tsx`:
+- [x] **Task 5.2**: Update `components/pos/cash-tender-modal.tsx`:
   - Remove header icon badge container.
   - Remove icon from tender button.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
-- [ ] **Task 5.3**: Update `components/pos/manager-override-modal.tsx` and `components/staff/pos/manager-override-modal.tsx`:
+- [x] **Task 5.3**: Update `components/pos/manager-override-modal.tsx` and `components/staff/pos/manager-override-modal.tsx`:
   - Remove header icon badge containers.
   - Remove icons from action buttons.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
-- [ ] **Task 5.4**: Update `components/pos/scanner-pairing-modal.tsx`:
+- [x] **Task 5.4**: Update `components/pos/scanner-pairing-modal.tsx`:
   - Remove `<Smartphone>` header badge container.
   - Remove action button icons.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
-- [ ] **Task 5.5**: Update `components/pos/scanner/manual-sku-modal.tsx`:
+- [x] **Task 5.5**: Update `components/pos/scanner/manual-sku-modal.tsx`:
   - Remove `⌨️` header glyph.
   - Remove action button icons.
   - Expand footer buttons to equal width using `grid grid-cols-2 gap-3 w-full`.
@@ -114,13 +114,13 @@ flowchart TD
 
 ## Phase 6: Kiosk & Operational Modals
 
-- [ ] **Task 6.1**: Update `components/pos/thermal-receipt-modal.tsx`:
+- [x] **Task 6.1**: Update `components/pos/thermal-receipt-modal.tsx`:
   - Remove `<Printer>` icon from "Print Receipt" button.
   - Expand footer buttons (Close + Print) to equal width using `grid grid-cols-2 gap-3 w-full`.
-- [ ] **Task 6.2**: Update `components/pos/active-shift-guard-modal.tsx` and `components/pos/unauthorized-role-modal.tsx`:
+- [x] **Task 6.2**: Update `components/pos/active-shift-guard-modal.tsx` and `components/pos/unauthorized-role-modal.tsx`:
   - Remove header icon badge containers.
   - Expand single action buttons to full width (`w-full`).
-- [ ] **Task 6.3**: Update `components/staff/clock/terminal-enrollment-modal.tsx` and `components/staff/clock/staff-pin-modal.tsx`:
+- [x] **Task 6.3**: Update `components/staff/clock/terminal-enrollment-modal.tsx` and `components/staff/clock/staff-pin-modal.tsx`:
   - Remove header icon badge containers.
   - Expand footer actions to equal width using `grid grid-cols-2 gap-3 w-full`.
 
@@ -128,7 +128,7 @@ flowchart TD
 
 ## Phase 7: Verification & Atomic Commits
 
-- [ ] **Task 7.1**: Run TypeScript verification `npx tsc --noEmit` to ensure zero compilation or type errors.
-- [ ] **Task 7.2**: Run automated tests `npm test`.
-- [ ] **Task 7.3**: Create atomic commits following Conventional Commits format with Jira key `[SIAA-119]`.
+- [x] **Task 7.1**: Run TypeScript verification `npx tsc --noEmit` to ensure zero compilation or type errors.
+- [x] **Task 7.2**: Run automated tests `npm test`.
+- [x] **Task 7.3**: Create atomic commits following Conventional Commits format with Jira key `[SIAA-119]`.
 - [ ] **Task 7.4**: Push branch and open Pull Request using `gh pr create`.
