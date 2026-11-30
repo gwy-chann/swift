@@ -85,15 +85,7 @@ function formatShiftDuration(seconds: number | null): string {
 export function mapStaffShiftRow(row: DbStaffShift): PunchLog {
   const hasClockedOut = row.clock_out !== null && row.clock_out !== undefined;
 
-  let resolvedStaff = row.staff_name || 'Staff Member';
-  if (
-    resolvedStaff === 'SWIFT Fast-Lane Cashier' ||
-    ((row.profile_id === 'c0000000-0000-0000-0000-000000000002' ||
-      row.profile_id === '00000000-0000-0000-0000-000000000002') &&
-      (!resolvedStaff || resolvedStaff === 'Staff Member' || resolvedStaff === 'SWIFT Fast-Lane Cashier'))
-  ) {
-    resolvedStaff = 'Mike Morales';
-  }
+  const resolvedStaff = (row.staff_name && row.staff_name.trim()) ? row.staff_name.trim() : 'Staff Member';
 
   return {
     id: row.id,

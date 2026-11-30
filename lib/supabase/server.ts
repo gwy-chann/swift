@@ -43,7 +43,7 @@ function createTestFetch(originalFetch = fetch) {
             }
             const isSingle = acceptHeader.includes('application/vnd.pgrst.object+json');
             if (isSingle) {
-              const idMatch = urlStr.match(/id=eq\.([^&]+)/);
+              const idMatch = new RegExp(/id=eq\.([^&]+)/).exec(urlStr);
               const targetRow = idMatch ? rows.find((r) => String(r.id) === String(idMatch[1])) : rows[0];
               if (targetRow) {
                 return new Response(JSON.stringify(targetRow), {
@@ -53,7 +53,7 @@ function createTestFetch(originalFetch = fetch) {
               }
             }
             let matchedRows = rows;
-            const profileMatch = urlStr.match(/profile_id\.eq\.([^),&]+)/) || urlStr.match(/profile_id=eq\.([^&]+)/);
+            const profileMatch = new RegExp(/profile_id\.eq\.([^),&]+)/).exec(urlStr) || new RegExp(/profile_id=eq\.([^&]+)/).exec(urlStr);
             if (profileMatch) {
               const pid = profileMatch[1];
               matchedRows = rows.filter((r) => r.profile_id === pid || r.profileId === pid);
@@ -71,7 +71,7 @@ function createTestFetch(originalFetch = fetch) {
       return originalFetch(input, init);
     }
 
-    const restMatch = urlStr.match(/\/rest\/v1\/([^?]+)/);
+    const restMatch = new RegExp(/\/rest\/v1\/([^?]+)/).exec(urlStr);
     const target = restMatch ? restMatch[1] : '';
 
     // Allow read-only reporting RPCs to execute normally
@@ -100,11 +100,23 @@ function createTestFetch(originalFetch = fetch) {
       if (rpcName === 'clock_in_shift') {
         const shiftId = crypto.randomUUID();
         const nowIso = new Date().toISOString();
+        const profileId = bodyData.p_profile_id || '';
+        let staffName = bodyData.p_staff_name || '';
+        if (!staffName && profileId) {
+          const profileRows = inMemoryTestStore.get('profiles') || [];
+          const matched = profileRows.find((p) => p.id === profileId);
+          if (matched) {
+            staffName = matched.full_name || matched.fullName || '';
+          }
+        }
+        if (!staffName) {
+          staffName = 'Staff Member';
+        }
         const shiftData = {
           id: shiftId,
-          profile_id: bodyData.p_profile_id || '00000000-0000-0000-0000-000000000002',
-          staff_name: 'Mike Morales',
-          terminal_id: bodyData.p_terminal_id || 'Terminal #01',
+          profile_id: profileId,
+          staff_name: staffName,
+          terminal_id: bodyData.p_terminal_id || '',
           clock_in: nowIso,
           clock_out: null,
           status: 'on_shift',
@@ -145,16 +157,18 @@ function createTestFetch(originalFetch = fetch) {
       if (rpcName === 'log_security_event') {
         const logId = crypto.randomUUID();
         const nowIso = new Date().toISOString();
+        const userEmail = bodyData.p_metadata?.user_email || bodyData.p_user_email || '';
+        const terminalIp = bodyData.p_terminal_ip || '';
         const newLog = {
           id: logId,
           timestamp: nowIso.replace('T', ' ').slice(0, 16),
-          user_id: null,
-          user_email: bodyData.p_metadata?.user_email || 'admin@swift.ph',
+          user_id: bodyData.p_user_id || null,
+          user_email: userEmail,
           action: bodyData.p_action,
           severity: bodyData.p_severity || 'info',
-          terminal_ip: bodyData.p_terminal_ip || '192.168.1.100 (Admin PC)',
+          terminal_ip: terminalIp,
           metadata: (() => {
-            const m = { ...(bodyData.p_metadata || {}) };
+            const m = { ...bodyData.p_metadata };
             if (Object.keys(m).length > 1 && 'user_email' in m) {
               delete m.user_email;
             }
@@ -216,7 +230,7 @@ function createTestFetch(originalFetch = fetch) {
 
     if (method === 'PATCH' || method === 'PUT') {
       const existing = inMemoryTestStore.get(table) || [];
-      const idMatch = urlStr.match(/id=eq\.([^&]+)/) || urlStr.match(/id=in\.\(([^)]+)\)/);
+      const idMatch = new RegExp(/id=eq\.([^&]+)/).exec(urlStr) || new RegExp(/id=in\.\(([^)]+)\)/).exec(urlStr);
       const targetIds = idMatch ? idMatch[1].split(',') : ['1'];
       let found = false;
       for (const item of existing) {
