@@ -12,7 +12,7 @@ import {
 import { StaffNavItemComponent } from "./staff-nav-item";
 import { logoutAction } from "@/lib/auth/actions";
 import { clockOutShiftAction } from "@/lib/staff/actions";
-import { LogOut, Loader2 } from "lucide-react";
+import { LogOut, Loader2, BookOpen } from "lucide-react";
 import { useCartStore } from "@/lib/store/cart-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 import { mapDbRoleToDisplay, type DbUserRole } from "@/lib/types/auth";
@@ -185,6 +185,15 @@ export function StaffSidebar({
             </div>
           </div>
         </div>
+
+        <Link
+          href="/manual"
+          onClick={onItemClick}
+          className="w-full flex items-center justify-center gap-2 py-1.5 px-3 mb-2 rounded text-xs font-semibold text-text-light/80 bg-white/5 hover:bg-primary/20 hover:text-white border border-white/10 transition-colors cursor-pointer"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-primary" />
+          <span>User Manual</span>
+        </Link>
 
         <button
           type="button"

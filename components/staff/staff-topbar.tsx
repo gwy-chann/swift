@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { getStaffViewTitle, DEFAULT_STAFF_SHIFT } from "@/lib/staff/navigation";
 import { ShiftDurationTimer } from "./shift-duration-timer";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Menu, Monitor, ShoppingCart } from "lucide-react";
+import { Menu, Monitor, ShoppingCart, HelpCircle } from "lucide-react";
 import { useCartStore } from "@/lib/store/cart-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 
@@ -73,6 +73,16 @@ export function StaffTopbar({ onMenuToggle }: Readonly<StaffTopbarProps>) {
           <span className="font-bold text-success text-[11px]">[ONLINE]</span>
           <span className="text-text-secondary text-[11px] font-medium">Terminal #01</span>
         </div>
+
+        {/* User Manual Help Link */}
+        <Link
+          href="/manual"
+          className="p-1.5 rounded-md hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border transition-colors cursor-pointer"
+          title="User Manual"
+          aria-label="Open User Manual"
+        >
+          <HelpCircle className="w-4 h-4" />
+        </Link>
 
         {/* Theme Toggle */}
         <ThemeToggle />

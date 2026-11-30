@@ -6,6 +6,7 @@ import {
   History,
   Clock,
   ClipboardList,
+  BookOpen,
 } from "lucide-react";
 import type { DbUserRole } from "../types/auth.ts";
 import type { StaffNavItem, StaffUserProfile, StaffShiftState } from "./types.ts";
@@ -113,6 +114,14 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
       variant: "info",
     },
     icon: Clock,
+    allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
+  },
+  {
+    id: "manual",
+    label: "User Manual",
+    href: "/manual",
+    category: "Shop Floor Operations",
+    icon: BookOpen,
     allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
   },
 ];

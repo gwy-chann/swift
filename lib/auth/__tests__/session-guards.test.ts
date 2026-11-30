@@ -255,5 +255,16 @@ describe('Session Route Guards & Access Matrix Engine (SIAA-71)', () => {
       const scannerWithQueryDecision = evaluateRouteAccess('/staff/pos/scanner?session=pos-T1-1234', unauthenticatedSession);
       assert.equal(scannerWithQueryDecision.action, 'ALLOW');
     });
+
+    it('allows access to user manual routes /manual and /manual/* for all users', () => {
+      const manualDecision = evaluateRouteAccess('/manual', unauthenticatedSession);
+      assert.equal(manualDecision.action, 'ALLOW');
+
+      const cashierManualDecision = evaluateRouteAccess('/manual/cashier', staffSession);
+      assert.equal(cashierManualDecision.action, 'ALLOW');
+
+      const mechanicManualDecision = evaluateRouteAccess('/manual/mechanic', adminSession);
+      assert.equal(mechanicManualDecision.action, 'ALLOW');
+    });
   });
 });
