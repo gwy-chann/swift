@@ -35,6 +35,7 @@ export interface DbWorkOrderBroadcast {
   service_name?: string;
   service_code?: string;
   mechanic_id?: string | null;
+  mechanic_name?: string | null;
   status: 'QUEUED' | 'IN PROGRESS' | 'PENDING_PARTS' | 'COMPLETED' | 'CANCELLED';
   estimated_duration_minutes?: number;
   started_at?: string | null;

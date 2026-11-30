@@ -51,12 +51,33 @@ function createTestFetch(originalFetch = fetch) {
                   headers: { 'Content-Type': 'application/json' },
                 });
               }
+              return new Response(
+                JSON.stringify({
+                  code: 'PGRST116',
+                  details: 'The result contains 0 rows',
+                  message: 'JSON object requested, multiple (or no) rows returned',
+                }),
+                {
+                  status: 406,
+                  headers: { 'Content-Type': 'application/json' },
+                }
+              );
             }
             let matchedRows = rows;
+            const idMatch = new RegExp(/id=eq\.([^&]+)/).exec(urlStr);
+            if (idMatch) {
+              const targetId = idMatch[1];
+              matchedRows = matchedRows.filter((r) => String(r.id) === String(targetId));
+            }
+            const orderNumMatch = new RegExp(/order_number=eq\.([^&]+)/).exec(urlStr);
+            if (orderNumMatch) {
+              const targetNum = orderNumMatch[1];
+              matchedRows = matchedRows.filter((r) => String(r.order_number) === String(targetNum) || String(r.orderNumber) === String(targetNum));
+            }
             const profileMatch = new RegExp(/profile_id\.eq\.([^),&]+)/).exec(urlStr) || new RegExp(/profile_id=eq\.([^&]+)/).exec(urlStr);
             if (profileMatch) {
               const pid = profileMatch[1];
-              matchedRows = rows.filter((r) => r.profile_id === pid || r.profileId === pid);
+              matchedRows = matchedRows.filter((r) => r.profile_id === pid || r.profileId === pid);
             }
             return new Response(JSON.stringify(matchedRows), {
               status: 200,

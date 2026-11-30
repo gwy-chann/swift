@@ -13,6 +13,7 @@ async function safeRevalidatePaths() {
     const { revalidatePath } = await import('next/cache');
     revalidatePath('/staff/work-orders');
     revalidatePath('/admin');
+    revalidatePath('/admin/repairs');
   } catch {
     // Revalidation not active in pure Node.js test runner
   }
@@ -138,7 +139,17 @@ export async function fetchWorkshopOrdersAction(): Promise<WorkshopActionResult<
           const rows = dbOrders as unknown as DbWorkOrderRow[];
           const mapped: DetailedWorkOrder[] = rows.map((row) => mapDbRowToDetailedWorkOrder(row));
 
-          return { success: true, data: mapped };
+          // Include any in-memory mock/fallback orders that do not exist in the database response
+          const dbIds = new Set(rows.map((r) => r.id));
+          const dbOrderNumbers = new Set(rows.map((r) => r.order_number));
+          const memoryOnly = inMemoryOrders
+            .filter((m) => !dbIds.has(m.id) && !dbOrderNumbers.has(m.orderNumber))
+            .map((order) => ({
+              ...order,
+              remainingMinutes: calculateRemainingMinutes(order.startedAt, order.estimatedDurationMinutes),
+            }));
+
+          return { success: true, data: [...mapped, ...memoryOnly] };
         }
       } catch (clientErr) {
         console.warn('[Workshop Action] Supabase fetch fallback to in-memory:', clientErr);
@@ -189,7 +200,7 @@ async function syncOrderStatusToDatabase(
     }
 
     if (UUID_REGEX.test(orderId)) {
-      await supabase.from('work_orders').update(updates).or(`id.eq.${orderId},order_number.eq.${orderId}`);
+      await supabase.from('work_orders').update(updates).eq('id', orderId);
     } else {
       await supabase.from('work_orders').update(updates).eq('order_number', orderId);
     }
@@ -218,6 +229,15 @@ async function syncOrderStatusToDatabase(
           updated_at: now,
         },
       });
+      await channel.send({
+        type: 'broadcast',
+        event: 'WORK_ORDER_STATUS_CHANGED',
+        payload: {
+          id: orderId,
+          status: newStatus,
+          updated_at: now,
+        },
+      });
     } catch {
       // Non-blocking
     }
@@ -232,30 +252,37 @@ async function syncOrderStatusToDatabase(
 async function fetchCurrentOrderStatusFromDb(
   orderId: string,
   existingOrder?: DetailedWorkOrder
-): Promise<WorkOrderStatus | undefined> {
+): Promise<{ status?: WorkOrderStatus; mechanicId?: string | null } | undefined> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return existingOrder?.status;
+    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
   }
   try {
     const { createAdminClient } = await import('../supabase/server.ts');
     const supabase = createAdminClient();
-    const baseQuery = supabase.from('work_orders').select('id, order_number, status, bay_id, started_at');
+    const baseQuery = supabase.from('work_orders').select('id, order_number, status, mechanic_id, bay_id, started_at');
     const query = UUID_REGEX.test(orderId)
-      ? baseQuery.or(`id.eq.${orderId},order_number.eq.${orderId}`)
+      ? baseQuery.eq('id', orderId)
       : baseQuery.eq('order_number', orderId);
 
-    const { data: dbOrder } = await query.maybeSingle();
-    if (!dbOrder?.status) return existingOrder?.status;
+    const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+    if (fetchErr) {
+      console.error('[Workshop Action] Supabase status check fetch error:', fetchErr);
+    }
+    if (!dbOrder?.status) return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
 
     const currentStatus = dbOrder.status as WorkOrderStatus;
     if (existingOrder) {
       existingOrder.status = currentStatus;
       if (dbOrder.bay_id) existingOrder.bayId = dbOrder.bay_id;
+      if (dbOrder.mechanic_id) existingOrder.mechanicId = dbOrder.mechanic_id;
     }
-    return currentStatus;
+    return {
+      status: currentStatus,
+      mechanicId: dbOrder.mechanic_id ?? existingOrder?.mechanicId ?? null,
+    };
   } catch (err) {
     console.warn('[Workshop Action] Supabase status check warning:', err);
-    return existingOrder?.status;
+    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
   }
 }
 
@@ -290,9 +317,21 @@ export async function updateWorkshopOrderStatusAction(
 ): Promise<WorkshopActionResult<{ orderId: string; status: WorkOrderStatus; updatedAt: string }>> {
   const now = new Date().toISOString();
 
-  // Find target order and retrieve true current status from database if connected
+  // Find target order and retrieve true current status and mechanic assignment
   const existingOrder = inMemoryOrders.find((o) => o.id === orderId || o.orderNumber === orderId);
-  const currentStatus = await fetchCurrentOrderStatusFromDb(orderId, existingOrder);
+  const currentDbState = await fetchCurrentOrderStatusFromDb(orderId, existingOrder);
+  const currentStatus = currentDbState?.status ?? existingOrder?.status;
+  const currentMechanicId = currentDbState?.mechanicId ?? existingOrder?.mechanicId;
+
+  // Strict Start Precondition Guard (SIAA-123)
+  if (newStatus === 'IN PROGRESS') {
+    if (!currentMechanicId || currentMechanicId.trim() === '') {
+      return {
+        success: false,
+        error: 'Cannot start job: Work order must be claimed by a mechanic or assigned by an admin before starting',
+      };
+    }
+  }
 
   if (currentStatus && !validateWorkOrderStatusTransition(currentStatus, newStatus)) {
     return {
@@ -371,26 +410,28 @@ async function executeDbClaimWorkOrder(
         profiles:mechanic_id ( id, full_name )
       `);
     const query = UUID_REGEX.test(orderId)
-      ? baseQuery.or(`id.eq.${orderId},order_number.eq.${orderId}`)
+      ? baseQuery.eq('id', orderId)
       : baseQuery.eq('order_number', orderId);
 
     const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
-    if (!dbOrder || fetchErr) return undefined;
+    if (fetchErr) {
+      console.error('[Workshop Action] Supabase claim fetch error:', fetchErr);
+      return undefined;
+    }
+    if (!dbOrder) return undefined;
 
     const nextStatus = autoStart && (dbOrder.status === 'QUEUED' || !dbOrder.status)
       ? 'IN PROGRESS'
-      : (dbOrder.status || 'IN PROGRESS');
+      : (dbOrder.status || 'QUEUED');
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updates: Record<string, any> = {
       mechanic_id: mechanicId,
+      status: nextStatus,
       updated_at: now,
     };
-    if (nextStatus === 'IN PROGRESS') {
-      updates.status = 'IN PROGRESS';
-      if (!dbOrder.started_at) {
-        updates.started_at = now;
-      }
+    if (nextStatus === 'IN PROGRESS' && !dbOrder.started_at) {
+      updates.started_at = now;
     }
 
     const { error: updateErr } = await supabase
@@ -398,7 +439,10 @@ async function executeDbClaimWorkOrder(
       .update(updates)
       .eq('id', dbOrder.id);
 
-    if (updateErr) return undefined;
+    if (updateErr) {
+      console.error('[Workshop Action] Supabase claim update error:', updateErr);
+      return undefined;
+    }
 
     if (dbOrder.bay_id && nextStatus === 'IN PROGRESS') {
       await supabase.from('service_bays').update({ status: 'OCCUPIED', updated_at: now }).eq('id', dbOrder.bay_id);
@@ -434,7 +478,7 @@ function applyAssignmentInMemory(
     if (order.id !== orderId && order.orderNumber !== orderId) {
       return order;
     }
-    const nextStatus = autoStart && order.status === 'QUEUED' ? 'IN PROGRESS' : order.status;
+    const nextStatus = autoStart && order.status === 'QUEUED' ? 'IN PROGRESS' : (order.status || 'QUEUED');
     const updated: DetailedWorkOrder = {
       ...order,
       mechanicId,
@@ -592,11 +636,15 @@ async function executeDbAssignMechanic(
         )
       `);
     const query = UUID_REGEX.test(orderId)
-      ? baseQuery.or(`id.eq.${orderId},order_number.eq.${orderId}`)
+      ? baseQuery.eq('id', orderId)
       : baseQuery.eq('order_number', orderId);
 
     const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
-    if (!dbOrder || fetchErr) return undefined;
+    if (fetchErr) {
+      console.error('[Workshop Action] Supabase assign fetch error:', fetchErr);
+      return undefined;
+    }
+    if (!dbOrder) return undefined;
 
     const { error: updateErr } = await supabase
       .from('work_orders')
@@ -606,7 +654,10 @@ async function executeDbAssignMechanic(
       })
       .eq('id', dbOrder.id);
 
-    if (updateErr) return undefined;
+    if (updateErr) {
+      console.error('[Workshop Action] Supabase assign update error:', updateErr);
+      return undefined;
+    }
 
     const row: DbWorkOrderRow = {
       ...dbOrder,

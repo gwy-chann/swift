@@ -13,6 +13,7 @@ import { RepairsFilterBar } from './repairs-filter-bar';
 import { RepairMotorCard } from './repair-motor-card';
 import { RepairsTable } from './repairs-table';
 import { RepairInspectionDrawer } from './repair-inspection-drawer';
+import { useExecutiveRealtime } from '@/lib/analytics/use-executive-realtime';
 
 interface AdminRepairsClientProps {
   initialItems: AdminMotorRepairItem[];
@@ -50,6 +51,72 @@ export function AdminRepairsClient({
   const [selectedItem, setSelectedItem] = useState<AdminMotorRepairItem | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isPending, startTransition] = useTransition();
+
+  // Real-time synchronization subscription on Supabase (SIAA-123)
+  useExecutiveRealtime({
+    enabled: true,
+    onWorkOrderChange: (payload) => {
+      setItems((prev) => {
+        const matchingIndex = prev.findIndex(
+          (i) => i.id === payload.id || (payload.order_number && i.orderNumber === payload.order_number)
+        );
+
+        if (matchingIndex === -1) {
+          void onRefresh().then((refreshed) => {
+            if (refreshed) {
+              setItems(refreshed.items);
+              setSummary(refreshed.summary);
+            }
+          });
+          return prev;
+        }
+
+        const current = prev[matchingIndex];
+        const nextStatus = (payload.status as AdminMotorRepairItem['status']) || current.status;
+        const nextMechanicId = payload.mechanic_id !== undefined ? (payload.mechanic_id ?? null) : current.mechanicId;
+        const nextMechanicName =
+          (payload.mechanic_name as string) ??
+          (payload.mechanic_id
+            ? (liveMechanics.find((m) => m.id === payload.mechanic_id)?.name ?? current.mechanicName)
+            : current.mechanicName);
+
+        const updatedItem: AdminMotorRepairItem = {
+          ...current,
+          mechanicId: nextMechanicId,
+          mechanicName: nextMechanicName,
+          status: nextStatus,
+          startedAt: (payload.started_at as string) ?? current.startedAt,
+          completedAt: (payload.completed_at as string) ?? current.completedAt,
+          updatedAt: (payload.updated_at as string) ?? new Date().toISOString(),
+        };
+
+        const updatedItems = [...prev];
+        updatedItems[matchingIndex] = updatedItem;
+
+        // Synchronously update summary KPI counts
+        setSummary((prevSummary) => {
+          const inProgressCount = updatedItems.filter((i) => i.status === 'IN PROGRESS').length;
+          const waitingForPartsCount = updatedItems.filter((i) => i.status === 'PENDING_PARTS').length;
+          const completedTodayCount = updatedItems.filter((i) => i.status === 'COMPLETED').length;
+          const activeRepairsCount = inProgressCount + waitingForPartsCount;
+
+          return {
+            ...prevSummary,
+            activeRepairsCount,
+            inProgressCount,
+            waitingForPartsCount,
+            completedTodayCount,
+          };
+        });
+
+        if (selectedItem && (selectedItem.id === updatedItem.id || selectedItem.orderNumber === updatedItem.orderNumber)) {
+          setSelectedItem(updatedItem);
+        }
+
+        return updatedItems;
+      });
+    },
+  });
 
   const [filters, setFilters] = useState<RepairsFilterState>({
     searchQuery: '',
