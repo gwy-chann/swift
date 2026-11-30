@@ -1,11 +1,17 @@
 import React from 'react';
 import { getStockAdjustmentLogsAction } from '@/lib/admin/stock-audit-actions';
-import { StockAuditPanel } from '@/components/admin/logs/stock-audit-panel';
+import { getPricingRulesAuditLogsAction } from '@/lib/admin/pricing-actions';
+import { getServiceRateAuditLogsAction } from '@/lib/admin/service-actions';
+import { AuditLogsTabView } from '@/components/admin/logs/audit-logs-tab-view';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLogsPage() {
-  const stockResponse = await getStockAdjustmentLogsAction({ limit: 50 });
+  const [stockResponse, pricingLogs, serviceRateLogs] = await Promise.all([
+    getStockAdjustmentLogsAction({ limit: 50 }),
+    getPricingRulesAuditLogsAction(50),
+    getServiceRateAuditLogsAction()
+  ]);
 
   const stockLogs = stockResponse.success ? stockResponse.logs : [];
   const stockMetrics = stockResponse.success
@@ -20,14 +26,13 @@ export default async function AdminLogsPage() {
 
   return (
     <div id="view-settings" className="space-y-6 animate-fadeIn">
-      {/* 1. Stock Adjustment Audit Trail & Shrinkage Analytics (SIAA-65) */}
-      <section aria-labelledby="stock-audit-heading">
-        <StockAuditPanel
-          initialLogs={stockLogs}
-          initialMetrics={stockMetrics}
-          initialTotal={stockTotal}
-        />
-      </section>
+      <AuditLogsTabView
+        stockLogs={stockLogs}
+        stockMetrics={stockMetrics}
+        stockTotal={stockTotal}
+        pricingLogs={pricingLogs}
+        serviceRateLogs={serviceRateLogs}
+      />
     </div>
   );
 }
