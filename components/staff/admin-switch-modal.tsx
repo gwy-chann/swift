@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldAlert, Lock, ArrowRight, AlertCircle, KeyRound } from "lucide-react";
+import { Lock, AlertCircle, KeyRound } from "lucide-react";
 import { verifyAdminElevationAction } from "@/lib/staff/actions";
 
 interface AdminSwitchModalProps {
@@ -112,16 +112,11 @@ export function AdminSwitchModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border bg-bg-surface">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 id="switchPortalTitle" className="text-sm font-bold text-text-primary">
-                Administrator Authorization Required
-              </h3>
-              <p className="text-[11px] text-text-muted">Master Elevation Guard</p>
-            </div>
+          <div>
+            <h3 id="switchPortalTitle" className="text-sm font-bold text-text-primary">
+              Administrator Authorization Required
+            </h3>
+            <p className="text-[11px] text-text-muted mt-0.5">Master Elevation Guard</p>
           </div>
         </div>
 
@@ -211,13 +206,13 @@ export function AdminSwitchModal({
           </div>
 
           {/* Modal Footer Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border">
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border w-full">
             <button
               type="button"
               id="btnCancelElevation"
               onClick={handleDismiss}
               disabled={isSubmitting}
-              className="py-2.5 px-4 bg-bg-surface hover:bg-bg-hover text-text-secondary border border-border rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 bg-bg-surface hover:bg-bg-hover text-text-secondary border border-border rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Cancel
             </button>
@@ -225,12 +220,11 @@ export function AdminSwitchModal({
               type="submit"
               id="btnVerifyElevation"
               disabled={isSubmitting}
-              className="flex items-center justify-center gap-2 py-2.5 px-4 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               <span>
                 {isSubmitting ? "Verifying & Accessing..." : "Verify & Access Admin Portal"}
               </span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </form>
