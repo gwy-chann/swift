@@ -31,7 +31,6 @@ export function GlobalMarkupCard({
   const [aftermarketInput, setAftermarketInput] = useState<string>(
     initialRules?.aftermarketMarkup?.toString() ?? "40"
   );
-  const [reasonInput, setReasonInput] = useState<string>("");
 
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
@@ -87,7 +86,6 @@ export function GlobalMarkupCard({
         retailMarkup: parsedRetail,
         wholesaleMarkup: parsedWholesale,
         aftermarketMarkup: parsedAftermarket,
-        reason: reasonInput.trim() || undefined,
         userName: "Admin Manager"
       });
 
@@ -96,7 +94,6 @@ export function GlobalMarkupCard({
         setRetailInput(res.data.retailMarkup.toString());
         setWholesaleInput(res.data.wholesaleMarkup.toString());
         setAftermarketInput(res.data.aftermarketMarkup.toString());
-        setReasonInput("");
         onRulesUpdated?.(res.data);
         setTimeout(() => setSaveSuccess(false), 3500);
       } else {
@@ -299,17 +296,7 @@ export function GlobalMarkupCard({
         </div>
 
         {/* Action Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-          <div className="w-full sm:w-auto">
-            <input
-              type="text"
-              value={reasonInput}
-              onChange={(e) => setReasonInput(e.target.value)}
-              placeholder="Optional audit reason (e.g., Supplier rate adjustment)..."
-              className="w-full sm:w-80 px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
-            />
-          </div>
-
+        <div className="flex justify-end pt-1">
           <button
             type="submit"
             disabled={isSaving}
