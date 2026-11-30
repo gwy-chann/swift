@@ -7,7 +7,6 @@ import {
   Sparkles,
   AlertCircle,
   CheckCircle2,
-  Package,
   SlidersHorizontal,
   Info
 } from 'lucide-react';
@@ -585,25 +584,25 @@ function ProductEditForm({
       </div>
 
       {/* Modal Actions Footer */}
-      <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+      <div className="pt-4 border-t border-border grid grid-cols-2 gap-3 w-full">
         <button
           type="button"
           onClick={onClose}
           disabled={isSubmitting}
-          className="px-4 py-2 text-xs font-semibold rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary transition-colors cursor-pointer"
+          className="w-full py-2.5 px-4 text-xs font-semibold rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary transition-colors cursor-pointer text-center disabled:opacity-50"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="px-5 py-2 text-xs font-bold rounded-lg bg-primary hover:bg-primary-hover text-text-light transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-2"
+          className="w-full py-2.5 px-4 text-xs font-bold rounded-lg bg-primary hover:bg-primary-hover text-text-light transition-all shadow-md cursor-pointer disabled:opacity-50 text-center"
         >
           {isSubmitting ? (
-            <>
+            <span className="flex items-center justify-center gap-2">
               <div className="w-3.5 h-3.5 border-2 border-text-light/30 border-t-text-light rounded-full animate-spin" />
               <span>Saving Changes...</span>
-            </>
+            </span>
           ) : (
             <span>Save Changes</span>
           )}
@@ -647,24 +646,19 @@ export function ProductEditModal({
       <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-xl border border-border bg-bg-card shadow-2xl overflow-hidden animate-scaleUp">
         {/* Modal Header */}
         <div className="px-6 py-4.5 border-b border-border bg-bg-surface/50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <Package className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="edit-product-modal-title"
-                className="text-base sm:text-lg font-bold text-text-primary flex items-center gap-2"
-              >
-                <span>Edit Product Details</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-bg-muted border border-border text-text-secondary">
-                  {product.sku}
-                </span>
-              </h2>
-              <p className="text-xs text-text-muted mt-0.5">
-                Update catalog metadata, fitment, supplier cost, and retail pricing.
-              </p>
-            </div>
+          <div>
+            <h2
+              id="edit-product-modal-title"
+              className="text-base sm:text-lg font-bold text-text-primary flex items-center gap-2"
+            >
+              <span>Edit Product Details</span>
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-bg-muted border border-border text-text-secondary">
+                {product.sku}
+              </span>
+            </h2>
+            <p className="text-xs text-text-muted mt-0.5">
+              Update catalog metadata, fitment, supplier cost, and retail pricing.
+            </p>
           </div>
         </div>
 

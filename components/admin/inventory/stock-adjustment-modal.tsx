@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  SlidersHorizontal,
   PlusCircle,
   MinusCircle,
   AlertTriangle,
@@ -122,18 +121,13 @@ export function StockAdjustmentModal({
       <div className="relative w-full max-w-lg rounded-xl border border-border bg-bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-surface">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary-light text-primary border border-primary/20">
-              <SlidersHorizontal className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="stock-adjustment-title" className="text-base font-bold text-text-primary">
-                Stock Adjustment
-              </h3>
-              <p className="text-xs text-text-muted">
-                Audit and reconcile inventory counts with reason tracking
-              </p>
-            </div>
+          <div>
+            <h3 id="stock-adjustment-title" className="text-base font-bold text-text-primary">
+              Stock Adjustment
+            </h3>
+            <p className="text-xs text-text-muted mt-0.5">
+              Audit and reconcile inventory counts with reason tracking
+            </p>
           </div>
         </div>
 
@@ -297,19 +291,19 @@ export function StockAdjustmentModal({
             )}
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border w-full">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-4 py-2.5 text-xs font-bold rounded-lg bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 text-xs font-bold rounded-lg bg-bg-muted hover:bg-bg-hover text-text-secondary border border-border-subtle transition-colors cursor-pointer disabled:opacity-50 text-center"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={validQty <= 0 || product.stock + delta < 0 || isSubmitting}
-                className="px-5 py-2.5 text-xs font-bold rounded-lg bg-primary hover:bg-primary-hover text-text-light transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                className="w-full py-2.5 px-4 text-xs font-bold rounded-lg bg-primary hover:bg-primary-hover text-text-light transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed text-center"
               >
                 {isSubmitting ? 'Processing...' : 'Confirm Adjustment'}
               </button>
