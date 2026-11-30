@@ -62,6 +62,7 @@ export function AttendanceLedgerTable({
               <th scope="col" className="py-3 px-4">Time In</th>
               <th scope="col" className="py-3 px-4">Time Out</th>
               <th scope="col" className="py-3 px-4">Duration</th>
+              <th scope="col" className="py-3 px-4">Break Duration</th>
               <th scope="col" className="py-3 px-4">Terminal</th>
               <th scope="col" className="py-3 px-4 text-center">Status</th>
             </tr>
@@ -141,6 +142,24 @@ export function AttendanceLedgerTable({
                         </span>
                       )}
                     </div>
+                  </td>
+
+                  {/* Break Duration (SIAA-122) */}
+                  <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
+                    {isOnBreak ? (
+                      <div className="flex items-center gap-1.5 text-accent font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                        <span>{shift.breakDuration || '00h 00m'}</span>
+                      </div>
+                    ) : (shift.breakDurationSeconds && shift.breakDurationSeconds > 0) || (shift.breakDuration && shift.breakDuration !== '—') ? (
+                      <span className="text-text-primary font-medium">
+                        {shift.breakDuration}
+                      </span>
+                    ) : (
+                      <span className="text-text-muted">
+                        {shift.breakDuration || '—'}
+                      </span>
+                    )}
                   </td>
 
                   {/* Terminal Station */}

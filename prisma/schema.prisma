@@ -255,6 +255,7 @@ model StaffShift {
   clockIn         DateTime  @default(now()) @map("clock_in") @db.Timestamptz(6)
   clockOut        DateTime? @map("clock_out") @db.Timestamptz(6)
   durationSeconds Int?      @default(0) @map("duration_seconds")
+  breakDurationSeconds Int? @default(0) @map("break_duration_seconds")
   status          String    @default("on_shift")
   notes           String?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatSecondsToDuration,
+  formatBreakDuration,
+  computeElapsedBreakSeconds,
   computeElapsedShiftSeconds,
   formatShiftDate,
   formatWallClockTime,
@@ -27,6 +29,44 @@ describe('attendance-utils', () => {
       assert.equal(formatSecondsToDuration(undefined), '00h 00m');
       assert.equal(formatSecondsToDuration(-100), '00h 00m');
       assert.equal(formatSecondsToDuration(NaN), '00h 00m');
+    });
+  });
+
+  describe('formatBreakDuration (SIAA-122)', () => {
+    it('formats completed break durations into "HHh MMm" (Scenario 2)', () => {
+      assert.equal(formatBreakDuration(2700), '00h 45m');
+      assert.equal(formatBreakDuration(3600), '01h 00m');
+      assert.equal(formatBreakDuration(900), '00h 15m');
+      assert.equal(formatBreakDuration(5400), '01h 30m');
+    });
+
+    it('returns placeholder "—" for shifts with zero or null breaks when not on break (Scenario 3)', () => {
+      assert.equal(formatBreakDuration(0), '—');
+      assert.equal(formatBreakDuration(null), '—');
+      assert.equal(formatBreakDuration(undefined), '—');
+      assert.equal(formatBreakDuration(-50), '—');
+      assert.equal(formatBreakDuration(NaN), '—');
+    });
+
+    it('returns active duration formatted when actively on break (Scenario 4)', () => {
+      assert.equal(formatBreakDuration(0, true), '00h 00m');
+      assert.equal(formatBreakDuration(null, true), '00h 00m');
+      assert.equal(formatBreakDuration(900, true), '00h 15m');
+      assert.equal(formatBreakDuration(2700, true), '00h 45m');
+    });
+  });
+
+  describe('computeElapsedBreakSeconds (SIAA-122)', () => {
+    it('returns accumulated break seconds when no active break timestamp is provided', () => {
+      assert.equal(computeElapsedBreakSeconds(1800, null), 1800);
+      assert.equal(computeElapsedBreakSeconds(0, undefined), 0);
+    });
+
+    it('computes ongoing break time added to previously accumulated breaks', () => {
+      const breakStart = '2026-10-25T12:00:00.000Z';
+      const refNow = new Date('2026-10-25T12:15:00.000Z').getTime(); // 15 mins = 900s
+      const total = computeElapsedBreakSeconds(600, breakStart, refNow); // 600s + 900s = 1500s
+      assert.equal(total, 1500);
     });
   });
 
@@ -123,6 +163,8 @@ describe('attendance-utils', () => {
         clockOutIso: null,
         duration: '04h 00m',
         durationSeconds: 14400,
+        breakDuration: '00h 15m',
+        breakDurationSeconds: 900,
         status: 'on_shift',
         statusLabel: 'On Shift',
         isExtendedShift: false,
@@ -141,6 +183,8 @@ describe('attendance-utils', () => {
         clockOutIso: null,
         duration: '03h 30m',
         durationSeconds: 12600,
+        breakDuration: '00h 45m',
+        breakDurationSeconds: 2700,
         status: 'break',
         statusLabel: 'Break',
         isExtendedShift: false,
@@ -159,6 +203,8 @@ describe('attendance-utils', () => {
         clockOutIso: '2026-10-24T15:00:00.000Z',
         duration: '08h 00m',
         durationSeconds: 28800,
+        breakDuration: '—',
+        breakDurationSeconds: 0,
         status: 'completed',
         statusLabel: 'Completed',
         isExtendedShift: false,

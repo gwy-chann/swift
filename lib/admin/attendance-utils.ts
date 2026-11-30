@@ -19,6 +19,47 @@ export function formatSecondsToDuration(seconds: number | null | undefined): str
 }
 
 /**
+ * Formats break duration in seconds for attendance ledger display (SIAA-122).
+ * Returns formatted "HHh MMm" (e.g. "00h 45m").
+ * For shifts with zero or null breaks when not actively on break, returns placeholder "—".
+ * When actively on break (isOnBreak = true), returns formatted duration (e.g. "00h 00m" minimum).
+ */
+export function formatBreakDuration(
+  seconds: number | null | undefined,
+  isOnBreak: boolean = false
+): string {
+  if (isOnBreak) {
+    if (seconds === null || seconds === undefined || seconds <= 0 || Number.isNaN(seconds)) {
+      return '00h 00m';
+    }
+    return formatSecondsToDuration(seconds);
+  }
+
+  if (seconds === null || seconds === undefined || seconds <= 0 || Number.isNaN(seconds)) {
+    return '—';
+  }
+
+  return formatSecondsToDuration(seconds);
+}
+
+/**
+ * Computes elapsed break seconds, taking into account previously completed break duration
+ * plus any active in-progress break since the latest break_start timestamp (SIAA-122).
+ */
+export function computeElapsedBreakSeconds(
+  accumulatedBreakSeconds: number = 0,
+  lastBreakStartIso?: string | null,
+  referenceNowMs: number = Date.now()
+): number {
+  const safeAccumulated = Math.max(0, accumulatedBreakSeconds || 0);
+  if (!lastBreakStartIso) return safeAccumulated;
+  const startMs = new Date(lastBreakStartIso).getTime();
+  if (Number.isNaN(startMs)) return safeAccumulated;
+  const elapsedMs = Math.max(0, referenceNowMs - startMs);
+  return safeAccumulated + Math.floor(elapsedMs / 1000);
+}
+
+/**
  * Computes elapsed seconds between clockIn and clockOut (or current time if open).
  * Safely handles midnight crossing via absolute epoch millisecond math.
  */

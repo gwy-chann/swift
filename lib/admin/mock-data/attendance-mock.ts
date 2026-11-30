@@ -32,12 +32,14 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: null,
     duration: '06h 45m',
     durationSeconds: 24300,
+    breakDuration: '00h 15m',
+    breakDurationSeconds: 900,
     status: 'on_shift',
     statusLabel: 'On Shift',
     isExtendedShift: false,
     notes: 'Morning shift opening register',
   },
-  // 2. Today On Break (Mechanic)
+  // 2. Today On Break (Mechanic) - Active Break Highlight
   {
     id: 'shift-mock-002',
     profileId: '00000000-0000-0000-0000-000000000003',
@@ -52,12 +54,14 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: null,
     duration: '04h 15m',
     durationSeconds: 15300,
+    breakDuration: '00h 45m',
+    breakDurationSeconds: 2700,
     status: 'break',
     statusLabel: 'Break',
     isExtendedShift: false,
     notes: '30-minute lunch interval',
   },
-  // 3. Today Completed Shift (Inventory Clerk)
+  // 3. Today Completed Shift (Inventory Clerk) - Completed with Break
   {
     id: 'shift-mock-003',
     profileId: '00000000-0000-0000-0000-000000000004',
@@ -72,12 +76,14 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(0, '14:30'),
     duration: '08h 30m',
     durationSeconds: 30600,
+    breakDuration: '01h 00m',
+    breakDurationSeconds: 3600,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
     notes: 'Early morning stock intake verified',
   },
-  // 4. Yesterday Completed (Sales Associate)
+  // 4. Yesterday Completed (Sales Associate) - Completed without Breaks (Placeholder "—")
   {
     id: 'shift-mock-004',
     profileId: '00000000-0000-0000-0000-000000000005',
@@ -92,6 +98,8 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(1, '18:00'),
     duration: '09h 00m',
     durationSeconds: 32400,
+    breakDuration: '—',
+    breakDurationSeconds: 0,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
@@ -112,6 +120,8 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(1, '17:00'),
     duration: '09h 00m',
     durationSeconds: 32400,
+    breakDuration: '00h 30m',
+    breakDurationSeconds: 1800,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
@@ -132,12 +142,14 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(2, '17:15'),
     duration: '09h 00m',
     durationSeconds: 32400,
+    breakDuration: '00h 45m',
+    breakDurationSeconds: 2700,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
     notes: 'Brake overhaul and chain sprocket replacement',
   },
-  // 7. 3 Days Ago Completed (Inventory Clerk)
+  // 7. 3 Days Ago Completed (Inventory Clerk) - Completed without Breaks (Placeholder "—")
   {
     id: 'shift-mock-007',
     profileId: '00000000-0000-0000-0000-000000000004',
@@ -152,6 +164,8 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(3, '16:00'),
     duration: '08h 30m',
     durationSeconds: 30600,
+    breakDuration: '—',
+    breakDurationSeconds: 0,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
@@ -172,6 +186,8 @@ export const MOCK_ADMIN_SHIFTS: AdminStaffShift[] = [
     clockOutIso: getRelativeDate(3, '06:00'),
     duration: '08h 00m',
     durationSeconds: 28800,
+    breakDuration: '00h 30m',
+    breakDurationSeconds: 1800,
     status: 'completed',
     statusLabel: 'Completed',
     isExtendedShift: false,
