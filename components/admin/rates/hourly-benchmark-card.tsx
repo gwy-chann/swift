@@ -3,12 +3,9 @@
 import React, { useState, useMemo } from "react";
 import {
   Clock,
-  Calculator,
-  Save,
   CheckCircle2,
   Sparkles,
-  HelpCircle,
-  Timer
+  HelpCircle
 } from "lucide-react";
 import { updatePricingRulesAction } from "@/lib/admin/pricing-actions";
 import { calculateProRatedLaborCharge } from "@/lib/admin/pricing-utils";
@@ -100,30 +97,20 @@ export function HourlyBenchmarkCard({
         </>
       );
     }
-    return (
-      <>
-        <Save className="w-3.5 h-3.5" />
-        <span>Save Benchmark</span>
-      </>
-    );
+    return <span>Save Benchmark</span>;
   };
 
   return (
     <div className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
       {/* Panel Card Header */}
       <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center">
-            <Calculator className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-text-primary">
-              Standard Hourly Labor Rate Benchmark & Dynamic Bay Estimator
-            </h3>
-            <p className="text-xs text-text-secondary">
-              Shop baseline rate for unlisted diagnostic jobs and dynamic time-pro-rated bay estimations.
-            </p>
-          </div>
+        <div>
+          <h3 className="text-sm font-bold text-text-primary">
+            Standard Hourly Labor Rate Benchmark & Dynamic Bay Estimator
+          </h3>
+          <p className="text-xs text-text-secondary">
+            Shop baseline rate for unlisted diagnostic jobs and dynamic time-pro-rated bay estimations.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -186,10 +173,9 @@ export function HourlyBenchmarkCard({
         {/* Right Column: Dynamic Pro-Rated Bay Estimator */}
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-text-primary">
-              <Timer className="w-4 h-4 text-primary" />
-              <span>Dynamic Technician Bay Duration Estimator</span>
-            </div>
+            <span className="text-xs font-bold text-text-primary">
+              Dynamic Technician Bay Duration Estimator
+            </span>
             <span className="text-[11px] font-mono text-text-secondary">
               Selected: {selectedMinutes} mins ({durationHours} hrs)
             </span>

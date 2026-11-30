@@ -3,10 +3,8 @@
 import React, { useState } from "react";
 import {
   Percent,
-  Save,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   TrendingUp,
   Tag,
   ShieldCheck,
@@ -111,21 +109,16 @@ export function GlobalMarkupCard({
     <div className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
       {/* Header */}
       <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-bg-surface/50">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-primary-light flex items-center justify-center text-primary border border-primary-border">
-            <Percent className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
-              Global Parts Markup Rules
-              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-success-light text-success border border-success/20">
-                Live Broadcast
-              </span>
-            </h3>
-            <p className="text-xs text-text-secondary">
-              Centralized margin baseline for retail, wholesale, and racing aftermarket parts.
-            </p>
-          </div>
+        <div>
+          <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
+            Global Parts Markup Rules
+            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-success-light text-success border border-success/20">
+              Live Broadcast
+            </span>
+          </h3>
+          <p className="text-xs text-text-secondary">
+            Centralized margin baseline for retail, wholesale, and racing aftermarket parts.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -260,8 +253,7 @@ export function GlobalMarkupCard({
         {/* Live Simulation Preview Cards */}
         <div className="p-3.5 bg-bg-card border border-border rounded-xl">
           <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-              <HelpCircle className="w-3.5 h-3.5 text-primary" />
+            <span className="text-xs font-bold text-text-primary">
               Live Price Formula Simulation (Sample ₱1,000.00 Base Cost)
             </span>
             <span className="text-[11px] text-text-muted">
@@ -325,10 +317,7 @@ export function GlobalMarkupCard({
                 <span>Saving Markup Rules...</span>
               </>
             ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>Save Markup Rules</span>
-              </>
+              <span>Save Markup Rules</span>
             )}
           </button>
         </div>
