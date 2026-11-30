@@ -2,19 +2,30 @@
 
 import React, { useState, useEffect, useTransition, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { SearchX, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import { SearchX, AlertCircle, AlertTriangle, Smartphone } from 'lucide-react';
 import { lookupProductPriceAction } from '@/lib/staff/actions';
 import type { ProductPriceCheckResult } from '@/lib/staff/types';
 import { PriceScanCard } from '@/components/staff/pricecheck/price-scan-card';
 import { MarginSimulator } from '@/components/staff/pricecheck/margin-simulator';
 import { PriceScheduleTable } from '@/components/staff/pricecheck/price-schedule-table';
+import { ActiveShiftGuardModal } from '@/components/pos/active-shift-guard-modal';
+import { ScannerPairingModal } from '@/components/pos/scanner-pairing-modal';
+import { usePosScannerChannel } from '@/lib/hooks/use-pos-scanner-channel';
+import {
+  createScannerSessionInfo,
+  getScannerButtonClass,
+  getScannerButtonLabel,
+  type ScannerSessionInfo,
+} from '@/lib/pos/scanner-session';
 import { usePunchStore } from '@/lib/store/punch-store';
 import { getRolePrimaryRoute } from '@/lib/staff/navigation';
 
 export default function StaffPriceCheckPage() {
   const router = useRouter();
-  const { currentStaffRole, currentPermissions } = usePunchStore();
+  const { isShiftActive, shiftStatus, currentStaff, currentStaffRole, currentPermissions } = usePunchStore();
   const isAdmin = currentStaffRole?.toLowerCase() === 'admin' || Boolean(currentPermissions?.can_manage_pricing);
+  const isTimedIn = Boolean(isAdmin || (isShiftActive && shiftStatus === 'on_shift'));
   const isUnauthorizedRole = Boolean(
     currentStaffRole && currentStaffRole !== 'inventory_clerk' && currentStaffRole !== 'admin'
   );
@@ -37,31 +48,81 @@ export default function StaffPriceCheckPage() {
   const [lookupResult, setLookupResult] = useState<ProductPriceCheckResult | null>(null);
   const [isSearching, startTransition] = useTransition();
 
-  const executeLookup = useCallback((searchQuery: string) => {
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
-      setLookupResult(null);
-      return;
-    }
+  // Shift guard & Scanner pairing state (SIAA-118)
+  const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
+  const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
+  const [scannerSession, setScannerSession] = useState<ScannerSessionInfo | null>(null);
 
-    startTransition(async () => {
-      try {
-        const res = await lookupProductPriceAction(trimmed);
-        setLookupResult(res);
-      } catch {
-        setLookupResult({
-          success: false,
-          code: 'DATABASE_ERROR',
-          error: 'Unable to query product price at this time.',
-        });
-      }
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setScannerSession((prev) => prev || createScannerSessionInfo('INV-01'));
     });
   }, []);
 
-  // Debounced lookup on typing (100ms)
+  const handleRegenerateSession = useCallback(() => {
+    const newSession = createScannerSessionInfo('INV-01');
+    setScannerSession(newSession);
+  }, []);
+
+  const handleOpenPairingModal = useCallback(() => {
+    if (!isTimedIn) {
+      setIsShiftGuardModalOpen(true);
+      return;
+    }
+    setIsPairingModalOpen(true);
+  }, [isTimedIn]);
+
+  const executeLookup = useCallback(
+    (searchQuery: string) => {
+      const trimmed = searchQuery.trim();
+      if (!trimmed) {
+        setLookupResult(null);
+        return;
+      }
+
+      if (!isTimedIn) {
+        setIsShiftGuardModalOpen(true);
+        return;
+      }
+
+      startTransition(async () => {
+        try {
+          const res = await lookupProductPriceAction(trimmed);
+          setLookupResult(res);
+        } catch {
+          setLookupResult({
+            success: false,
+            code: 'DATABASE_ERROR',
+            error: 'Unable to query product price at this time.',
+          });
+        }
+      });
+    },
+    [isTimedIn]
+  );
+
+  // Companion Phone Scanner Channel (SIAA-118)
+  const { connectionState: scannerConnectionState, telemetry: scannerTelemetry } = usePosScannerChannel({
+    sessionKey: scannerSession?.sessionKey,
+    terminalId: 'INV-01',
+    onBarcodeScanned: (code) => {
+      if (!isTimedIn) {
+        setIsShiftGuardModalOpen(true);
+        return;
+      }
+      setQuery(code);
+      executeLookup(code);
+    },
+  });
+
+  // Debounced lookup on typing (100ms) only when timed in
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
+      return;
+    }
+
+    if (!isTimedIn) {
       return;
     }
 
@@ -70,12 +131,16 @@ export default function StaffPriceCheckPage() {
     }, 100);
 
     return () => clearTimeout(timer);
-  }, [query, executeLookup]);
+  }, [query, isTimedIn, executeLookup]);
 
   // Immediate lookup on Enter keypress (hardware barcode scanner carriage return)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (!isTimedIn) {
+        setIsShiftGuardModalOpen(true);
+        return;
+      }
       executeLookup(query);
     }
   };
@@ -111,6 +176,58 @@ export default function StaffPriceCheckPage() {
       id="view-staff-pricecheck"
       className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-200"
     >
+      {/* Off-Shift Attendance Guard Banner (SIAA-118) */}
+      {!isTimedIn && (
+        <div className="p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shrink-0 print:hidden animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
+            <span>
+              <strong>Shift Inactive:</strong> You are currently timed out. You must <strong>time in</strong> on the Punch Clock before pairing a phone scanner or checking item prices.
+            </span>
+          </div>
+          <Link
+            href="/staff/clock"
+            className="px-3 py-1.5 rounded-lg bg-bg-surface hover:bg-danger hover:text-white text-danger border border-danger/30 font-semibold text-xs shadow-xs transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            Go to Punch Clock
+          </Link>
+        </div>
+      )}
+
+      {/* Stockroom Price Checker Top Action Bar (SIAA-118) */}
+      <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-bg-surface border border-border shrink-0 print:hidden shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-bold text-text-primary tracking-wide">
+            Stockroom Price Checker
+          </span>
+          <span className="text-2xs px-2 py-0.5 rounded bg-bg-base text-text-muted font-mono border border-border">
+            Terminal INV-01
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Pair Phone Scanner Action Button */}
+          {isTimedIn && (
+            <button
+              type="button"
+              onClick={handleOpenPairingModal}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${getScannerButtonClass(
+                scannerConnectionState
+              )}`}
+              aria-label="Pair Phone Barcode Scanner"
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {getScannerButtonLabel(
+                  scannerConnectionState,
+                  scannerTelemetry.lastPingLatencyMs
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* 1. Barcode & SKU Lookup Scanner Box (mockup/staff.html lines 226-238) */}
       <div className="p-6 bg-bg-surface border border-border rounded-xl shadow-xs">
         {/* Input Bar with Instant Buttons */}
@@ -141,7 +258,13 @@ export default function StaffPriceCheckPage() {
           </div>
           <button
             type="button"
-            onClick={() => executeLookup(query)}
+            onClick={() => {
+              if (!isTimedIn) {
+                setIsShiftGuardModalOpen(true);
+                return;
+              }
+              executeLookup(query);
+            }}
             className="px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-colors cursor-pointer shrink-0 shadow-xs"
           >
             Check Price
@@ -191,9 +314,39 @@ export default function StaffPriceCheckPage() {
       <PriceScheduleTable
         onSelectSku={(sku) => {
           setQuery(sku);
+          if (!isTimedIn) {
+            setIsShiftGuardModalOpen(true);
+            return;
+          }
           executeLookup(sku);
         }}
         activeSku={matchedProduct?.sku}
+      />
+
+      {/* Active Shift Guard Modal (SIAA-118) */}
+      <ActiveShiftGuardModal
+        isOpen={isShiftGuardModalOpen}
+        shiftStatus={shiftStatus}
+        currentStaff={currentStaff}
+        title={shiftStatus === 'break' ? 'Shift Currently on Break' : 'Active Shift Required to Check Prices'}
+        subtitle="Stockroom Attendance & Inventory Verification Guard"
+        description={
+          shiftStatus === 'break'
+            ? 'Your shift is currently paused on break. Resume your shift on the Punch Clock before performing barcode or item price lookups.'
+            : 'You must time in on the Punch Clock before verifying product prices or pairing a mobile barcode scanner. Stockroom operations require an active, accountable shift.'
+        }
+        requirementNotice="Shift Time-In Requirement: Barcode price checks and inventory shelf verifications cannot be performed without an active shift. Navigate to the Punch Clock to record your shift punch."
+        onClose={() => setIsShiftGuardModalOpen(false)}
+      />
+
+      {/* Scanner Pairing Modal (SIAA-118) */}
+      <ScannerPairingModal
+        isOpen={isPairingModalOpen}
+        onClose={() => setIsPairingModalOpen(false)}
+        sessionInfo={scannerSession}
+        onRegenerateSession={handleRegenerateSession}
+        connectionState={scannerConnectionState}
+        telemetry={scannerTelemetry}
       />
     </div>
   );

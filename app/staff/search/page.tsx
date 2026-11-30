@@ -1,14 +1,22 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { PackageSearch, Search, MapPin, AlertCircle, AlertTriangle, X, SlidersHorizontal, Lock, Clock } from "lucide-react";
+import { PackageSearch, Search, MapPin, AlertCircle, AlertTriangle, X, SlidersHorizontal, Lock, Clock, Smartphone } from "lucide-react";
 import { useInventoryStore } from "@/lib/store/inventory-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 import { getProductsAction, adjustProductStockAction } from "@/lib/admin/product-actions";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { StockAdjustmentModal } from "@/components/admin/inventory/stock-adjustment-modal";
 import { ActiveShiftGuardModal } from "@/components/pos/active-shift-guard-modal";
+import { ScannerPairingModal } from "@/components/pos/scanner-pairing-modal";
+import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
+import {
+  createScannerSessionInfo,
+  getScannerButtonClass,
+  getScannerButtonLabel,
+  type ScannerSessionInfo,
+} from "@/lib/pos/scanner-session";
 import type { Product } from "@/lib/types/product";
 import type { AdjustmentType } from "@/lib/inventory/stock-adjustment";
 import { TablePagination, usePagination } from "@/components/common/table-pagination";
@@ -93,6 +101,42 @@ export default function StaffSearchPage() {
     type: "success" | "error" | "warning";
     text: string;
   } | null>(null);
+
+  // Shift guard & Scanner pairing state (SIAA-118)
+  const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
+  const [scannerSession, setScannerSession] = useState<ScannerSessionInfo | null>(null);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setScannerSession((prev) => prev || createScannerSessionInfo("INV-01"));
+    });
+  }, []);
+
+  const handleRegenerateSession = useCallback(() => {
+    const newSession = createScannerSessionInfo("INV-01");
+    setScannerSession(newSession);
+  }, []);
+
+  const handleOpenPairingModal = () => {
+    if (!isTimedIn) {
+      setIsShiftGuardModalOpen(true);
+      return;
+    }
+    setIsPairingModalOpen(true);
+  };
+
+  // Companion Phone Scanner Channel (SIAA-118)
+  const { connectionState: scannerConnectionState, telemetry: scannerTelemetry } = usePosScannerChannel({
+    sessionKey: scannerSession?.sessionKey,
+    terminalId: "INV-01",
+    onBarcodeScanned: (code) => {
+      if (!isTimedIn) {
+        setIsShiftGuardModalOpen(true);
+        return;
+      }
+      setSearchTerm(code);
+    },
+  });
 
   // Read stored redirect toast after mount to preserve SSR hydration match
   useEffect(() => {
@@ -295,11 +339,11 @@ export default function StaffSearchPage() {
 
       {/* Off-Shift Attendance Guard Banner */}
       {!isTimedIn && !isRestrictedRole && (
-        <div className="p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="p-3 sm:px-4 bg-danger-light border border-danger/30 text-danger rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shrink-0 print:hidden animate-in fade-in">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
             <span>
-              <strong>Shift Inactive:</strong> You are currently timed out. You must <strong>time in</strong> on the Punch Clock before adjusting stock.
+              <strong>Shift Inactive:</strong> You are currently timed out. You must <strong>time in</strong> on the Punch Clock before pairing a phone scanner or adjusting stock.
             </span>
           </div>
           <Link
@@ -310,6 +354,40 @@ export default function StaffSearchPage() {
           </Link>
         </div>
       )}
+
+      {/* Stockroom Parts Catalog Top Action Bar (SIAA-118) */}
+      <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-bg-surface border border-border shrink-0 print:hidden shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-bold text-text-primary tracking-wide">
+            Stockroom Parts Catalog
+          </span>
+          <span className="text-2xs px-2 py-0.5 rounded bg-bg-base text-text-muted font-mono border border-border">
+            Terminal INV-01
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Pair Phone Scanner Action Button */}
+          {isTimedIn && !isRestrictedRole && (
+            <button
+              type="button"
+              onClick={handleOpenPairingModal}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${getScannerButtonClass(
+                scannerConnectionState
+              )}`}
+              aria-label="Pair Phone Barcode Scanner"
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {getScannerButtonLabel(
+                  scannerConnectionState,
+                  scannerTelemetry.lastPingLatencyMs
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Search & Filter Bar */}
       <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs flex flex-col sm:flex-row items-center gap-3">
@@ -476,6 +554,16 @@ export default function StaffSearchPage() {
           setIsShiftGuardModalOpen(false);
           setSelectedProduct(null);
         }}
+      />
+
+      {/* Scanner Pairing Modal (SIAA-118) */}
+      <ScannerPairingModal
+        isOpen={isPairingModalOpen}
+        onClose={() => setIsPairingModalOpen(false)}
+        sessionInfo={scannerSession}
+        onRegenerateSession={handleRegenerateSession}
+        connectionState={scannerConnectionState}
+        telemetry={scannerTelemetry}
       />
     </div>
   );
