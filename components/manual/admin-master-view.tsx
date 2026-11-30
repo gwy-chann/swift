@@ -156,6 +156,8 @@ export function AdminMasterView() {
         key={activeTab}
         data={getActiveData()}
         tabs={tabsNavigation}
+        showTitleBlock={false}
+        showOnboarding={false}
       />
     </div>
   );
