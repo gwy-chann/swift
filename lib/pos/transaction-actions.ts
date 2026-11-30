@@ -2,6 +2,7 @@
 
 import { getPrismaClient } from '../prisma.ts';
 import type { DbTransaction, ThermalReceiptData } from '../types/transaction.ts';
+import { calculateVatBreakdown } from './cash-tender.ts';
 import { mapDbTransactionToThermalReceipt } from './contracts.ts';
 import { MOCK_TRANSACTIONS } from './mock-transactions.ts';
 
@@ -32,6 +33,9 @@ interface SupabaseTransactionRow {
   cash_tendered: number | string;
   change_due: number | string;
   payment_method: string;
+  vatable_sales?: number | string | null;
+  vat_amount?: number | string | null;
+  tax_exempt_sales?: number | string | null;
   created_at: string;
   items?: SupabaseTransactionItemRow[];
 }
@@ -63,6 +67,9 @@ interface PrismaTransactionRecord {
   cashTendered: { toString(): string } | number;
   changeDue: { toString(): string } | number;
   paymentMethod: string;
+  vatableSales?: { toString(): string } | number | null;
+  vatAmount?: { toString(): string } | number | null;
+  taxExemptSales?: { toString(): string } | number | null;
   createdAt: Date;
   items?: PrismaTransactionItemRecord[];
 }
@@ -99,34 +106,54 @@ export async function getTransactionsAction(
 
     if (!error && data) {
       const rows = data as unknown as SupabaseTransactionRow[];
-      return rows.map((t) => ({
-        id: t.id,
-        receipt_number: t.receipt_number,
-        cashier_id: t.cashier_id,
-        cashier_name: t.cashier_name,
-        pricing_mode: t.pricing_mode,
-        subtotal: Number(t.subtotal),
-        discount_type: t.discount_type,
-        discount_rate: Number(t.discount_rate),
-        discount_amount: Number(t.discount_amount),
-        total_due: Number(t.total_due),
-        cash_tendered: Number(t.cash_tendered),
-        change_due: Number(t.change_due),
-        payment_method: t.payment_method,
-        created_at: t.created_at,
-        items: (t.items || []).map((i) => ({
-          id: i.id,
-          transaction_id: i.transaction_id,
-          item_type: i.item_type,
-          item_sku_or_code: i.item_sku_or_code,
-          item_name: i.item_name,
-          unit_price: Number(i.unit_price),
-          quantity: Number(i.quantity),
-          subtotal: Number(i.subtotal),
-          bay: i.bay,
-          shelf_location: i.shelf_location,
-        })),
-      }));
+      return rows.map((t) => {
+        const totalDue = Number(t.total_due);
+        const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
+        const vatableSales =
+          t.vatable_sales !== undefined && t.vatable_sales !== null
+            ? Number(t.vatable_sales)
+            : vatFallback.vatableSales;
+        const vatAmount =
+          t.vat_amount !== undefined && t.vat_amount !== null
+            ? Number(t.vat_amount)
+            : vatFallback.vatAmount;
+        const taxExemptSales =
+          t.tax_exempt_sales !== undefined && t.tax_exempt_sales !== null
+            ? Number(t.tax_exempt_sales)
+            : vatFallback.taxExemptSales;
+
+        return {
+          id: t.id,
+          receipt_number: t.receipt_number,
+          cashier_id: t.cashier_id,
+          cashier_name: t.cashier_name,
+          pricing_mode: t.pricing_mode,
+          subtotal: Number(t.subtotal),
+          discount_type: t.discount_type,
+          discount_rate: Number(t.discount_rate),
+          discount_amount: Number(t.discount_amount),
+          total_due: totalDue,
+          cash_tendered: Number(t.cash_tendered),
+          change_due: Number(t.change_due),
+          payment_method: t.payment_method,
+          vatable_sales: vatableSales,
+          vat_amount: vatAmount,
+          tax_exempt_sales: taxExemptSales,
+          created_at: t.created_at,
+          items: (t.items || []).map((i) => ({
+            id: i.id,
+            transaction_id: i.transaction_id,
+            item_type: i.item_type,
+            item_sku_or_code: i.item_sku_or_code,
+            item_name: i.item_name,
+            unit_price: Number(i.unit_price),
+            quantity: Number(i.quantity),
+            subtotal: Number(i.subtotal),
+            bay: i.bay,
+            shelf_location: i.shelf_location,
+          })),
+        };
+      });
     }
   } catch (error) {
     console.warn(
@@ -169,34 +196,54 @@ export async function getTransactionsAction(
       });
 
       if (records) {
-        return records.map((t) => ({
-          id: t.id,
-          receipt_number: t.receiptNumber,
-          cashier_id: t.cashierId,
-          cashier_name: t.cashierName,
-          pricing_mode: t.pricingMode as 'retail' | 'wholesale',
-          subtotal: Number(t.subtotal),
-          discount_type: t.discountType,
-          discount_rate: Number(t.discountRate),
-          discount_amount: Number(t.discountAmount),
-          total_due: Number(t.totalDue),
-          cash_tendered: Number(t.cashTendered),
-          change_due: Number(t.changeDue),
-          payment_method: t.paymentMethod,
-          created_at: t.createdAt?.toISOString?.() || String(t.createdAt),
-          items: (t.items || []).map((i) => ({
-            id: i.id,
-            transaction_id: i.transactionId,
-            item_type: i.itemType as 'part' | 'service',
-            item_sku_or_code: i.itemSkuOrCode,
-            item_name: i.itemName,
-            unit_price: Number(i.unitPrice),
-            quantity: Number(i.quantity),
-            subtotal: Number(i.subtotal),
-            bay: i.bay,
-            shelf_location: i.shelfLocation,
-          })),
-        }));
+        return records.map((t) => {
+          const totalDue = Number(t.totalDue);
+          const vatFallback = calculateVatBreakdown(totalDue, t.discountType);
+          const vatableSales =
+            t.vatableSales !== undefined && t.vatableSales !== null
+              ? Number(t.vatableSales)
+              : vatFallback.vatableSales;
+          const vatAmount =
+            t.vatAmount !== undefined && t.vatAmount !== null
+              ? Number(t.vatAmount)
+              : vatFallback.vatAmount;
+          const taxExemptSales =
+            t.taxExemptSales !== undefined && t.taxExemptSales !== null
+              ? Number(t.taxExemptSales)
+              : vatFallback.taxExemptSales;
+
+          return {
+            id: t.id,
+            receipt_number: t.receiptNumber,
+            cashier_id: t.cashierId,
+            cashier_name: t.cashierName,
+            pricing_mode: t.pricingMode as 'retail' | 'wholesale',
+            subtotal: Number(t.subtotal),
+            discount_type: t.discountType,
+            discount_rate: Number(t.discountRate),
+            discount_amount: Number(t.discountAmount),
+            total_due: totalDue,
+            cash_tendered: Number(t.cashTendered),
+            change_due: Number(t.changeDue),
+            payment_method: t.paymentMethod,
+            vatable_sales: vatableSales,
+            vat_amount: vatAmount,
+            tax_exempt_sales: taxExemptSales,
+            created_at: t.createdAt?.toISOString?.() || String(t.createdAt),
+            items: (t.items || []).map((i) => ({
+              id: i.id,
+              transaction_id: i.transactionId,
+              item_type: i.itemType as 'part' | 'service',
+              item_sku_or_code: i.itemSkuOrCode,
+              item_name: i.itemName,
+              unit_price: Number(i.unitPrice),
+              quantity: Number(i.quantity),
+              subtotal: Number(i.subtotal),
+              bay: i.bay,
+              shelf_location: i.shelfLocation,
+            })),
+          };
+        });
       }
     }
   } catch (error) {
@@ -227,6 +274,21 @@ export async function getTransactionByReceiptAction(
 
     if (!error && data) {
       const t = data as unknown as SupabaseTransactionRow;
+      const totalDue = Number(t.total_due);
+      const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
+      const vatableSales =
+        t.vatable_sales !== undefined && t.vatable_sales !== null
+          ? Number(t.vatable_sales)
+          : vatFallback.vatableSales;
+      const vatAmount =
+        t.vat_amount !== undefined && t.vat_amount !== null
+          ? Number(t.vat_amount)
+          : vatFallback.vatAmount;
+      const taxExemptSales =
+        t.tax_exempt_sales !== undefined && t.tax_exempt_sales !== null
+          ? Number(t.tax_exempt_sales)
+          : vatFallback.taxExemptSales;
+
       return {
         id: t.id,
         receipt_number: t.receipt_number,
@@ -237,10 +299,13 @@ export async function getTransactionByReceiptAction(
         discount_type: t.discount_type,
         discount_rate: Number(t.discount_rate),
         discount_amount: Number(t.discount_amount),
-        total_due: Number(t.total_due),
+        total_due: totalDue,
         cash_tendered: Number(t.cash_tendered),
         change_due: Number(t.change_due),
         payment_method: t.payment_method,
+        vatable_sales: vatableSales,
+        vat_amount: vatAmount,
+        tax_exempt_sales: taxExemptSales,
         created_at: t.created_at,
         items: (t.items || []).map((i) => ({
           id: i.id,

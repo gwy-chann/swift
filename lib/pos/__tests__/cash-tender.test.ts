@@ -4,7 +4,8 @@ import {
   calculateCashTender,
   generateQuickDenominations,
   formatPeso,
-  roundMoney
+  roundMoney,
+  calculateVatBreakdown
 } from '../cash-tender.ts';
 
 describe('Cash Tender & Real-Time Change Calculation Engine (SIAA-21)', () => {
@@ -124,6 +125,56 @@ describe('Cash Tender & Real-Time Change Calculation Engine (SIAA-21)', () => {
     it('rounds money half-up safely avoiding JavaScript floating point drift', () => {
       assert.ok(Math.abs(roundMoney(1.005) - 1.01) < 0.0001);
       assert.ok(Math.abs(roundMoney(120.00000000000001) - 120.0) < 0.0001);
+    });
+  });
+
+  describe('Scenario 5: Value Added Tax (VAT 12%) Breakdown Calculation (SIAA-121)', () => {
+    it('computes 12% VAT breakdown accurately for standard retail sales (e.g. ₱1,120.00 total)', () => {
+      const breakdown = calculateVatBreakdown(1120.0);
+
+      assert.strictEqual(breakdown.vatableSales, 1000.0);
+      assert.strictEqual(breakdown.vatAmount, 120.0);
+      assert.strictEqual(breakdown.taxExemptSales, 0.0);
+      assert.strictEqual(breakdown.vatRate, 0.12);
+      assert.strictEqual(roundMoney(breakdown.vatableSales + breakdown.vatAmount), 1120.0);
+    });
+
+    it('handles statutory VAT exemption for Senior Citizens and PWDs (RA 9994 / RA 10754)', () => {
+      const seniorBreakdown = calculateVatBreakdown(800.0, 'senior');
+      assert.strictEqual(seniorBreakdown.vatableSales, 0.0);
+      assert.strictEqual(seniorBreakdown.vatAmount, 0.0);
+      assert.strictEqual(seniorBreakdown.taxExemptSales, 800.0);
+      assert.strictEqual(seniorBreakdown.vatRate, 0);
+
+      const pwdBreakdown = calculateVatBreakdown(800.0, 'pwd');
+      assert.strictEqual(pwdBreakdown.vatableSales, 0.0);
+      assert.strictEqual(pwdBreakdown.vatAmount, 0.0);
+      assert.strictEqual(pwdBreakdown.taxExemptSales, 800.0);
+
+      const seniorPwdBreakdown = calculateVatBreakdown(800.0, 'senior_pwd');
+      assert.strictEqual(seniorPwdBreakdown.vatableSales, 0.0);
+      assert.strictEqual(seniorPwdBreakdown.vatAmount, 0.0);
+      assert.strictEqual(seniorPwdBreakdown.taxExemptSales, 800.0);
+    });
+
+    it('safely handles zero or negative totals', () => {
+      const zeroBreakdown = calculateVatBreakdown(0);
+      assert.strictEqual(zeroBreakdown.vatableSales, 0.0);
+      assert.strictEqual(zeroBreakdown.vatAmount, 0.0);
+      assert.strictEqual(zeroBreakdown.taxExemptSales, 0.0);
+
+      const negBreakdown = calculateVatBreakdown(-500);
+      assert.strictEqual(negBreakdown.vatableSales, 0.0);
+      assert.strictEqual(negBreakdown.vatAmount, 0.0);
+      assert.strictEqual(negBreakdown.taxExemptSales, 0.0);
+    });
+
+    it('maintains mathematical invariant vatableSales + vatAmount === totalDue across cent amounts', () => {
+      const testTotals = [999.99, 49.5, 345.2, 1250.75, 12.0];
+      for (const total of testTotals) {
+        const res = calculateVatBreakdown(total);
+        assert.strictEqual(roundMoney(res.vatableSales + res.vatAmount), roundMoney(total));
+      }
     });
   });
 });

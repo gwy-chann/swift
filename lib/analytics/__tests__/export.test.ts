@@ -51,25 +51,25 @@ test('generateAccountingCsvString - formats standard RFC 4180 headers and rows',
   // Verify header row
   assert.strictEqual(
     lines[0],
-    'Category,Units Sold,Gross Revenue,COGS,Net Profit,Margin %'
+    'Category,Units Sold,Gross Revenue,Vatable Sales,VAT Amount,COGS,Net Profit,Margin %'
   );
 
   // Verify first row
   assert.strictEqual(
     lines[1],
-    'Fluids & Lubricants,45,12500.00,7500.00,5000.00,40.0%'
+    'Fluids & Lubricants,45,12500.00,11160.71,1339.29,7500.00,5000.00,40.0%'
   );
 
   // Verify Workshop Labor row
   assert.strictEqual(
     lines[3],
-    'Workshop Labor,28,14280.00,0.00,14280.00,100.0%'
+    'Workshop Labor,28,14280.00,12750.00,1530.00,0.00,14280.00,100.0%'
   );
 
   // Verify Summary footer row
   assert.strictEqual(
     lines[4],
-    'Total,91,45230.00,18570.00,26660.00,58.9%'
+    'Total,91,45230.00,40383.93,4846.07,18570.00,26660.00,58.9%'
   );
 });
 
@@ -99,7 +99,7 @@ test('generateAccountingCsvString - sanitizes values containing commas and quote
 
   assert.strictEqual(
     lines[1],
-    '"Engine, ""Belts"" & Sprockets",5,2500.00,1500.00,1000.00,40.0%'
+    '"Engine, ""Belts"" & Sprockets",5,2500.00,2232.14,267.86,1500.00,1000.00,40.0%'
   );
 });
 
@@ -121,9 +121,9 @@ test('generateAccountingCsvString - handles empty category data gracefully', () 
   assert.strictEqual(lines.length, 2);
   assert.strictEqual(
     lines[0],
-    'Category,Units Sold,Gross Revenue,COGS,Net Profit,Margin %'
+    'Category,Units Sold,Gross Revenue,Vatable Sales,VAT Amount,COGS,Net Profit,Margin %'
   );
-  assert.strictEqual(lines[1], 'Total,0,0.00,0.00,0.00,0.0%');
+  assert.strictEqual(lines[1], 'Total,0,0.00,0.00,0.00,0.00,0.00,0.0%');
 });
 
 test('exportAccountingCsvAction - returns valid export metadata and filename', async () => {

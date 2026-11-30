@@ -143,6 +143,9 @@ model Transaction {
   cashTendered   Decimal           @map("cash_tendered") @db.Decimal(10, 2)
   changeDue      Decimal           @default(0.00) @map("change_due") @db.Decimal(10, 2)
   paymentMethod  String            @default("Cash") @map("payment_method")
+  vatableSales   Decimal           @default(0.00) @map("vatable_sales") @db.Decimal(10, 2)
+  vatAmount      Decimal           @default(0.00) @map("vat_amount") @db.Decimal(10, 2)
+  taxExemptSales Decimal           @default(0.00) @map("tax_exempt_sales") @db.Decimal(10, 2)
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
 
   items          TransactionItem[]

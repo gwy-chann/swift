@@ -3,6 +3,7 @@
 import { getPrismaClient } from '../prisma.ts';
 import type { LaborService } from '../types/service.ts';
 import type { CheckoutActionResult } from '../types/transaction.ts';
+import { calculateVatBreakdown } from './cash-tender.ts';
 import { MOCK_SERVICES } from '../mock-data/services.ts';
 
 
@@ -258,6 +259,7 @@ async function trySupabaseCheckout(
     const { createClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
 
+    const vat = calculateVatBreakdown(validPayload.totalDue, validPayload.discountType);
     const p_transaction = {
       receipt_number: validPayload.receiptNumber,
       cashier_id: validPayload.cashierId ?? null,
@@ -271,6 +273,9 @@ async function trySupabaseCheckout(
       cash_tendered: validPayload.cashTendered,
       change_due: validPayload.changeDue,
       payment_method: validPayload.paymentMethod,
+      vatable_sales: validPayload.vatableSales ?? vat.vatableSales,
+      vat_amount: validPayload.vatAmount ?? vat.vatAmount,
+      tax_exempt_sales: validPayload.taxExemptSales ?? vat.taxExemptSales,
     };
 
     const p_items = validPayload.items.map((item) => ({
@@ -395,6 +400,41 @@ async function executeMockCheckout(
   // Auto-provision work orders from labor items (SIAA-100)
   const { autoProvisionWorkOrdersFromCheckout } = await import('./work-order-bridge.ts');
   const bridgeResult = await autoProvisionWorkOrdersFromCheckout(validPayload, receiptNumber);
+
+  // Record into mock transactions memory with VAT breakdown
+  const vat = calculateVatBreakdown(validPayload.totalDue, validPayload.discountType);
+  const { MOCK_TRANSACTIONS } = await import('./mock-transactions.ts');
+  MOCK_TRANSACTIONS.unshift({
+    id: `mock-tx-${Date.now()}`,
+    receipt_number: receiptNumber,
+    cashier_id: validPayload.cashierId || null,
+    cashier_name: validPayload.cashierName || 'Cashier',
+    pricing_mode: validPayload.pricingMode,
+    subtotal: validPayload.subtotal,
+    discount_type: validPayload.discountType || null,
+    discount_rate: validPayload.discountRate,
+    discount_amount: validPayload.discountAmount,
+    total_due: validPayload.totalDue,
+    cash_tendered: validPayload.cashTendered,
+    change_due: validPayload.changeDue,
+    payment_method: validPayload.paymentMethod,
+    vatable_sales: validPayload.vatableSales ?? vat.vatableSales,
+    vat_amount: validPayload.vatAmount ?? vat.vatAmount,
+    tax_exempt_sales: validPayload.taxExemptSales ?? vat.taxExemptSales,
+    created_at: new Date().toISOString(),
+    items: validPayload.items.map((i, idx) => ({
+      id: `item-${Date.now()}-${idx}`,
+      transaction_id: `mock-tx-${Date.now()}`,
+      item_type: i.itemType,
+      item_sku_or_code: i.itemSkuOrCode,
+      item_name: i.itemName,
+      unit_price: i.unitPrice,
+      quantity: i.quantity,
+      subtotal: i.subtotal,
+      shelf_location: i.shelfLocation || null,
+      bay: i.bay || null,
+    })),
+  });
 
   return {
     success: true,

@@ -76,21 +76,21 @@ describe('Accounting CSV Export Dispatcher & Period Math (SIAA-37)', () => {
       const lines = csv.split('\r\n');
       assert.equal(
         lines[0],
-        'Category,Units Sold,Gross Revenue,COGS,Net Profit,Margin %'
+        'Category,Units Sold,Gross Revenue,Vatable Sales,VAT Amount,COGS,Net Profit,Margin %'
       );
     });
 
     it('emits properly escaped category rows with correct figures and percentage formatting', () => {
       const csv = generateAccountingCsvString(samplePnlData);
       const lines = csv.split('\r\n');
-      assert.equal(lines[1], 'Fluids & Engine Oils,24,9360.00,6240.00,3120.00,33.3%');
-      assert.equal(lines[2], 'Labor / Service Bay,14,6800.00,1200.00,5600.00,82.4%');
+      assert.equal(lines[1], 'Fluids & Engine Oils,24,9360.00,8357.14,1002.86,6240.00,3120.00,33.3%');
+      assert.equal(lines[2], 'Labor / Service Bay,14,6800.00,6071.43,728.57,1200.00,5600.00,82.4%');
     });
 
     it('appends summary total footer row reflecting consolidated metrics', () => {
       const csv = generateAccountingCsvString(samplePnlData);
       const lines = csv.split('\r\n');
-      assert.equal(lines[3], 'Total,38,16160.00,7440.00,8720.00,54.0%');
+      assert.equal(lines[3], 'Total,38,16160.00,14428.57,1731.43,7440.00,8720.00,54.0%');
     });
 
     it('terminates lines with CRLF per RFC 4180', () => {
@@ -117,9 +117,9 @@ describe('Accounting CSV Export Dispatcher & Period Math (SIAA-37)', () => {
       const lines = csv.split('\r\n');
       assert.equal(
         lines[0],
-        'Category,Units Sold,Gross Revenue,COGS,Net Profit,Margin %'
+        'Category,Units Sold,Gross Revenue,Vatable Sales,VAT Amount,COGS,Net Profit,Margin %'
       );
-      assert.equal(lines[1], 'Total,0,0.00,0.00,0.00,0.0%');
+      assert.equal(lines[1], 'Total,0,0.00,0.00,0.00,0.00,0.00,0.0%');
       assert.ok(!csv.includes('NaN'));
       assert.ok(!csv.includes('Infinity'));
     });

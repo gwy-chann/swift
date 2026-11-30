@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { calculateVatBreakdown } from './cash-tender.ts';
 import type {
   CheckoutPayload,
   DbTransaction,
@@ -35,6 +36,9 @@ export const checkoutPayloadSchema = z.object({
   cashTendered: z.number().min(0, 'Cash tendered must be non-negative'),
   changeDue: z.number().min(0).default(0),
   paymentMethod: z.string().default('Cash'),
+  vatableSales: z.number().min(0).optional(),
+  vatAmount: z.number().min(0).optional(),
+  taxExemptSales: z.number().min(0).optional(),
   items: z.array(checkoutItemSchema).min(1, 'At least one line item is required')
 });
 
@@ -80,7 +84,10 @@ export const thermalReceiptDataSchema = z.object({
   totalDue: z.number().min(0),
   cashTendered: z.number().min(0),
   changeDue: z.number().min(0),
-  paymentMethod: z.string()
+  paymentMethod: z.string(),
+  vatableSales: z.number().min(0).optional(),
+  vatAmount: z.number().min(0).optional(),
+  taxExemptSales: z.number().min(0).optional()
 });
 
 export function validateThermalReceiptData(data: unknown): {
@@ -99,6 +106,15 @@ export function validateThermalReceiptData(data: unknown): {
  * Normalizes a database transaction into the standardized ThermalReceiptData structure.
  */
 export function mapDbTransactionToThermalReceipt(t: DbTransaction): ThermalReceiptData {
+  const vatBreakdown =
+    t.vatable_sales !== undefined && t.vat_amount !== undefined
+      ? {
+          vatableSales: t.vatable_sales,
+          vatAmount: t.vat_amount,
+          taxExemptSales: t.tax_exempt_sales ?? 0,
+        }
+      : calculateVatBreakdown(t.total_due, t.discount_type);
+
   return {
     id: t.id || t.receipt_number,
     receiptNumber: t.receipt_number,
@@ -109,6 +125,9 @@ export function mapDbTransactionToThermalReceipt(t: DbTransaction): ThermalRecei
     discountType: t.discount_type,
     discountRate: t.discount_rate,
     discountAmount: t.discount_amount,
+    vatableSales: vatBreakdown.vatableSales,
+    vatAmount: vatBreakdown.vatAmount,
+    taxExemptSales: vatBreakdown.taxExemptSales,
     totalDue: t.total_due,
     cashTendered: t.cash_tendered,
     changeDue: t.change_due,

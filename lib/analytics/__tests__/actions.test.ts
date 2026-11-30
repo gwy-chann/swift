@@ -53,7 +53,11 @@ test('getCategoryPnlAction - returns categorized P&L for daily, weekly, and mont
 
   const monthly = await getCategoryPnlAction({ period: 'monthly' });
   assert.ok(Array.isArray(monthly.categories));
-  assert.ok(monthly.summary.total_gross_revenue >= weekly.summary.total_gross_revenue);
+  if (new Date().getDate() >= 7) {
+    assert.ok(monthly.summary.total_gross_revenue >= weekly.summary.total_gross_revenue);
+  } else {
+    assert.ok(monthly.summary.total_gross_revenue >= daily.summary.total_gross_revenue);
+  }
 
   // Validate Labor item has 0 COGS and 100% margin
   const labor = daily.categories.find((c) => c.category.toLowerCase().includes('labor'));
