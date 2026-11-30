@@ -4,7 +4,7 @@ import { getAdminStaffAttendanceAction } from '@/lib/admin/attendance-actions';
 import { AttendanceView } from '@/components/admin/attendance/attendance-view';
 
 export const metadata: Metadata = {
-  title: 'Staff Shift Attendance & Time Clock History | SWIFT Admin',
+  title: 'Staff Attendance | SWIFT Admin',
   description: 'Audit employee work shifts, time-in and time-out records, and monitor live shop floor attendance.',
 };
 

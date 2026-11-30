@@ -4,7 +4,7 @@ import { getProductsAction } from '@/lib/admin/product-actions';
 import { getPricingRulesAction } from '@/lib/admin/pricing-actions';
 
 export const metadata: Metadata = {
-  title: 'Inventory & Warehouse Stock | SWIFT Admin',
+  title: 'Inventory & Stock | SWIFT Admin',
   description: 'Master parts catalog, warehouse shelf locator mapping, and real-time inventory search.'
 };
 

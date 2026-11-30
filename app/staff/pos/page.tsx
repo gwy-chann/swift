@@ -696,7 +696,7 @@ export default function StaffPosPage() {
       <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-bg-surface border border-border shrink-0 print:hidden shadow-xs">
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-bold text-text-primary tracking-wide">
-            Fast-Lane Counter POS
+            Point of Sale
           </span>
           <span className="text-2xs px-2 py-0.5 rounded bg-bg-base text-text-muted font-mono border border-border">
             Terminal T1

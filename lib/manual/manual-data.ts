@@ -40,7 +40,7 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "cashier-clock",
       title: "Time Clock",
       routePath: "/staff/clock",
-      routeLabel: "Go to Time Clock",
+      routeLabel: "Go to Staff Attendance",
       summary: "How to clock in at shift start, record break periods, and clock out when your workday is complete.",
       tags: ["time clock", "clock in", "clock out", "shift", "attendance", "break", "hours", "pin", "punch clock"],
       steps: [
@@ -84,7 +84,7 @@ export const MANUAL_CASHIER: RoleManualData = {
       id: "cashier-pos",
       title: "Cash Register Counter Sales",
       routePath: "/staff/pos",
-      routeLabel: "Open Cash Register",
+      routeLabel: "Open Point of Sale",
       summary: "Step-by-step counter sales guide: scanning items, adjusting quantities, applying customer discounts, and collecting payment.",
       tags: [
         "pos",

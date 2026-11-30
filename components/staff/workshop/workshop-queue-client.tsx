@@ -26,6 +26,7 @@ import {
   fetchOnShiftMechanicsAction,
 } from "@/lib/workshop/workshop-actions";
 import { DANTE_REYES_PROFILE_ID, MOCK_SERVICE_BAYS } from "@/lib/workshop/workshop-mock-data";
+import { normalizeProfileId } from "@/lib/staff/constants";
 import { WorkshopQueueHeader } from "./workshop-queue-header";
 import { WorkOrderCard } from "./work-order-card";
 import { WorkOrderDetailDrawer } from "./work-order-detail-drawer";
@@ -115,7 +116,7 @@ export function WorkshopQueueClient({
   const isAdmin = propIsAdmin ?? (currentStaffRole === "admin");
   const isTimedIn = Boolean(isAdmin || (isShiftActive && shiftStatus === "on_shift"));
   const mechanicName = currentStaff || "Dante Reyes";
-  const currentMechanicId = currentProfileId || DANTE_REYES_PROFILE_ID;
+  const currentMechanicId = normalizeProfileId(currentProfileId) || currentProfileId || DANTE_REYES_PROFILE_ID;
 
   // Selected Order for Slide-over Drawer
   const selectedOrder = useMemo(() => {

@@ -546,7 +546,7 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
 
       {/* Header Label */}
       <div className="text-text-muted text-xs font-black tracking-wider uppercase">
-        TERMINAL DIGITAL TIME CLOCK
+        Punch Clock
       </div>
 
       {/* Large Live Digital Clock */}

@@ -1,11 +1,11 @@
 import {
-  Zap,
-  PackageSearch,
+  ShoppingCart,
   Wrench,
-  Barcode,
+  Boxes,
+  Search,
+  Tags,
   History,
   Clock,
-  ClipboardList,
   BookOpen,
 } from "lucide-react";
 import type { DbUserRole } from "../types/auth.ts";
@@ -26,12 +26,12 @@ export interface RoleRouteRedirection {
 export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
   mechanic: {
     targetPath: "/staff/work-orders",
-    notificationMessage: "Redirected: Your profile is scoped to active repair jobs.",
+    notificationMessage: "Redirected: Your profile is scoped to active workshop repairs.",
     isAuthorizedForPos: false,
   },
   inventory_clerk: {
     targetPath: "/staff/search",
-    notificationMessage: "Redirected: Your profile is scoped to parts catalog and shelf location tools.",
+    notificationMessage: "Redirected: Your profile is scoped to inventory and stock tools.",
     isAuthorizedForPos: false,
   },
   cashier: {
@@ -46,59 +46,59 @@ export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
   },
   staff: {
     targetPath: "/staff/clock",
-    notificationMessage: "Redirected: Your profile is scoped to attendance and time clock tools.",
+    notificationMessage: "Redirected: Your profile is scoped to the punch clock.",
     isAuthorizedForPos: false,
   },
 };
 
 /**
  * Authoritative navigation items for Staff Shop Floor Portal
- * Replicates the menu items and categories from mockup/staff.html with beginner-friendly labels (SIAA-117)
+ * Replicates the authoritative page names and icons from Admin Portal for uniformity
  */
 export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "pos",
-    label: "Cash Register",
+    label: "Point of Sale",
     href: "/staff/pos",
     category: "Shop Floor Operations",
-    icon: Zap,
+    icon: ShoppingCart,
     allowedRoles: ["cashier", "admin"],
   },
   {
     id: "work-orders",
-    label: "Repair Jobs",
+    label: "Workshop Repairs",
     href: "/staff/work-orders",
     category: "Shop Floor Operations",
-    icon: ClipboardList,
+    icon: Wrench,
     allowedRoles: ["mechanic", "admin"],
   },
   {
     id: "search",
-    label: "Find Parts",
+    label: "Inventory & Stock",
     href: "/staff/search",
     category: "Shop Floor Operations",
-    icon: PackageSearch,
+    icon: Boxes,
     allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
   },
   {
     id: "compat",
-    label: "Check What Fits",
+    label: "MotoMatcher Search",
     href: "/staff/compat",
     category: "Shop Floor Operations",
-    icon: Wrench,
+    icon: Search,
     allowedRoles: ["mechanic", "cashier", "admin", "staff"],
   },
   {
     id: "pricecheck",
-    label: "Price Checker",
+    label: "Pricing & Labor Rates",
     href: "/staff/pricecheck",
     category: "Shop Floor Operations",
-    icon: Barcode,
+    icon: Tags,
     allowedRoles: ["inventory_clerk", "admin"],
   },
   {
     id: "history",
-    label: "Receipt History",
+    label: "Purchase History",
     href: "/staff/history",
     category: "Shop Floor Operations",
     icon: History,
@@ -106,7 +106,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "clock",
-    label: "Time Clock",
+    label: "Punch Clock",
     href: "/staff/clock",
     category: "Shop Floor Operations",
     badge: {
@@ -118,7 +118,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   },
   {
     id: "manual",
-    label: "User Guides",
+    label: "User Manual",
     href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,
@@ -190,7 +190,7 @@ export const DEFAULT_STAFF_SHIFT: StaffShiftState = {
  */
 export function getStaffViewTitle(pathname: string): string {
   if (!pathname || pathname === "/staff" || pathname === "/staff/pos") {
-    return "Cash Register";
+    return "Point of Sale";
   }
 
   const matchingItem = STAFF_NAV_ITEMS.find((item) => pathname.startsWith(item.href));

@@ -4,7 +4,7 @@ import { getTransactionsAction } from '@/lib/pos/transaction-actions';
 import { PurchaseHistoryView } from '@/components/staff/history/purchase-history-view';
 
 export const metadata: Metadata = {
-  title: 'Payment & Sales History | SWIFT Admin',
+  title: 'Purchase History | SWIFT Admin',
   description: 'Search sales transactions, verify payments, and reprint thermal receipts.',
 };
 

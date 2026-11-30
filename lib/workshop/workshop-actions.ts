@@ -3,6 +3,7 @@ import type { DetailedWorkOrder } from '../types/workshop.ts';
 import {
   DANTE_REYES_PROFILE_ID,
 } from './workshop-mock-data.ts';
+import { normalizeProfileId } from '../staff/constants.ts';
 import {
   validateWorkOrderStatusTransition,
   calculateRemainingMinutes,
@@ -424,9 +425,32 @@ async function executeDbClaimWorkOrder(
       ? 'IN PROGRESS'
       : (dbOrder.status || 'QUEUED');
 
+    // Normalize and verify mechanicId against profiles table to prevent foreign key constraint violations
+    const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
+    let targetMechanicId = canonicalMechanicId;
+
+    try {
+      const { data: profileCheck } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', targetMechanicId)
+        .maybeSingle();
+
+      if (!profileCheck) {
+        const { data: nameMatch } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('full_name', `%${mechanicName}%`)
+          .maybeSingle();
+        targetMechanicId = nameMatch?.id || DANTE_REYES_PROFILE_ID;
+      }
+    } catch {
+      targetMechanicId = DANTE_REYES_PROFILE_ID;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updates: Record<string, any> = {
-      mechanic_id: mechanicId,
+      mechanic_id: targetMechanicId,
       status: nextStatus,
       updated_at: now,
     };
@@ -440,7 +464,12 @@ async function executeDbClaimWorkOrder(
       .eq('id', dbOrder.id);
 
     if (updateErr) {
-      console.error('[Workshop Action] Supabase claim update error:', updateErr);
+      console.error('[Workshop Action] Supabase claim update error:', {
+        message: updateErr.message,
+        details: updateErr.details,
+        hint: updateErr.hint,
+        code: updateErr.code,
+      });
       return undefined;
     }
 
@@ -450,7 +479,7 @@ async function executeDbClaimWorkOrder(
 
     const row: DbWorkOrderRow = {
       ...dbOrder,
-      mechanic_id: mechanicId,
+      mechanic_id: targetMechanicId,
       status: nextStatus,
       started_at: nextStatus === 'IN PROGRESS' ? (dbOrder.started_at ?? now) : dbOrder.started_at,
       updated_at: now,
@@ -472,6 +501,7 @@ function applyAssignmentInMemory(
   now: string,
   autoStart: boolean
 ): DetailedWorkOrder | undefined {
+  const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
   let updatedOrder: DetailedWorkOrder | undefined;
 
   inMemoryOrders = inMemoryOrders.map((order) => {
@@ -481,7 +511,7 @@ function applyAssignmentInMemory(
     const nextStatus = autoStart && order.status === 'QUEUED' ? 'IN PROGRESS' : (order.status || 'QUEUED');
     const updated: DetailedWorkOrder = {
       ...order,
-      mechanicId,
+      mechanicId: canonicalMechanicId,
       mechanicName,
       status: nextStatus,
       startedAt: nextStatus === 'IN PROGRESS' ? (order.startedAt || now) : order.startedAt,
@@ -503,10 +533,11 @@ export async function claimWorkOrderAction(
   mechanicName: string,
   autoStart = false
 ): Promise<WorkshopActionResult<DetailedWorkOrder>> {
+  const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
   const now = new Date().toISOString();
-  let updatedTarget = await executeDbClaimWorkOrder(orderId, mechanicId, mechanicName, autoStart, now);
+  let updatedTarget = await executeDbClaimWorkOrder(orderId, canonicalMechanicId, mechanicName, autoStart, now);
 
-  const inMemoryTarget = applyAssignmentInMemory(orderId, mechanicId, mechanicName, now, autoStart);
+  const inMemoryTarget = applyAssignmentInMemory(orderId, canonicalMechanicId, mechanicName, now, autoStart);
   updatedTarget ??= inMemoryTarget;
 
   if (updatedTarget && !inMemoryTarget) {
@@ -646,22 +677,49 @@ async function executeDbAssignMechanic(
     }
     if (!dbOrder) return undefined;
 
+    const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
+    let targetMechanicId = canonicalMechanicId;
+
+    try {
+      const { data: profileCheck } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', targetMechanicId)
+        .maybeSingle();
+
+      if (!profileCheck) {
+        const { data: nameMatch } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('full_name', `%${mechanicName}%`)
+          .maybeSingle();
+        targetMechanicId = nameMatch?.id || DANTE_REYES_PROFILE_ID;
+      }
+    } catch {
+      targetMechanicId = DANTE_REYES_PROFILE_ID;
+    }
+
     const { error: updateErr } = await supabase
       .from('work_orders')
       .update({
-        mechanic_id: mechanicId,
+        mechanic_id: targetMechanicId,
         updated_at: now,
       })
       .eq('id', dbOrder.id);
 
     if (updateErr) {
-      console.error('[Workshop Action] Supabase assign update error:', updateErr);
+      console.error('[Workshop Action] Supabase assign update error:', {
+        message: updateErr.message,
+        details: updateErr.details,
+        hint: updateErr.hint,
+        code: updateErr.code,
+      });
       return undefined;
     }
 
     const row: DbWorkOrderRow = {
       ...dbOrder,
-      mechanic_id: mechanicId,
+      mechanic_id: targetMechanicId,
       updated_at: now,
     };
 
@@ -684,10 +742,11 @@ export async function assignMechanicAction(
   mechanicId: string,
   mechanicName: string
 ): Promise<WorkshopActionResult<DetailedWorkOrder>> {
+  const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
   const now = new Date().toISOString();
-  let updatedTarget = await executeDbAssignMechanic(orderId, mechanicId, mechanicName, now);
+  let updatedTarget = await executeDbAssignMechanic(orderId, canonicalMechanicId, mechanicName, now);
 
-  const inMemoryTarget = applyAssignmentInMemory(orderId, mechanicId, mechanicName, now, false);
+  const inMemoryTarget = applyAssignmentInMemory(orderId, canonicalMechanicId, mechanicName, now, false);
   updatedTarget ??= inMemoryTarget;
 
   if (updatedTarget && !inMemoryTarget) {

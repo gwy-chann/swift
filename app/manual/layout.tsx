@@ -33,7 +33,7 @@ export default function ManualLayout({
             </div>
             <div>
               <Link href="/manual" className="text-sm sm:text-base font-black text-text-primary tracking-tight">
-                SWIFT <span className="text-primary">Manual</span>
+                SWIFT <span className="text-primary">User Manual</span>
               </Link>
             </div>
           </div>
@@ -66,7 +66,7 @@ export default function ManualLayout({
               href="/admin/manual"
               className="px-2.5 py-1 rounded hover:bg-bg-hover hover:text-text-primary transition-colors text-primary font-bold"
             >
-              Admin Master
+              User Manual
             </Link>
           </nav>
 

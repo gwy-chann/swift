@@ -78,7 +78,7 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(routeInfo.isAuthorizedForPos, false);
       assert.equal(
         routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to active repair jobs.'
+        'Redirected: Your profile is scoped to active workshop repairs.'
       );
     });
 
@@ -88,7 +88,7 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(routeInfo.isAuthorizedForPos, false);
       assert.equal(
         routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to parts catalog and shelf location tools.'
+        'Redirected: Your profile is scoped to inventory and stock tools.'
       );
     });
 
@@ -125,31 +125,31 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
     });
   });
 
-  describe('Beginner-Friendly Navigation Terminologies (SIAA-117)', () => {
-    it('verifies all 8 navigation items display simplified, intuitive labels', () => {
+  describe('Uniform Navigation Terminologies (Aligned with Admin)', () => {
+    it('verifies all 8 navigation items display unified labels matching Admin', () => {
       const labelMap = new Map(STAFF_NAV_ITEMS.map((item) => [item.id, item.label]));
 
-      assert.equal(labelMap.get('pos'), 'Cash Register');
-      assert.equal(labelMap.get('work-orders'), 'Repair Jobs');
-      assert.equal(labelMap.get('search'), 'Find Parts');
-      assert.equal(labelMap.get('compat'), 'Check What Fits');
-      assert.equal(labelMap.get('pricecheck'), 'Price Checker');
-      assert.equal(labelMap.get('history'), 'Receipt History');
-      assert.equal(labelMap.get('clock'), 'Time Clock');
-      assert.equal(labelMap.get('manual'), 'User Guides');
+      assert.equal(labelMap.get('pos'), 'Point of Sale');
+      assert.equal(labelMap.get('work-orders'), 'Workshop Repairs');
+      assert.equal(labelMap.get('search'), 'Inventory & Stock');
+      assert.equal(labelMap.get('compat'), 'MotoMatcher Search');
+      assert.equal(labelMap.get('pricecheck'), 'Pricing & Labor Rates');
+      assert.equal(labelMap.get('history'), 'Purchase History');
+      assert.equal(labelMap.get('clock'), 'Punch Clock');
+      assert.equal(labelMap.get('manual'), 'User Manual');
     });
 
-    it('resolves header view title to beginner-friendly labels', () => {
-      assert.equal(getStaffViewTitle(''), 'Cash Register');
-      assert.equal(getStaffViewTitle('/staff'), 'Cash Register');
-      assert.equal(getStaffViewTitle('/staff/pos'), 'Cash Register');
-      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Repair Jobs');
-      assert.equal(getStaffViewTitle('/staff/search'), 'Find Parts');
-      assert.equal(getStaffViewTitle('/staff/compat'), 'Check What Fits');
-      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Price Checker');
-      assert.equal(getStaffViewTitle('/staff/history'), 'Receipt History');
-      assert.equal(getStaffViewTitle('/staff/clock'), 'Time Clock');
-      assert.equal(getStaffViewTitle('/staff/manual'), 'User Guides');
+    it('resolves header view title to unified labels', () => {
+      assert.equal(getStaffViewTitle(''), 'Point of Sale');
+      assert.equal(getStaffViewTitle('/staff'), 'Point of Sale');
+      assert.equal(getStaffViewTitle('/staff/pos'), 'Point of Sale');
+      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Workshop Repairs');
+      assert.equal(getStaffViewTitle('/staff/search'), 'Inventory & Stock');
+      assert.equal(getStaffViewTitle('/staff/compat'), 'MotoMatcher Search');
+      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Pricing & Labor Rates');
+      assert.equal(getStaffViewTitle('/staff/history'), 'Purchase History');
+      assert.equal(getStaffViewTitle('/staff/clock'), 'Punch Clock');
+      assert.equal(getStaffViewTitle('/staff/manual'), 'User Manual');
     });
   });
 });

@@ -355,11 +355,11 @@ export default function StaffSearchPage() {
         </div>
       )}
 
-      {/* Stockroom Parts Catalog Top Action Bar (SIAA-118) */}
+      {/* Inventory & Stock Top Action Bar (SIAA-118) */}
       <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-bg-surface border border-border shrink-0 print:hidden shadow-xs">
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-bold text-text-primary tracking-wide">
-            Stockroom Parts Catalog
+            Inventory & Stock
           </span>
           <span className="text-2xs px-2 py-0.5 rounded bg-bg-base text-text-muted font-mono border border-border">
             Terminal INV-01
@@ -421,7 +421,7 @@ export default function StaffSearchPage() {
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <PackageSearch className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-bold text-text-primary">Warehouse Stock & Physical Location Navigator</h3>
+            <h3 className="text-sm font-bold text-text-primary">Inventory & Stock</h3>
           </div>
           <span className="text-xs text-text-muted">{filtered.length} matching items</span>
         </div>
@@ -549,7 +549,7 @@ export default function StaffSearchPage() {
         title={punchState.shiftStatus === "break" ? "Shift Currently on Break" : "Active Shift Required to Adjust Stock"}
         subtitle="Staff Accountability & Inventory Audit Guard"
         description="You must clock in / time in on the Punch Clock before performing physical stock adjustments. All inventory counts, adjustments, and audit trails must be attributed to an active on-duty staff member."
-        requirementNotice="Physical stock modifications cannot be made without an active on-duty shift. Navigate to the Punch Clock to record your shift punch."
+        requirementNotice="Physical stock modifications cannot be made without an active on-duty shift. Navigate to Punch Clock to record your shift punch."
         onClose={() => {
           setIsShiftGuardModalOpen(false);
           setSelectedProduct(null);

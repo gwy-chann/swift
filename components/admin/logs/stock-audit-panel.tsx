@@ -4,7 +4,8 @@ import React, { useState, useEffect, useTransition } from 'react';
 import {
   Download,
   Search,
-  Filter,
+  X,
+  RotateCcw,
   RefreshCw,
 } from 'lucide-react';
 import type {
@@ -124,16 +125,56 @@ export function StockAuditPanel({
     }
   };
 
+  const isFiltered = searchQuery.trim().length > 0 || selectedType !== 'All';
+
+  const handleResetFilters = () => {
+    setSelectedType('All');
+    setSearchQuery('');
+    fetchFilteredLogs('All', '');
+  };
+
   return (
     <div className="space-y-6">
-      {/* 1. Action Toolbar (Search, Filter, Export) - Positioned Above with Extended Space */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {tabSwitcher ? <div>{tabSwitcher}</div> : <div />}
+      {/* 1. Action Toolbar (Search, Filter, Export with Tabs) */}
+      <div className="p-4 rounded-lg bg-bg-card border border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
+        {/* Search Input Box (Left Side) */}
+        <div className="relative flex-1 min-w-[200px]">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
+            <Search className="w-4 h-4" />
+          </div>
+          <input
+            id="stockAuditFilterSku"
+            type="text"
+            placeholder="Search SKU, reason, user..."
+            aria-label="Search stock adjustments"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              fetchFilteredLogs(selectedType, e.target.value);
+            }}
+            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-bg-input text-text-primary rounded-md border border-border focus:outline-hidden focus:border-border-focus focus:ring-1 focus:ring-border-focus placeholder:text-text-muted transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                fetchFilteredLogs(selectedType, '');
+              }}
+              aria-label="Clear search query"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Adjustment Type Dropdown Filter */}
-          <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" />
+        {/* Tab Switcher & Filter Selectors Row (Right Side) */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {tabSwitcher && <div className="shrink-0">{tabSwitcher}</div>}
+
+          {/* Adjustment Type Dropdown */}
+          <div className="relative flex-1 sm:flex-initial">
             <select
               id="stockAuditFilterType"
               value={selectedType}
@@ -142,9 +183,10 @@ export function StockAuditPanel({
                 setSelectedType(val);
                 fetchFilteredLogs(val, searchQuery);
               }}
-              className="pl-8 pr-7 py-2 text-xs rounded-lg bg-bg-surface border border-border text-text-primary focus:outline-hidden focus:border-primary cursor-pointer appearance-none shadow-xs"
+              aria-label="Filter by category"
+              className="w-full sm:w-auto px-3 py-2 text-xs sm:text-sm bg-bg-input text-text-primary rounded-md border border-border focus:outline-hidden focus:border-border-focus focus:ring-1 focus:ring-border-focus cursor-pointer transition-colors"
             >
-              <option value="All">All Adjustment Types</option>
+              <option value="All">All Categories</option>
               <option value="Physical Count">Physical Count</option>
               <option value="Damaged Goods">Damaged Goods</option>
               <option value="Supplier Return">Supplier Return</option>
@@ -154,46 +196,18 @@ export function StockAuditPanel({
             </select>
           </div>
 
-          {/* SKU / Fulltext Search */}
-          <div className="relative min-w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-            <input
-              id="stockAuditFilterSku"
-              type="text"
-              placeholder="Search SKU, reason, user..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                fetchFilteredLogs(selectedType, e.target.value);
-              }}
-              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg bg-bg-surface border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-primary shadow-xs"
-            />
-          </div>
-
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isPending}
-            title="Refresh stock audit trail"
-            className="p-2 rounded-lg border border-border bg-bg-surface hover:bg-bg-hover text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`}
-            />
-          </button>
-
-          {/* CSV Export Button */}
-          <button
-            id="exportStockAuditBtn"
-            type="button"
-            onClick={handleExportCsv}
-            disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-hover text-white transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {isExporting ? 'Exporting...' : 'Export Stock Audit Trail'}
-          </button>
+          {/* Reset Filter Button */}
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              aria-label="Reset all filters"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-md bg-bg-muted hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border-subtle transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -202,6 +216,43 @@ export function StockAuditPanel({
 
       {/* 3. Ledger Panel Container */}
       <div className="rounded-xl bg-bg-card border border-border shadow-xs overflow-hidden">
+        {/* Table Action Header */}
+        <div className="p-4 border-b border-border bg-bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-text-primary">Stock Adjustment Ledger</h3>
+            <p className="text-xs text-text-secondary">Immutable historical record of all inventory reconciliations</p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Refresh Button */}
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isPending}
+              title="Refresh stock audit trail"
+              aria-label="Refresh stock audit trail"
+              className="flex items-center justify-center p-2 rounded-md bg-bg-muted hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border-subtle transition-all cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`}
+              />
+            </button>
+
+            {/* CSV Export Button */}
+            <button
+              id="exportStockAuditBtn"
+              type="button"
+              onClick={handleExportCsv}
+              disabled={isExporting}
+              aria-label="Export stock audit trail"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold rounded-md bg-primary hover:bg-primary-hover text-text-light shadow-xs transition-all cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isExporting ? 'Exporting...' : 'Export Stock Audit'}</span>
+            </button>
+          </div>
+        </div>
+
         {/* Table of Records */}
         <StockAuditTable logs={logs} isLoading={isPending} />
       </div>

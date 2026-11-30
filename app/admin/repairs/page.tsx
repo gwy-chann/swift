@@ -11,7 +11,7 @@ import { MOCK_SERVICE_BAYS } from '@/lib/workshop/workshop-mock-data';
 import { AdminRepairsClient } from '@/components/admin/repairs/admin-repairs-client';
 
 export const metadata: Metadata = {
-  title: 'SWIFT - Workshop Motor Repair Tracking & Service Bays',
+  title: 'Workshop Repairs | SWIFT Admin',
   description: 'Live executive dashboard for customer motorcycle repairs, parts inspection, and mechanic dispatch monitoring',
 };
 
