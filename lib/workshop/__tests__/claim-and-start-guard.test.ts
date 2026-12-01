@@ -5,7 +5,6 @@ import {
   updateWorkshopOrderStatusAction,
   fetchWorkshopOrdersAction,
   resetInMemoryWorkOrders,
-  appendInMemoryWorkOrder,
 } from '../workshop-actions.ts';
 import type { DetailedWorkOrder } from '../../types/workshop.ts';
 
@@ -185,7 +184,6 @@ describe('SIAA-123: Claiming Unassigned Job Guard, Queued Status Retention & Adm
         remainingMinutes: 45,
         startedAt: null,
         completedAt: null,
-        chassisNumber: 'CHS-12345',
         vehicleMake: 'Honda',
         stageBadge: 'Pending',
         elapsedMinutes: 0,
@@ -237,7 +235,6 @@ describe('SIAA-123: Claiming Unassigned Job Guard, Queued Status Retention & Adm
         remainingMinutes: 45,
         startedAt: null,
         completedAt: null,
-        chassisNumber: 'CHS-12345',
         vehicleMake: 'Honda',
         stageBadge: 'Pending',
         elapsedMinutes: 0,
