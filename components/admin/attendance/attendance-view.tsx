@@ -32,9 +32,12 @@ export function AttendanceView({
   const [metrics, setMetrics] = useState<AttendanceSummaryMetrics>(initialMetrics);
   const [filters, setFilters] = useState<AttendanceFilterState>(DEFAULT_FILTERS);
   const [isPending, startTransition] = useTransition();
+  const isRefreshingRef = React.useRef(false);
 
-  // 1. Refresh Action
+  // 1. Refresh Action (deduplicated against overlapping background polls)
   const handleRefresh = React.useCallback(() => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     startTransition(async () => {
       try {
         const result = await getAdminStaffAttendanceAction();
@@ -43,7 +46,11 @@ export function AttendanceView({
           setMetrics(result.metrics);
         }
       } catch (err) {
-        console.error('[AttendanceView] Error refreshing attendance records:', err);
+        // Use warn for transient background poll / ngrok gateway hiccups so
+        // Next.js dev overlay does not block the UI during HMR or tunnel reconnects.
+        console.warn('[AttendanceView] Transient error refreshing attendance records:', err);
+      } finally {
+        isRefreshingRef.current = false;
       }
     });
   }, []);
@@ -100,7 +107,9 @@ export function AttendanceView({
   // 5. Periodic Heartbeat Polling & Window Focus Auto-Sync (Sub-5s live admin reflection)
   useEffect(() => {
     const pollInterval = setInterval(() => {
-      handleRefresh();
+      if (document.visibilityState === 'visible') {
+        handleRefresh();
+      }
     }, 4000);
 
     const onVisibilityOrFocus = () => {

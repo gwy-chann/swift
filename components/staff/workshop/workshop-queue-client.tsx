@@ -125,14 +125,29 @@ export function WorkshopQueueClient({
     return orders.find((o) => o.id === selectedOrderId || o.orderNumber === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
 
-  // Dynamic bays list (deduplicated by both id and name; live DB bay names override mock labels)
+  // Dynamic bays list (deduplicated by both bay ID and normalized name; live DB bay names override mock labels)
   const baysList = useMemo(() => {
     const byId = new Map<string, { id: string; name: string }>();
     const seenNames = new Set<string>();
 
+    const addUniqueBay = (id: string, rawName: string) => {
+      const name = rawName.trim();
+      const normalized = name.toLowerCase();
+      if (!name || byId.has(id) || seenNames.has(normalized)) return;
+      byId.set(id, { id, name });
+      seenNames.add(normalized);
+    };
+
+    const overrideBayName = (existing: { id: string; name: string }, bayName: string) => {
+      const normalized = bayName.toLowerCase();
+      if (bayName === "Unassigned Bay" || existing.name === bayName || seenNames.has(normalized)) return;
+      seenNames.delete(existing.name.toLowerCase());
+      existing.name = bayName;
+      seenNames.add(normalized);
+    };
+
     for (const b of MOCK_SERVICE_BAYS) {
-      byId.set(b.id, { id: b.id, name: b.name });
-      seenNames.add(b.name.toLowerCase());
+      addUniqueBay(b.id, b.name);
     }
 
     for (const item of orders) {
@@ -141,18 +156,9 @@ export function WorkshopQueueClient({
 
       const existing = item.bayId ? byId.get(item.bayId) : undefined;
       if (existing) {
-        if (bayName !== "Unassigned Bay" && existing.name !== bayName) {
-          seenNames.delete(existing.name.toLowerCase());
-          existing.name = bayName;
-          seenNames.add(bayName.toLowerCase());
-        }
-        continue;
-      }
-
-      const candidateId = item.bayId || bayName;
-      if (!byId.has(candidateId) && !seenNames.has(bayName.toLowerCase())) {
-        byId.set(candidateId, { id: candidateId, name: bayName });
-        seenNames.add(bayName.toLowerCase());
+        overrideBayName(existing, bayName);
+      } else {
+        addUniqueBay(item.bayId || bayName, bayName);
       }
     }
 
@@ -160,7 +166,11 @@ export function WorkshopQueueClient({
   }, [orders]);
 
   // Refresh Queue from Server
+  const isRefreshingRef = React.useRef(false);
+
   const handleRefresh = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     setIsRefreshing(true);
     try {
       const [res, mechs] = await Promise.all([
@@ -174,8 +184,9 @@ export function WorkshopQueueClient({
         setLiveMechanics(mechs.data);
       }
     } catch (err) {
-      console.error("[Workshop Queue] Failed to refresh queue:", err);
+      console.warn("[Workshop Queue] Transient error refreshing queue:", err);
     } finally {
+      isRefreshingRef.current = false;
       setIsRefreshing(false);
     }
   }, []);
@@ -199,7 +210,9 @@ export function WorkshopQueueClient({
 
     // Periodic heartbeat to guarantee multi-tab synchronization
     const interval = setInterval(() => {
-      void handleRefresh();
+      if (document.visibilityState === "visible") {
+        void handleRefresh();
+      }
     }, 10000);
 
     return () => {
@@ -737,7 +750,7 @@ export function WorkshopQueueClient({
             >
               <option value="ALL">All Workshop Bays</option>
               {baysList.map((bay) => (
-                <option key={bay.id} value={bay.name}>
+                <option key={bay.id} value={bay.id}>
                   {bay.name}
                 </option>
               ))}
