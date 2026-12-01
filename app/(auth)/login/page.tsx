@@ -8,6 +8,9 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const session = await getServerSession();
+  if (session.isInactive) {
+    redirect("/api/auth/force-logout?notice=inactive");
+  }
   const decision = evaluateRouteAccess("/login", session);
   if (decision.action === "REDIRECT" && decision.destination) {
     redirect(decision.destination);

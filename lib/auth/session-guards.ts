@@ -87,7 +87,7 @@ export function classifyRoute(pathname: string): RouteClassification {
   return "OTHER";
 }
 
-function parsePendingChallenge(_cookieValue?: string): {
+function parsePendingChallenge(): {
   hasPendingPinChallenge: boolean;
   pendingStaffEmail?: string;
   pendingStaffName?: string;
@@ -130,7 +130,7 @@ export function resolveSession(
     pendingStaffEmail,
     pendingStaffName,
     pendingStaffRole,
-  } = parsePendingChallenge(cookies?.get("swift-pending-staff-auth")?.value);
+  } = parsePendingChallenge();
 
   const isAdminSession = validCookieRole === "admin" || isElevated;
 
@@ -373,11 +373,17 @@ export async function getServerSession(): Promise<ResolvedSession> {
         const { getStaffUserStatus } = await import("../admin/user-actions.ts");
         const status = await getStaffUserStatus(targetUserId);
         if (status === "Inactive" || status === "Suspended") {
-          cookieStore.delete("swift-session-role");
-          cookieStore.delete("swift-user-name");
-          cookieStore.delete("swift-session-user-id");
-          cookieStore.delete("swift_admin_elevated");
-          cookieStore.delete("swift_active_shift_id");
+          try {
+            cookieStore.delete("swift-session-role");
+            cookieStore.delete("swift-session-staff-role");
+            cookieStore.delete("swift-user-name");
+            cookieStore.delete("swift-session-user-id");
+            cookieStore.delete("swift_admin_elevated");
+            cookieStore.delete("swift_active_shift_id");
+            cookieStore.delete("swift-pending-staff-auth");
+          } catch {
+            // Cookies are read-only in Server Components; layout/middleware will clear them via force-logout
+          }
 
           return {
             isAuthenticated: false,

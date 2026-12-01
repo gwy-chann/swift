@@ -902,6 +902,77 @@ export async function updateStaffUserAction(
 }
 
 /**
+ * Auto clocks out any active shift and broadcasts immediate session revocation
+ * when an admin deactivates a staff account.
+ */
+async function revokeDeactivatedStaffSession(
+  supabase: Awaited<ReturnType<typeof getSupabaseAdminOrFallback>>,
+  userId: string,
+  timestamp: string
+): Promise<void> {
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabaseAdmin = createAdminClient();
+    await supabaseAdmin.auth.admin.signOut(userId, 'global');
+  } catch {
+    // Suppress admin signout failure in offline/mock environment
+  }
+
+  if (isTestIsolationMode) {
+    return;
+  }
+
+  try {
+    const { normalizeProfileId } = await import('../staff/constants.ts');
+    const normalizedId = normalizeProfileId(userId) || userId;
+    const { data: activeShifts } = await supabase
+      .from('staff_shifts')
+      .select('id, clock_in')
+      .eq('profile_id', normalizedId)
+      .in('status', ['on_shift', 'break']);
+
+    if (activeShifts && activeShifts.length > 0) {
+      const now = new Date();
+      await Promise.all(
+        activeShifts.map((shift) => {
+          const clockInTime = new Date(shift.clock_in).getTime();
+          const durationSeconds = Math.max(
+            0,
+            Math.floor((now.getTime() - clockInTime) / 1000)
+          );
+          return supabase
+            .from('staff_shifts')
+            .update({
+              status: 'completed',
+              clock_out: now.toISOString(),
+              duration_seconds: durationSeconds,
+              notes: 'Automatic clock-out on account deactivation',
+            })
+            .eq('id', shift.id);
+        })
+      );
+    }
+  } catch {
+    // Non-blocking shift cleanup
+  }
+
+  try {
+    const channel = supabase.channel(`staff-status:${userId}`);
+    await channel.send({
+      type: 'broadcast',
+      event: 'ACCOUNT_DEACTIVATED',
+      payload: {
+        userId,
+        status: 'Inactive',
+        timestamp,
+      },
+    });
+  } catch {
+    // Non-blocking broadcast; client polling & postgres_changes provide fallback
+  }
+}
+
+/**
  * Toggles an employee's active status (with self-lockout prevention).
  */
 export async function toggleUserStatusAction(
@@ -967,13 +1038,7 @@ export async function toggleUserStatusAction(
       .eq('id', userId);
 
     if (status === 'Inactive') {
-      try {
-        const { createAdminClient } = await import('../supabase/server.ts');
-        const supabaseAdmin = createAdminClient();
-        await supabaseAdmin.auth.admin.signOut(userId, 'global');
-      } catch {
-        // Suppress admin signout failure in offline/mock environment
-      }
+      await revokeDeactivatedStaffSession(supabase, userId, targetUser.updatedAt);
     }
   } catch (error) {
     console.warn(
@@ -1020,15 +1085,7 @@ export async function getStaffUserStatus(
 ): Promise<'Active' | 'Inactive' | 'Suspended' | null> {
   const normalized = userIdOrEmail.trim().toLowerCase();
 
-  // 1. Check in-memory store first
-  const memoryUser = memoryStaffUsers.find(
-    (u) => u.id === userIdOrEmail || u.email.toLowerCase() === normalized
-  );
-  if (memoryUser) {
-    return memoryUser.status;
-  }
-
-  // 2. Check live Supabase profiles
+  // 1. In live runtime, query Supabase profiles first so cross-worker status updates are always authoritative
   if (!isTestIsolationMode) {
     try {
       const supabase = await getSupabaseAdminOrFallback();
@@ -1042,11 +1099,26 @@ export async function getStaffUserStatus(
         : await query.eq('id', userIdOrEmail).maybeSingle();
 
       if (!error && data?.status) {
-        return data.status as 'Active' | 'Inactive' | 'Suspended';
+        const liveStatus = data.status as 'Active' | 'Inactive' | 'Suspended';
+        const cached = memoryStaffUsers.find(
+          (u) => u.id === userIdOrEmail || u.email.toLowerCase() === normalized
+        );
+        if (cached) {
+          cached.status = liveStatus;
+        }
+        return liveStatus;
       }
     } catch {
-      // Offline or unit testing mode
+      // Offline or unit testing mode — fall through to in-memory store
     }
+  }
+
+  // 2. Check in-memory store (authoritative in unit tests and offline/demo fallback)
+  const memoryUser = memoryStaffUsers.find(
+    (u) => u.id === userIdOrEmail || u.email.toLowerCase() === normalized
+  );
+  if (memoryUser) {
+    return memoryUser.status;
   }
 
   // 3. Fallback to default mock profiles
