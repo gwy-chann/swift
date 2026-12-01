@@ -5,6 +5,10 @@ import { AlertCircle, Lock } from "lucide-react";
 import type { CreateLaborServicePayload } from "@/lib/types/service";
 import { generateServiceCode } from "@/lib/admin/service-utils";
 import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
+import {
+  sanitizeDescriptionInput,
+  hasDisallowedDescriptionChars,
+} from "@/lib/utils/input-sanitization";
 
 interface NewServiceModalProps {
   isOpen: boolean;
@@ -84,6 +88,11 @@ export function NewServiceModal({
 
     if (!duration.trim()) {
       setError("Please provide an estimated duration.");
+      return;
+    }
+
+    if (hasDisallowedDescriptionChars(description.trim())) {
+      setError("Description must not contain special characters.");
       return;
     }
 
@@ -278,10 +287,22 @@ export function NewServiceModal({
             <textarea
               rows={2}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const sanitized = sanitizeDescriptionInput(raw);
+                setDescription(sanitized);
+                if (raw !== sanitized) {
+                  setError("Special characters are not allowed in description.");
+                } else if (error) {
+                  setError(null);
+                }
+              }}
               placeholder="Detailed description of labor work included..."
               className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden resize-none"
             />
+            <span className="text-[10px] text-text-muted mt-0.5 block">
+              Letters, numbers, spaces, commas, and periods only (no special characters)
+            </span>
           </div>
 
           {/* Footer Actions */}

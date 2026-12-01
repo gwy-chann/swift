@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  SAFE_NAME_REGEX,
+  SAFE_DESCRIPTION_REGEX,
+} from '../utils/input-sanitization.ts';
 
 /**
  * Validates Philippine mobile phone format:
@@ -12,7 +16,11 @@ export const customerIntakeSchema = z.object({
   customerName: z
     .string()
     .trim()
-    .min(2, 'Customer full name must be at least 2 characters'),
+    .min(2, 'Customer full name must be at least 2 characters')
+    .regex(
+      SAFE_NAME_REGEX,
+      'Customer full name must not contain numbers or special characters'
+    ),
   customerPhone: z
     .string()
     .trim()
@@ -31,7 +39,11 @@ export const customerIntakeSchema = z.object({
   complaints: z
     .string()
     .trim()
-    .min(3, 'Customer complaint or reason for service is required'),
+    .min(3, 'Customer complaint or reason for service is required')
+    .regex(
+      SAFE_DESCRIPTION_REGEX,
+      'Description must not contain special characters'
+    ),
 });
 
 export type CustomerIntakeInput = z.infer<typeof customerIntakeSchema>;

@@ -4,6 +4,10 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AlertCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
 import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
+import {
+  sanitizeDescriptionInput,
+  hasDisallowedDescriptionChars,
+} from "@/lib/utils/input-sanitization";
 
 interface EditServiceModalProps {
   isOpen: boolean;
@@ -75,6 +79,14 @@ function EditServiceModalContent({
 
     if (!duration.trim()) {
       setError("Please provide an estimated service duration.");
+      return;
+    }
+
+    if (
+      hasDisallowedDescriptionChars(description.trim()) ||
+      hasDisallowedDescriptionChars(reason.trim())
+    ) {
+      setError("Description and adjustment reason must not contain special characters.");
       return;
     }
 
@@ -233,7 +245,16 @@ function EditServiceModalContent({
           <input
             type="text"
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const sanitized = sanitizeDescriptionInput(raw);
+              setReason(sanitized);
+              if (raw !== sanitized) {
+                setError("Special characters are not allowed in adjustment reason.");
+              } else if (error) {
+                setError(null);
+              }
+            }}
             placeholder="e.g. Consumables price adjustment, new tooling"
             className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
           />
@@ -246,10 +267,22 @@ function EditServiceModalContent({
           <textarea
             rows={2}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const sanitized = sanitizeDescriptionInput(raw);
+              setDescription(sanitized);
+              if (raw !== sanitized) {
+                setError("Special characters are not allowed in service description.");
+              } else if (error) {
+                setError(null);
+              }
+            }}
             placeholder="Detailed description of labor work included..."
             className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden resize-none"
           />
+          <span className="text-[10px] text-text-muted mt-0.5 block">
+            Letters, numbers, spaces, commas, and periods only (no special characters)
+          </span>
         </div>
 
         {/* Footer Actions */}
