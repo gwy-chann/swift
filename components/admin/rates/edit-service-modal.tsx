@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { AlertCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
+import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
 
 interface EditServiceModalProps {
   isOpen: boolean;
   service: LaborService | null;
+  hourlyRate?: number;
   onClose: () => void;
   onSave: (
     serviceId: string,
@@ -30,10 +32,12 @@ const STANDARD_BAYS = [
 
 function EditServiceModalContent({
   service,
+  hourlyRate,
   onClose,
   onSave
 }: Readonly<{
   service: LaborService;
+  hourlyRate: number;
   onClose: () => void;
   onSave: EditServiceModalProps["onSave"];
 }>) {
@@ -48,6 +52,10 @@ function EditServiceModalContent({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const benchmarkSuggestion = useMemo(() => {
+    return computeBenchmarkSuggestion(duration, hourlyRate);
+  }, [duration, hourlyRate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,6 +173,27 @@ function EditServiceModalContent({
           </div>
         </div>
 
+        {benchmarkSuggestion && (
+          <div className="px-3 py-2 rounded-lg bg-primary-light/60 border border-primary/20 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-text-secondary">
+              Benchmark suggestion:{" "}
+              <strong className="font-mono text-primary">
+                ₱{benchmarkSuggestion.suggestedFee.toFixed(2)}
+              </strong>{" "}
+              <span className="text-text-muted font-mono">
+                ({benchmarkSuggestion.formattedDuration} @ ₱{benchmarkSuggestion.hourlyRate.toFixed(2)}/hr)
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setRate(benchmarkSuggestion.suggestedFee.toFixed(2))}
+              className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors cursor-pointer shrink-0"
+            >
+              Apply
+            </button>
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">
             Repair Bay Assignment
@@ -249,6 +278,7 @@ function EditServiceModalContent({
 export function EditServiceModal({
   isOpen,
   service,
+  hourlyRate = 450,
   onClose,
   onSave
 }: Readonly<EditServiceModalProps>) {
@@ -270,6 +300,7 @@ export function EditServiceModal({
       <EditServiceModalContent
         key={service.id || service.code}
         service={service}
+        hourlyRate={hourlyRate}
         onClose={onClose}
         onSave={onSave}
       />

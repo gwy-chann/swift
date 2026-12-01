@@ -15,11 +15,14 @@ import { CashTenderModal } from "@/components/pos/cash-tender-modal";
 import { ActiveShiftGuardModal } from "@/components/pos/active-shift-guard-modal";
 import { CustomerIntakeModal } from "@/components/pos/customer-intake-modal";
 import { ScannerPairingModal } from "@/components/pos/scanner-pairing-modal";
+import { CustomLaborModal } from "@/components/pos/custom-labor-modal";
 import { HybridCatalogPane } from "@/components/pos/hybrid-catalog-pane";
 import { HybridCartPane } from "@/components/pos/hybrid-cart-pane";
 import { getProductsAction } from "@/lib/admin/product-actions";
+import { getPricingRulesAction } from "@/lib/admin/pricing-actions";
 import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
+import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
 import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
@@ -83,6 +86,8 @@ export default function StaffPosPage() {
     checkout
   } = useCartStore();
   const [laborServices, setLaborServices] = useState<LaborService[]>([]);
+  const [hourlyLaborRate, setHourlyLaborRate] = useState<number>(450);
+  const [isCustomLaborModalOpen, setIsCustomLaborModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
   const [isUnauthorizedRoleModalOpen, setIsUnauthorizedRoleModalOpen] = useState(false);
@@ -179,10 +184,27 @@ export default function StaffPosPage() {
       })
       .catch(() => {});
 
+    getPricingRulesAction()
+      .then((rules) => {
+        if (isMounted && rules?.hourlyLaborRate > 0) {
+          setHourlyLaborRate(rules.hourlyLaborRate);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       isMounted = false;
     };
   }, [hydrateProducts]);
+
+  // SIAA-126: Realtime sync of shop base hourly labor benchmark for custom labor billing
+  usePricingRulesRealtime({
+    onUpdate: (updatedRules) => {
+      if (updatedRules.hourlyLaborRate > 0) {
+        setHourlyLaborRate(updatedRules.hourlyLaborRate);
+      }
+    }
+  });
 
   // SIAA-59: Realtime multi-terminal rate synchronization in <500ms
   useLaborServicesRealtime({
@@ -751,6 +773,8 @@ export default function StaffPosPage() {
           laborServices={laborServices}
           onSelectProduct={handleSelectProduct}
           onSelectService={handleSelectService}
+          onOpenCustomLabor={() => setIsCustomLaborModalOpen(true)}
+          hourlyLaborRate={hourlyLaborRate}
           onScanNotFound={handleScanNotFound}
           showTitle={false}
         />
@@ -767,6 +791,14 @@ export default function StaffPosPage() {
           isAdmin={isAdmin}
         />
       </div>
+
+      {/* Custom / Diagnostic Pro-Rated Labor Modal (SIAA-126) */}
+      <CustomLaborModal
+        isOpen={isCustomLaborModalOpen}
+        hourlyLaborRate={hourlyLaborRate}
+        onClose={() => setIsCustomLaborModalOpen(false)}
+        onAddService={handleSelectService}
+      />
 
       {/* Active Shift Time-In Guard Modal (SIAA-74) */}
       <ActiveShiftGuardModal

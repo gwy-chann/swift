@@ -12,6 +12,8 @@ export interface HybridCatalogPaneProps {
   laborServices: LaborService[];
   onSelectProduct: (product: Product) => void;
   onSelectService: (service: LaborService) => void;
+  onOpenCustomLabor?: () => void;
+  hourlyLaborRate?: number;
   onScanNotFound?: (query: string) => void;
   title?: string;
   showTitle?: boolean;
@@ -22,6 +24,8 @@ export function HybridCatalogPane({
   laborServices,
   onSelectProduct,
   onSelectService,
+  onOpenCustomLabor,
+  hourlyLaborRate,
   onScanNotFound,
   title = 'Fast-Lane Checkout',
   showTitle = true
@@ -202,7 +206,7 @@ export function HybridCatalogPane({
             };
             const label = categoryLabels[cat] ?? cat;
 
-            return (
+              return (
               <button
                 key={cat}
                 type="button"
@@ -217,6 +221,22 @@ export function HybridCatalogPane({
               </button>
             );
           })}
+          {onOpenCustomLabor && (
+            <button
+              type="button"
+              onClick={onOpenCustomLabor}
+              className="ml-auto px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap bg-primary-light text-primary border border-primary/30 hover:bg-primary hover:text-text-light transition-colors cursor-pointer flex items-center gap-1.5"
+              title="Bill an unlisted diagnostic or custom fabrication job by bay duration"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>+ Custom Labor</span>
+              {typeof hourlyLaborRate === 'number' && hourlyLaborRate > 0 && (
+                <span className="text-[10px] font-mono opacity-80">
+                  (₱{hourlyLaborRate.toFixed(0)}/hr)
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </div>
 

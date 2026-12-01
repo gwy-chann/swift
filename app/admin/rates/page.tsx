@@ -387,6 +387,7 @@ export default function AdminRatesPage() {
       <EditServiceModal
         isOpen={Boolean(editingService)}
         service={editingService}
+        hourlyRate={hourlyRate}
         onClose={() => setEditingService(null)}
         onSave={handleSaveRateUpdate}
       />
@@ -394,6 +395,7 @@ export default function AdminRatesPage() {
       {/* New Service Modal */}
       <NewServiceModal
         isOpen={isNewModalOpen}
+        hourlyRate={hourlyRate}
         onClose={() => setIsNewModalOpen(false)}
         onCreate={handleCreateService}
         existingCodes={services.map((s) => s.code)}
