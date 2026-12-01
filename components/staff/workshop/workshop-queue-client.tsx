@@ -125,19 +125,38 @@ export function WorkshopQueueClient({
     return orders.find((o) => o.id === selectedOrderId || o.orderNumber === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
 
-  // Dynamic bays list
+  // Dynamic bays list (deduplicated by both bay ID and normalized bay name)
   const baysList = useMemo(() => {
-    const list: { id: string; name: string }[] = [...MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }))];
-    orders.forEach((item) => {
-      if (item.bayName && !list.some((b) => b.name === item.bayName)) {
-        list.push({ id: item.bayId || item.bayName, name: item.bayName });
+    const byId = new Map<string, { id: string; name: string }>();
+    const seenNames = new Set<string>();
+
+    for (const b of MOCK_SERVICE_BAYS) {
+      const normalized = b.name.trim().toLowerCase();
+      if (!byId.has(b.id) && !seenNames.has(normalized)) {
+        byId.set(b.id, { id: b.id, name: b.name });
+        seenNames.add(normalized);
       }
-    });
-    return list;
+    }
+
+    for (const item of orders) {
+      if (!item.bayName) continue;
+      const candidateId = item.bayId || item.bayName;
+      const normalized = item.bayName.trim().toLowerCase();
+      if (!byId.has(candidateId) && !seenNames.has(normalized)) {
+        byId.set(candidateId, { id: candidateId, name: item.bayName });
+        seenNames.add(normalized);
+      }
+    }
+
+    return Array.from(byId.values());
   }, [orders]);
 
   // Refresh Queue from Server
+  const isRefreshingRef = React.useRef(false);
+
   const handleRefresh = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     setIsRefreshing(true);
     try {
       const [res, mechs] = await Promise.all([
@@ -151,8 +170,9 @@ export function WorkshopQueueClient({
         setLiveMechanics(mechs.data);
       }
     } catch (err) {
-      console.error("[Workshop Queue] Failed to refresh queue:", err);
+      console.warn("[Workshop Queue] Transient error refreshing queue:", err);
     } finally {
+      isRefreshingRef.current = false;
       setIsRefreshing(false);
     }
   }, []);
@@ -176,7 +196,9 @@ export function WorkshopQueueClient({
 
     // Periodic heartbeat to guarantee multi-tab synchronization
     const interval = setInterval(() => {
-      void handleRefresh();
+      if (document.visibilityState === "visible") {
+        void handleRefresh();
+      }
     }, 10000);
 
     return () => {
@@ -714,7 +736,7 @@ export function WorkshopQueueClient({
             >
               <option value="ALL">All Workshop Bays</option>
               {baysList.map((bay) => (
-                <option key={bay.id} value={bay.name}>
+                <option key={bay.id} value={bay.id}>
                   {bay.name}
                 </option>
               ))}
