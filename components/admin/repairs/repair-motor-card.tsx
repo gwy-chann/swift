@@ -95,10 +95,15 @@ export function RepairMotorCard({ item, onSelect }: Readonly<RepairMotorCardProp
       <div>
         <div className="flex items-start justify-between gap-3 mb-2">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-base font-black text-text-primary group-hover:text-primary transition-colors tracking-tight">
                 {item.plateNumber}
               </span>
+              {item.orderNumber && (
+                <span className="text-[11px] font-mono text-text-muted px-1.5 py-0.5 rounded bg-bg-base border border-border-subtle">
+                  {item.orderNumber}
+                </span>
+              )}
             </div>
             <div className="text-sm font-bold text-text-secondary mt-0.5">
               {item.vehicleModel}
@@ -106,7 +111,7 @@ export function RepairMotorCard({ item, onSelect }: Readonly<RepairMotorCardProp
           </div>
 
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${badgeStyle.dot} ${item.status === 'IN PROGRESS' ? 'animate-pulse' : ''}`} />
             {item.stageBadge}
