@@ -25,7 +25,7 @@ import {
   assignMechanicAction,
   fetchOnShiftMechanicsAction,
   updateWorkOrderLaborTasksAction,
-} from "@/lib/workshop/workshop-actions";
+} from "@/lib/workshop/workshop-server-actions";
 import { DANTE_REYES_PROFILE_ID, MOCK_SERVICE_BAYS } from "@/lib/workshop/workshop-mock-data";
 import { normalizeProfileId } from "@/lib/staff/constants";
 import { WorkshopQueueHeader } from "./workshop-queue-header";
@@ -125,15 +125,38 @@ export function WorkshopQueueClient({
     return orders.find((o) => o.id === selectedOrderId || o.orderNumber === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
 
-  // Dynamic bays list
+  // Dynamic bays list (deduplicated by both id and name; live DB bay names override mock labels)
   const baysList = useMemo(() => {
-    const list: { id: string; name: string }[] = [...MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }))];
-    orders.forEach((item) => {
-      if (item.bayName && !list.some((b) => b.name === item.bayName)) {
-        list.push({ id: item.bayId || item.bayName, name: item.bayName });
+    const byId = new Map<string, { id: string; name: string }>();
+    const seenNames = new Set<string>();
+
+    for (const b of MOCK_SERVICE_BAYS) {
+      byId.set(b.id, { id: b.id, name: b.name });
+      seenNames.add(b.name.toLowerCase());
+    }
+
+    for (const item of orders) {
+      const bayName = item.bayName?.trim();
+      if (!bayName) continue;
+
+      const existing = item.bayId ? byId.get(item.bayId) : undefined;
+      if (existing) {
+        if (bayName !== "Unassigned Bay" && existing.name !== bayName) {
+          seenNames.delete(existing.name.toLowerCase());
+          existing.name = bayName;
+          seenNames.add(bayName.toLowerCase());
+        }
+        continue;
       }
-    });
-    return list;
+
+      const candidateId = item.bayId || bayName;
+      if (!byId.has(candidateId) && !seenNames.has(bayName.toLowerCase())) {
+        byId.set(candidateId, { id: candidateId, name: bayName });
+        seenNames.add(bayName.toLowerCase());
+      }
+    }
+
+    return Array.from(byId.values());
   }, [orders]);
 
   // Refresh Queue from Server
