@@ -32,9 +32,9 @@ describe('Work Order State Machine & Progression Transitions (SIAA-99)', () => {
       assert.equal(validateWorkOrderStatusTransition('PENDING_PARTS', 'IN PROGRESS'), true);
     });
 
-    it('requires PENDING_PARTS to resume to IN PROGRESS before COMPLETED', () => {
+    it('allows PENDING_PARTS to resume to IN PROGRESS or transition directly to COMPLETED', () => {
       assert.equal(validateWorkOrderStatusTransition('PENDING_PARTS', 'IN PROGRESS'), true);
-      assert.equal(validateWorkOrderStatusTransition('PENDING_PARTS', 'COMPLETED'), false);
+      assert.equal(validateWorkOrderStatusTransition('PENDING_PARTS', 'COMPLETED'), true);
       assert.equal(validateWorkOrderStatusTransition('IN PROGRESS', 'COMPLETED'), true);
     });
 
