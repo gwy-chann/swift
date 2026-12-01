@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calculateProRatedLaborCharge } from '../admin/pricing-utils.ts';
+import { SAFE_DESCRIPTION_REGEX } from '../utils/input-sanitization.ts';
 import type { LaborService } from '../types/service.ts';
 
 export const CUSTOM_LABOR_PRESETS = [
@@ -23,7 +24,11 @@ export const customLaborInputSchema = z.object({
     .string()
     .trim()
     .min(2, 'Please enter a job description (at least 2 characters).')
-    .max(120, 'Job description must be 120 characters or fewer.'),
+    .max(120, 'Job description must be 120 characters or fewer.')
+    .regex(
+      SAFE_DESCRIPTION_REGEX,
+      'Job description must not contain special characters.'
+    ),
   durationMinutes: z
     .number()
     .int('Duration must be a whole number of minutes.')

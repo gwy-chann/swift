@@ -90,6 +90,38 @@ describe('Customer Intake & Dispatch Contracts (SIAA-101)', () => {
       const result = customerIntakeSchema.safeParse(invalidPayload);
       assert.strictEqual(result.success, false);
     });
+
+    it('fails when customerName contains special characters or numbers', () => {
+      const invalidPayload = {
+        customerName: 'Juan <script>123',
+        customerPhone: '0917-555-1234',
+        vehicleModel: 'Yamaha NMAX 155',
+        plateNumber: '123-NCR',
+        complaints: 'Rear brake squeaking',
+      };
+
+      const result = customerIntakeSchema.safeParse(invalidPayload);
+      assert.strictEqual(result.success, false);
+      if (!result.success) {
+        assert.ok(result.error.issues.some((i) => i.path.includes('customerName')));
+      }
+    });
+
+    it('fails when complaints contains special characters', () => {
+      const invalidPayload = {
+        customerName: 'Juan Dela Cruz',
+        customerPhone: '0917-555-1234',
+        vehicleModel: 'Yamaha NMAX 155',
+        plateNumber: '123-NCR',
+        complaints: "Brake noise; DROP TABLE work_orders;--",
+      };
+
+      const result = customerIntakeSchema.safeParse(invalidPayload);
+      assert.strictEqual(result.success, false);
+      if (!result.success) {
+        assert.ok(result.error.issues.some((i) => i.path.includes('complaints')));
+      }
+    });
   });
 
   describe('assignMechanicSchema', () => {

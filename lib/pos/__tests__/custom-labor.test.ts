@@ -73,6 +73,13 @@ describe('POS Custom / Diagnostic Labor Billing (SIAA-126)', () => {
       0
     );
     assert.equal(badRate.success, false);
+
+    const specialCharDesc = buildCustomLaborService(
+      { description: 'Carb Tune <script>;--', durationMinutes: 30, bay: 'Bay 1 / Quick Bay' },
+      450
+    );
+    assert.equal(specialCharDesc.success, false);
+    assert.ok(specialCharDesc.error?.toLowerCase().includes('special characters'));
   });
 
   it('exposes standard duration presets', () => {
