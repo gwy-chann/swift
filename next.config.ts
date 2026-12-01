@@ -1,17 +1,24 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+const ALLOWED_PROXY_ORIGINS = [
+  "sprint-bagged-quickly.ngrok-free.dev",
+  "*.ngrok-free.dev",
+  "*.ngrok-free.app",
+  "*.trycloudflare.com",
+  "localhost:3000",
+];
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
-  allowedDevOrigins: [
-    "sprint-bagged-quickly.ngrok-free.dev",
-    "*.ngrok-free.dev",
-    "*.ngrok-free.app",
-    "*.trycloudflare.com",
-    "localhost:3000",
-  ],
+  allowedDevOrigins: ALLOWED_PROXY_ORIGINS,
+  experimental: {
+    serverActions: {
+      allowedOrigins: ALLOWED_PROXY_ORIGINS,
+    },
+  },
 };
 
 export default nextConfig;
