@@ -9,11 +9,14 @@ import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
 import { CustomerIntakeModal } from "@/components/pos/customer-intake-modal";
 import { ScannerPairingModal } from "@/components/pos/scanner-pairing-modal";
+import { CustomLaborModal } from "@/components/pos/custom-labor-modal";
 import { HybridCatalogPane } from "@/components/pos/hybrid-catalog-pane";
 import { HybridCartPane } from "@/components/pos/hybrid-cart-pane";
 import { getProductsAction } from "@/lib/admin/product-actions";
+import { getPricingRulesAction } from "@/lib/admin/pricing-actions";
 import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
+import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
 import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
@@ -67,6 +70,8 @@ export default function AdminPosPage() {
     checkout
   } = useCartStore();
   const [laborServices, setLaborServices] = useState<LaborService[]>([]);
+  const [hourlyLaborRate, setHourlyLaborRate] = useState<number>(450);
+  const [isCustomLaborModalOpen, setIsCustomLaborModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isIntakeModalOpen, setIsIntakeModalOpen] = useState(false);
   const [intakeData, setIntakeData] = useState<CustomerIntakeInput | null>(null);
@@ -121,10 +126,27 @@ export default function AdminPosPage() {
       })
       .catch(() => {});
 
+    getPricingRulesAction()
+      .then((rules) => {
+        if (isMounted && rules?.hourlyLaborRate > 0) {
+          setHourlyLaborRate(rules.hourlyLaborRate);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       isMounted = false;
     };
   }, [hydrateProducts]);
+
+  // SIAA-126: Realtime sync of shop base hourly labor benchmark for custom labor billing
+  usePricingRulesRealtime({
+    onUpdate: (updatedRules) => {
+      if (updatedRules.hourlyLaborRate > 0) {
+        setHourlyLaborRate(updatedRules.hourlyLaborRate);
+      }
+    }
+  });
 
   // Realtime multi-terminal labor rate updates
   useLaborServicesRealtime({
@@ -511,6 +533,8 @@ export default function AdminPosPage() {
           laborServices={laborServices}
           onSelectProduct={handleSelectProduct}
           onSelectService={handleSelectService}
+          onOpenCustomLabor={() => setIsCustomLaborModalOpen(true)}
+          hourlyLaborRate={hourlyLaborRate}
           onScanNotFound={handleScanNotFound}
           showTitle={false}
         />
@@ -525,6 +549,14 @@ export default function AdminPosPage() {
           isAdmin={true}
         />
       </div>
+
+      {/* Custom / Diagnostic Pro-Rated Labor Modal (SIAA-126) */}
+      <CustomLaborModal
+        isOpen={isCustomLaborModalOpen}
+        hourlyLaborRate={hourlyLaborRate}
+        onClose={() => setIsCustomLaborModalOpen(false)}
+        onAddService={handleSelectService}
+      />
 
       {/* Manager Override Modal */}
       <ManagerOverrideModal
