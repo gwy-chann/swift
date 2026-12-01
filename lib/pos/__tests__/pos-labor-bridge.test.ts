@@ -239,6 +239,44 @@ describe('Automatic POS Labor Checkout to Service Bay Work Order Queue Bridge (S
     assert.strictEqual(order2.serviceCode, 'SRV-TUNE-01');
     assert.strictEqual(order1.customerName, 'Elena Rostova');
     assert.strictEqual(order2.customerName, 'Elena Rostova');
+    assert.strictEqual(order2.bayId, 'e0000000-0000-0000-0000-000000000003');
+    assert.strictEqual(order2.bayName, 'Bay 3 (Mechanical Bay)');
+  });
+
+  it('Automatically resolves slash-formatted service bay names to canonical service bay UUIDs', async () => {
+    const payload: CheckoutPayload = {
+      receiptNumber: `TX-AUTOBAY-${Date.now()}`,
+      cashierName: 'Mike Morales',
+      customerName: 'Joshmarc Fernandez',
+      customerPhone: '0999-123-4567',
+      vehicleModel: 'Yamaha',
+      plateNumber: '123-NCR',
+      pricingMode: 'retail',
+      subtotal: 250,
+      discountRate: 0,
+      discountAmount: 0,
+      totalDue: 250,
+      cashTendered: 300,
+      changeDue: 50,
+      paymentMethod: 'Cash',
+      items: [
+        {
+          itemType: 'service',
+          itemSkuOrCode: 'SRV-BRK-01',
+          itemName: 'Brake Caliper Flush & Bleeding',
+          unitPrice: 250,
+          quantity: 1,
+          subtotal: 250,
+          bay: 'Bay 3 / Mechanical Bay',
+        },
+      ],
+    };
+
+    const result = await autoProvisionWorkOrdersFromCheckout(payload, payload.receiptNumber!);
+    assert.strictEqual(result.created, 1);
+    const order = result.workOrders[0];
+    assert.strictEqual(order.bayId, 'e0000000-0000-0000-0000-000000000003');
+    assert.strictEqual(order.bayName, 'Bay 3 (Mechanical Bay)');
   });
 
   it('SIAA-101 Scenario 2: Persists exact customer intake phone, name, vehicle, and complaints', async () => {

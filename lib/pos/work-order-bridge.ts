@@ -1,6 +1,13 @@
 import type { CheckoutPayload, CheckoutItemPayload } from '../types/transaction.ts';
 import type { DetailedWorkOrder } from '../types/workshop.ts';
 import { appendInMemoryWorkOrder } from '../workshop/workshop-actions.ts';
+import {
+  resolveCanonicalServiceBay,
+  type BayOption,
+  type LaborServiceBayLookup,
+} from '../workshop/bay-resolver.ts';
+import { MOCK_SERVICE_BAYS } from '../workshop/workshop-mock-data.ts';
+import { MOCK_SERVICES } from '../mock-data/services.ts';
 
 export interface AutoProvisionResult {
   created: number;
@@ -21,34 +28,40 @@ function generateWorkOrderNumber(seedOffset = 0): string {
   return `WO-${year}-${randomSuffix}`;
 }
 
-async function resolveServiceBay(
-  bayNameOrCode?: string | null
-): Promise<{ bayId: string | null; bayName: string }> {
-  if (!bayNameOrCode) {
-    return { bayId: null, bayName: 'Unassigned Bay' };
-  }
-
+async function loadBayResolutionCatalog(): Promise<{
+  serviceBays: BayOption[];
+  laborServices: LaborServiceBayLookup[];
+}> {
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       const { createAdminClient } = await import('../supabase/server.ts');
       const supabase = createAdminClient();
 
-      // Look up bay by exact name or case-insensitive match
-      const { data: bays } = await supabase
-        .from('service_bays')
-        .select('id, name')
-        .ilike('name', `%${bayNameOrCode.trim()}%`)
-        .limit(1);
+      const [baysRes, servicesRes] = await Promise.all([
+        supabase.from('service_bays').select('id, name').order('display_order', { ascending: true }),
+        supabase.from('labor_services').select('code, name, bay'),
+      ]);
 
-      if (bays && bays.length > 0) {
-        return { bayId: bays[0].id, bayName: bays[0].name };
-      }
+      const serviceBays: BayOption[] =
+        !baysRes.error && baysRes.data && baysRes.data.length > 0
+          ? baysRes.data.map((b) => ({ id: b.id, name: b.name }))
+          : MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }));
+
+      const laborServices: LaborServiceBayLookup[] =
+        !servicesRes.error && servicesRes.data && servicesRes.data.length > 0
+          ? servicesRes.data.map((s) => ({ code: s.code, name: s.name, bay: s.bay }))
+          : MOCK_SERVICES;
+
+      return { serviceBays, laborServices };
     }
   } catch (err) {
-    console.warn('[WorkOrderBridge] Service bay lookup warning:', err);
+    console.warn('[WorkOrderBridge] Service bay catalog lookup warning:', err);
   }
 
-  return { bayId: null, bayName: bayNameOrCode.trim() };
+  return {
+    serviceBays: MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name })),
+    laborServices: MOCK_SERVICES,
+  };
 }
 
 /**
@@ -81,11 +94,18 @@ export async function autoProvisionWorkOrdersFromCheckout(
   const now = new Date().toISOString();
   const createdOrders: DetailedWorkOrder[] = [];
   const orderNumbers: string[] = [];
+  const { serviceBays, laborServices } = await loadBayResolutionCatalog();
 
   for (let i = 0; i < serviceItems.length; i++) {
     const item = serviceItems[i];
     const orderNumber = generateWorkOrderNumber(i);
-    const { bayId, bayName } = await resolveServiceBay(item.bay);
+    const { bayId, bayName } = resolveCanonicalServiceBay({
+      explicitBay: item.bay,
+      serviceCode: item.itemSkuOrCode,
+      serviceName: item.itemName,
+      serviceBays,
+      laborServices,
+    });
 
     const customerName = payload.customerName?.trim() || 'Walk-in Customer';
     const customerPhone = payload.customerPhone?.trim() || '0917-000-0000';
