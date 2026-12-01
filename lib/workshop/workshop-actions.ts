@@ -1,5 +1,5 @@
 import type { WorkOrderStatus } from '../types/service.ts';
-import type { DetailedWorkOrder } from '../types/workshop.ts';
+import type { DetailedWorkOrder, WorkOrderLaborTask } from '../types/workshop.ts';
 import {
   DANTE_REYES_PROFILE_ID,
 } from './workshop-mock-data.ts';
@@ -64,6 +64,7 @@ interface DbWorkOrderRow {
   started_at?: string | null;
   completed_at?: string | null;
   notes?: string | null;
+  labor_tasks?: WorkOrderLaborTask[] | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -81,6 +82,17 @@ function mapDbRowToDetailedWorkOrder(
 
   const status = (row.status || 'QUEUED') as WorkOrderStatus;
   const duration = row.estimated_duration_minutes ?? 30;
+
+  const rawLaborTasks =
+    row.labor_tasks && Array.isArray(row.labor_tasks) && row.labor_tasks.length > 0
+      ? row.labor_tasks
+      : mockMatch?.laborTasks;
+
+  const defaultTasks: WorkOrderLaborTask[] = [
+    { id: '1', description: 'Initial diagnostic & safety check', completed: false },
+    { id: '2', description: 'Execute scheduled repair service', completed: false },
+    { id: '3', description: 'Post-service road test & inspection', completed: false },
+  ];
 
   return {
     id: row.id,
@@ -101,11 +113,7 @@ function mapDbRowToDetailedWorkOrder(
     startedAt: row.started_at ?? null,
     completedAt: row.completed_at ?? null,
     notes: row.notes ?? mockMatch?.notes ?? null,
-    laborTasks: mockMatch?.laborTasks ?? [
-      { id: '1', description: 'Initial diagnostic & safety check', completed: status !== 'QUEUED' },
-      { id: '2', description: 'Execute scheduled repair service', completed: status === 'COMPLETED' },
-      { id: '3', description: 'Post-service road test & inspection', completed: status === 'COMPLETED' },
-    ],
+    laborTasks: rawLaborTasks ?? defaultTasks,
     requiredParts: mockMatch?.requiredParts ?? [],
     createdAt: row.created_at ?? (now || new Date().toISOString()),
     updatedAt: row.updated_at ?? (now || new Date().toISOString()),
@@ -247,6 +255,10 @@ async function syncOrderStatusToDatabase(
   }
 }
 
+function getFallbackOrderStatus(order?: DetailedWorkOrder) {
+  return order ? { status: order.status, mechanicId: order.mechanicId } : undefined;
+}
+
 /**
  * Updates a work order status with state machine validation and bay synchronization.
  */
@@ -255,7 +267,7 @@ async function fetchCurrentOrderStatusFromDb(
   existingOrder?: DetailedWorkOrder
 ): Promise<{ status?: WorkOrderStatus; mechanicId?: string | null } | undefined> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    return getFallbackOrderStatus(existingOrder);
   }
   try {
     const { createAdminClient } = await import('../supabase/server.ts');
@@ -269,7 +281,7 @@ async function fetchCurrentOrderStatusFromDb(
     if (fetchErr) {
       console.error('[Workshop Action] Supabase status check fetch error:', fetchErr);
     }
-    if (!dbOrder?.status) return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    if (!dbOrder?.status) return getFallbackOrderStatus(existingOrder);
 
     const currentStatus = dbOrder.status as WorkOrderStatus;
     if (existingOrder) {
@@ -283,7 +295,7 @@ async function fetchCurrentOrderStatusFromDb(
     };
   } catch (err) {
     console.warn('[Workshop Action] Supabase status check warning:', err);
-    return existingOrder ? { status: existingOrder.status, mechanicId: existingOrder.mechanicId } : undefined;
+    return getFallbackOrderStatus(existingOrder);
   }
 }
 
@@ -759,4 +771,179 @@ export async function assignMechanicAction(
 
   await safeRevalidatePaths();
   return { success: true, data: updatedTarget };
+}
+
+function validateLaborTasksArray(tasks: unknown): string | null {
+  if (!Array.isArray(tasks)) {
+    return 'Labor tasks must be an array';
+  }
+
+  for (let i = 0; i < tasks.length; i++) {
+    const item = tasks[i];
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.id !== 'string' ||
+      typeof item.description !== 'string' ||
+      typeof item.completed !== 'boolean'
+    ) {
+      return `Invalid labor task item at index ${i}`;
+    }
+  }
+
+  return null;
+}
+
+async function broadcastLaborTasksUpdate(
+  orderId: string,
+  orderNumber: string | undefined,
+  tasks: WorkOrderLaborTask[],
+  now: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any
+): Promise<void> {
+  try {
+    const channel = supabase.channel('operational-intelligence');
+    const payload = {
+      id: orderId,
+      orderId,
+      order_number: orderNumber,
+      orderNumber,
+      labor_tasks: tasks,
+      laborTasks: tasks,
+      updated_at: now,
+      updatedAt: now,
+    };
+
+    await channel.send({
+      type: 'broadcast',
+      event: 'WORK_ORDER_UPDATED',
+      payload,
+    });
+
+    await channel.send({
+      type: 'broadcast',
+      event: 'WORK_ORDER_LABOR_TASKS_UPDATED',
+      payload,
+    });
+  } catch {
+    // Non-blocking broadcast
+  }
+}
+
+async function findDbWorkOrderForTasks(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  orderId: string
+): Promise<{ id: string; order_number: string } | null> {
+  const baseQuery = supabase.from('work_orders').select('id, order_number');
+  const query = UUID_REGEX.test(orderId) ? baseQuery.eq('id', orderId) : baseQuery.eq('order_number', orderId);
+  const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+
+  if (fetchErr) {
+    console.error('[Workshop Action] Supabase fetch error in executeDbUpdateLaborTasks:', fetchErr);
+  }
+  return dbOrder;
+}
+
+async function executeDbUpdateLaborTasks(
+  orderId: string,
+  tasks: WorkOrderLaborTask[],
+  now: string,
+  inMemoryTarget?: DetailedWorkOrder
+): Promise<{ success: boolean; orderNumber?: string; error?: string }> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return { success: true };
+  }
+
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
+
+    const dbOrder = await findDbWorkOrderForTasks(supabase, orderId);
+
+    if (!dbOrder && !inMemoryTarget) {
+      return { success: false, error: `Work order not found: ${orderId}` };
+    }
+
+    const orderNumber = dbOrder?.order_number ?? inMemoryTarget?.orderNumber;
+    const targetId = dbOrder?.id ?? (UUID_REGEX.test(orderId) ? orderId : inMemoryTarget?.id);
+
+    if (!targetId) {
+      return { success: false, error: `Work order not found: ${orderId}` };
+    }
+
+    const { error: updateErr } = await supabase
+      .from('work_orders')
+      .update({ labor_tasks: tasks, updated_at: now })
+      .eq('id', targetId);
+
+    if (updateErr) {
+      console.error('[Workshop Action] Supabase update labor_tasks error:', {
+        message: updateErr.message,
+        details: updateErr.details,
+        hint: updateErr.hint,
+        code: updateErr.code,
+      });
+      if (!inMemoryTarget) {
+        return { success: false, error: `Database update failed: ${updateErr.message}` };
+      }
+    }
+
+    await broadcastLaborTasksUpdate(targetId, orderNumber, tasks, now, supabase);
+
+    return { success: true, orderNumber };
+  } catch (err) {
+    console.warn('[Workshop Action] Supabase executeDbUpdateLaborTasks warning:', err);
+    if (!inMemoryTarget) {
+      return { success: false, error: `Failed to update labor tasks: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    return { success: true };
+  }
+}
+
+/**
+ * Persists diagnostic & labor checklist tasks for a work order (SIAA-124).
+ * Updates in-memory store and Supabase database, and broadcasts realtime event.
+ */
+export async function updateWorkOrderLaborTasksAction(
+  orderId: string,
+  tasks: WorkOrderLaborTask[]
+): Promise<WorkshopActionResult<{ orderId: string; laborTasks: WorkOrderLaborTask[]; updatedAt: string }>> {
+  const validationError = validateLaborTasksArray(tasks);
+  if (validationError) {
+    return { success: false, error: validationError };
+  }
+
+  const now = new Date().toISOString();
+  const inMemoryTarget = inMemoryOrders.find((o) => o.id === orderId || o.orderNumber === orderId);
+
+  let foundInMemory = false;
+  inMemoryOrders = inMemoryOrders.map((order) => {
+    if (order.id !== orderId && order.orderNumber !== orderId) {
+      return order;
+    }
+    foundInMemory = true;
+    return { ...order, laborTasks: tasks, updatedAt: now };
+  });
+
+  const dbRes = await executeDbUpdateLaborTasks(orderId, tasks, now, inMemoryTarget);
+  if (!dbRes.success) {
+    return { success: false, error: dbRes.error };
+  }
+
+  if (!foundInMemory && !dbRes.orderNumber) {
+    return { success: false, error: `Work order not found: ${orderId}` };
+  }
+
+  await safeRevalidatePaths();
+
+  return {
+    success: true,
+    data: {
+      orderId,
+      laborTasks: tasks,
+      updatedAt: now,
+    },
+  };
 }

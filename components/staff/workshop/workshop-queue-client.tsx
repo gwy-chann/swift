@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Filter,
 } from "lucide-react";
-import type { DetailedWorkOrder, WorkshopQueueSummary } from "@/lib/types/workshop";
+import type { DetailedWorkOrder, WorkshopQueueSummary, WorkOrderLaborTask } from "@/lib/types/workshop";
 import type { WorkOrderStatus } from "@/lib/types/service";
 import type { OnShiftMechanic } from "@/lib/workshop/intake-dispatch-contracts";
 import { usePunchStore } from "@/lib/store/punch-store";
@@ -24,6 +24,7 @@ import {
   claimWorkOrderAction,
   assignMechanicAction,
   fetchOnShiftMechanicsAction,
+  updateWorkOrderLaborTasksAction,
 } from "@/lib/workshop/workshop-actions";
 import { DANTE_REYES_PROFILE_ID, MOCK_SERVICE_BAYS } from "@/lib/workshop/workshop-mock-data";
 import { normalizeProfileId } from "@/lib/staff/constants";
@@ -209,6 +210,7 @@ export function WorkshopQueueClient({
                 startedAt: payload.started_at ?? ord.startedAt,
                 completedAt: payload.completed_at ?? ord.completedAt,
                 notes: payload.notes ?? ord.notes,
+                laborTasks: rawPayload.labor_tasks ?? rawPayload.laborTasks ?? ord.laborTasks,
                 customerPhone: rawPayload.customer_phone ?? rawPayload.customerPhone ?? ord.customerPhone,
                 updatedAt: payload.updated_at || ord.updatedAt || new Date().toISOString(),
               };
@@ -353,6 +355,50 @@ export function WorkshopQueueClient({
       setIsUpdating(false);
     }
   }
+
+  // Diagnostic & Labor Checklist Persistence Handler (SIAA-124)
+  const handleUpdateLaborTasks = useCallback(
+    async (orderId: string, updatedTasks: WorkOrderLaborTask[]) => {
+      const prevOrders = [...orders];
+      const now = new Date().toISOString();
+
+      // Optimistic state update in orders
+      setOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id === orderId || ord.orderNumber === orderId) {
+            return {
+              ...ord,
+              laborTasks: updatedTasks,
+              updatedAt: now,
+            };
+          }
+          return ord;
+        })
+      );
+
+      try {
+        const res = await updateWorkOrderLaborTasksAction(orderId, updatedTasks);
+        if (!res.success) {
+          console.warn("[Workshop Queue] Labor tasks update rejected, reverting:", res.error);
+          setOrders(prevOrders);
+          setToastMessage({
+            text: res.error || "Failed to save checklist.",
+            type: "error",
+          });
+          throw new Error(res.error || "Failed to save checklist.");
+        }
+      } catch (err) {
+        console.error("[Workshop Queue] Labor tasks update failed:", err);
+        setOrders(prevOrders);
+        setToastMessage({
+          text: "Network error saving checklist.",
+          type: "error",
+        });
+        throw err;
+      }
+    },
+    [orders]
+  );
 
   // Admin Assign Mechanic Handler
   const handleAssignMechanic = useCallback(
@@ -780,6 +826,7 @@ export function WorkshopQueueClient({
         isOpen={Boolean(selectedOrder)}
         onClose={() => setSelectedOrderId(null)}
         onStatusChange={handleStatusChange}
+        onUpdateLaborTasks={handleUpdateLaborTasks}
         isUpdating={isUpdating}
         isAdmin={isAdmin}
         isTimedIn={isTimedIn}

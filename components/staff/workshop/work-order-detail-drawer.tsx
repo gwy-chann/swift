@@ -15,11 +15,13 @@ import {
   PackageCheck,
   PackageX,
   Play,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
-import type { DetailedWorkOrder } from "@/lib/types/workshop";
+import type { DetailedWorkOrder, WorkOrderLaborTask } from "@/lib/types/workshop";
 import type { WorkOrderStatus } from "@/lib/types/service";
 import type { OnShiftMechanic } from "@/lib/workshop/intake-dispatch-contracts";
-import { fetchOnShiftMechanicsAction } from "@/lib/workshop/workshop-actions";
+import { fetchOnShiftMechanicsAction, updateWorkOrderLaborTasksAction } from "@/lib/workshop/workshop-actions";
 import {
   formatWorkOrderStatusLabel,
   getWorkOrderStatusBadgeClass,
@@ -35,6 +37,7 @@ interface WorkOrderDetailDrawerProps {
   isTimedIn?: boolean;
   availableMechanics?: OnShiftMechanic[];
   onAssignMechanic?: (orderId: string, mechanicId: string, mechanicName: string) => void | Promise<void>;
+  onUpdateLaborTasks?: (orderId: string, tasks: WorkOrderLaborTask[]) => void | Promise<void>;
 }
 
 interface DrawerActionButtonsProps {
@@ -161,6 +164,152 @@ function getMechanicSelectPlaceholder(mechanicName?: string | null, mechanicsCou
   return "Assign on-shift mechanic...";
 }
 
+const DEFAULT_TASKS: readonly WorkOrderLaborTask[] = [
+  { id: "1", description: "Initial diagnostic & safety check", completed: false },
+  { id: "2", description: "Execute scheduled repair service", completed: false },
+  { id: "3", description: "Post-service road test & inspection", completed: false },
+];
+
+function useLaborTasksState(
+  order: DetailedWorkOrder | null,
+  onUpdateLaborTasks?: (orderId: string, tasks: WorkOrderLaborTask[]) => void | Promise<void>
+) {
+  const [tasks, setTasks] = useState<WorkOrderLaborTask[]>(
+    () => (order?.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : [...DEFAULT_TASKS])
+  );
+  const [prevOrderId, setPrevOrderId] = useState<string | undefined>(order?.id);
+  const [prevLaborTasks, setPrevLaborTasks] = useState(order?.laborTasks);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  if (order && order.id !== prevOrderId) {
+    setPrevOrderId(order.id);
+    setPrevLaborTasks(order.laborTasks);
+    setTasks(order.laborTasks && order.laborTasks.length > 0 ? order.laborTasks : [...DEFAULT_TASKS]);
+    setSaveStatus("idle");
+  } else if (order && order.laborTasks !== prevLaborTasks && saveStatus === "idle") {
+    setPrevLaborTasks(order.laborTasks);
+    if (order.laborTasks && order.laborTasks.length > 0) {
+      setTasks(order.laborTasks);
+    }
+  }
+
+  async function toggleTask(taskId: string) {
+    if (!order) return;
+    const nextTasks = tasks.map((t) =>
+      t.id === taskId
+        ? {
+            ...t,
+            completed: !t.completed,
+            completedAt: !t.completed ? new Date().toISOString() : undefined,
+          }
+        : t
+    );
+    setTasks(nextTasks);
+    setSaveStatus("saving");
+
+    try {
+      if (onUpdateLaborTasks) {
+        await onUpdateLaborTasks(order.id, nextTasks);
+      } else {
+        const res = await updateWorkOrderLaborTasksAction(order.id, nextTasks);
+        if (!res.success) {
+          throw new Error(res.error || "Failed to save checklist");
+        }
+      }
+      setSaveStatus("saved");
+      setTimeout(() => {
+        setSaveStatus((current) => (current === "saved" ? "idle" : current));
+      }, 2000);
+    } catch (err) {
+      console.error("[WorkOrderDetailDrawer] toggleTask error:", err);
+      setSaveStatus("error");
+    }
+  }
+
+  return { tasks, saveStatus, toggleTask };
+}
+
+function LaborChecklistSection({
+  tasks,
+  saveStatus,
+  canToggle,
+  onToggleTask,
+}: {
+  tasks: WorkOrderLaborTask[];
+  saveStatus: "idle" | "saving" | "saved" | "error";
+  canToggle: boolean;
+  onToggleTask: (taskId: string) => void;
+}) {
+  return (
+    <div>
+      <div className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span>Diagnostic & Labor Checklist</span>
+          {saveStatus === "saving" && (
+            <span className="text-[10px] text-text-muted font-normal lowercase flex items-center gap-1 animate-pulse">
+              <Loader2 className="w-3 h-3 animate-spin text-primary" />
+              saving...
+            </span>
+          )}
+          {saveStatus === "saved" && (
+            <span className="text-[10px] text-success font-semibold lowercase flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3 text-success" />
+              saved
+            </span>
+          )}
+          {saveStatus === "error" && (
+            <span className="text-[10px] text-danger font-semibold lowercase flex items-center gap-1">
+              <AlertCircle className="w-3 h-3 text-danger" />
+              failed to save
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-text-muted lowercase">
+          {tasks.filter((t) => t.completed).length} / {tasks.length} done
+        </span>
+      </div>
+
+      <div className="divide-y divide-border border border-border rounded-lg bg-bg-surface overflow-hidden">
+        {tasks && tasks.length > 0 ? (
+          tasks.map((task) => {
+            const isChecked = task.completed;
+            return (
+              <button
+                key={task.id}
+                type="button"
+                disabled={!canToggle}
+                onClick={() => onToggleTask(task.id)}
+                className={`w-full px-3.5 py-2.5 flex items-start gap-2.5 text-left transition-colors ${
+                  canToggle
+                    ? "hover:bg-bg-hover cursor-pointer"
+                    : "cursor-default opacity-90"
+                }`}
+              >
+                {isChecked ? (
+                  <CheckSquare className="w-4 h-4 text-success mt-0.5 shrink-0" />
+                ) : (
+                  <Square className="w-4 h-4 text-text-muted mt-0.5 shrink-0" />
+                )}
+                <span
+                  className={`text-xs ${
+                    isChecked ? "line-through text-text-muted" : "text-text-primary font-medium"
+                  }`}
+                >
+                  {task.description}
+                </span>
+              </button>
+            );
+          })
+        ) : (
+          <div className="p-3 text-xs text-text-muted text-center">
+            Standard factory maintenance checklist applied.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function WorkOrderDetailDrawer({
   order,
   isOpen,
@@ -171,8 +320,10 @@ export function WorkOrderDetailDrawer({
   isTimedIn = true,
   availableMechanics: initialMechanics,
   onAssignMechanic,
+  onUpdateLaborTasks,
 }: Readonly<WorkOrderDetailDrawerProps>) {
-  const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({});
+  const { tasks, saveStatus, toggleTask } = useLaborTasksState(order, onUpdateLaborTasks);
+
   const [onShiftMechanics, setOnShiftMechanics] = useState<OnShiftMechanic[]>(
     initialMechanics || []
   );
@@ -201,12 +352,7 @@ export function WorkOrderDetailDrawer({
 
   if (!isOpen || !order) return null;
 
-  function toggleTask(taskId: string) {
-    setCompletedTasks((prev) => ({
-      ...prev,
-      [taskId]: !prev[taskId],
-    }));
-  }
+  const canToggle = order.status === "IN PROGRESS" || order.status === "PENDING_PARTS" || isAdmin;
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -341,47 +487,12 @@ export function WorkOrderDetailDrawer({
           )}
 
           {/* Section 3: Diagnostic / Labor Checklist */}
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2 flex items-center justify-between">
-              <span>Diagnostic & Labor Checklist</span>
-              <span className="text-[11px] text-text-muted lowercase">
-                {order.laborTasks?.length ?? 0} service tasks
-              </span>
-            </div>
-
-            <div className="divide-y divide-border border border-border rounded-lg bg-bg-surface overflow-hidden">
-              {order.laborTasks && order.laborTasks.length > 0 ? (
-                order.laborTasks.map((task) => {
-                  const isChecked = completedTasks[task.id] ?? task.completed;
-                  return (
-                    <button
-                      key={task.id}
-                      type="button"
-                      onClick={() => toggleTask(task.id)}
-                      className="w-full px-3.5 py-2.5 flex items-start gap-2.5 text-left hover:bg-bg-hover transition-colors cursor-pointer"
-                    >
-                      {isChecked ? (
-                        <CheckSquare className="w-4 h-4 text-success mt-0.5 shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 text-text-muted mt-0.5 shrink-0" />
-                      )}
-                      <span
-                        className={`text-xs ${
-                          isChecked ? "line-through text-text-muted" : "text-text-primary font-medium"
-                        }`}
-                      >
-                        {task.description}
-                      </span>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="p-3 text-xs text-text-muted text-center">
-                  Standard factory maintenance checklist applied.
-                </div>
-              )}
-            </div>
-          </div>
+          <LaborChecklistSection
+            tasks={tasks}
+            saveStatus={saveStatus}
+            canToggle={canToggle}
+            onToggleTask={toggleTask}
+          />
 
           {/* Section 4: Required Replacement Parts with Live Stock & Shelf Locator */}
           <div>
