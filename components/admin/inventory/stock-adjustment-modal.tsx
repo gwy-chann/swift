@@ -13,6 +13,7 @@ import {
   AdjustmentType,
   calculateStockAdjustmentDelta
 } from '@/lib/inventory/stock-adjustment';
+import { sanitizeDescriptionInput } from '@/lib/utils/input-sanitization';
 
 export interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -253,10 +254,13 @@ export function StockAdjustmentModal({
                 id="adjustment-reason-input"
                 type="text"
                 value={reasonInput}
-                onChange={(e) => setReasonInput(e.target.value)}
-                placeholder="e.g. PO-4091 Supplier Delivery Received / Water Damage"
+                onChange={(e) => setReasonInput(sanitizeDescriptionInput(e.target.value))}
+                placeholder="e.g. PO 4091 Supplier Delivery Received, Water Damage"
                 className="w-full px-3.5 py-2.5 rounded-lg bg-bg-input border border-border text-xs text-text-primary focus:border-primary focus:outline-hidden transition-colors"
               />
+              <span className="text-[10px] text-text-muted mt-0.5 block">
+                Letters, numbers, spaces, commas, and periods only (no special characters)
+              </span>
             </div>
 
             {/* Live Resulting Stock Calculation Preview */}

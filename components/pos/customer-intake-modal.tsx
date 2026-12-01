@@ -6,6 +6,10 @@ import {
   customerIntakeSchema,
   type CustomerIntakeInput,
 } from "@/lib/workshop/intake-dispatch-contracts";
+import {
+  sanitizeNameInput,
+  sanitizeDescriptionInput,
+} from "@/lib/utils/input-sanitization";
 
 export interface CustomerIntakeModalProps {
   isOpen: boolean;
@@ -52,6 +56,34 @@ export function CustomerIntakeModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const sanitized = sanitizeNameInput(raw);
+    setCustomerName(sanitized);
+    if (raw !== sanitized) {
+      setErrors((prev) => ({
+        ...prev,
+        customerName: "Special characters and numbers are not allowed",
+      }));
+    } else if (errors.customerName) {
+      setErrors((prev) => ({ ...prev, customerName: "" }));
+    }
+  };
+
+  const handleComplaintsChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const raw = e.target.value;
+    const sanitized = sanitizeDescriptionInput(raw);
+    setComplaints(sanitized);
+    if (raw !== sanitized) {
+      setErrors((prev) => ({
+        ...prev,
+        complaints: "Special characters are not allowed",
+      }));
+    } else if (errors.complaints) {
+      setErrors((prev) => ({ ...prev, complaints: "" }));
+    }
+  };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
@@ -133,10 +165,7 @@ export function CustomerIntakeModal({
                   type="text"
                   placeholder="e.g. Juan Dela Cruz"
                   value={customerName}
-                  onChange={(e) => {
-                    setCustomerName(e.target.value);
-                    if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: "" }));
-                  }}
+                  onChange={handleNameChange}
                   className={`w-full px-3 py-2 text-xs rounded-lg bg-bg-surface border text-text-primary placeholder:text-text-muted transition-colors focus:outline-hidden ${
                     errors.customerName
                       ? "border-error focus:ring-1 focus:ring-error"
@@ -145,11 +174,15 @@ export function CustomerIntakeModal({
                   autoFocus
                 />
               </div>
-              {errors.customerName && (
+              {errors.customerName ? (
                 <p className="mt-1 text-[11px] text-error flex items-center gap-1">
                   <AlertCircle className="w-3 h-3 shrink-0" />
                   {errors.customerName}
                 </p>
+              ) : (
+                <span className="text-[10px] text-text-muted mt-0.5 block">
+                  Letters and spaces only (no special characters)
+                </span>
               )}
             </div>
 
@@ -263,21 +296,22 @@ export function CustomerIntakeModal({
               rows={3}
               placeholder="Describe symptoms, requested overhaul, customer complaints, or technician diagnosis..."
               value={complaints}
-              onChange={(e) => {
-                setComplaints(e.target.value);
-                if (errors.complaints) setErrors((prev) => ({ ...prev, complaints: "" }));
-              }}
+              onChange={handleComplaintsChange}
               className={`w-full px-3 py-2 text-xs rounded-lg bg-bg-surface border text-text-primary placeholder:text-text-muted transition-colors resize-none focus:outline-hidden ${
                 errors.complaints
                   ? "border-error focus:ring-1 focus:ring-error"
                   : "border-border focus:border-primary focus:ring-1 focus:ring-primary/20"
               }`}
             />
-            {errors.complaints && (
+            {errors.complaints ? (
               <p className="mt-1 text-[11px] text-error flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 {errors.complaints}
               </p>
+            ) : (
+              <span className="text-[10px] text-text-muted mt-0.5 block">
+                Letters, numbers, spaces, commas, and periods only (no special characters)
+              </span>
             )}
           </div>
 

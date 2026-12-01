@@ -13,6 +13,7 @@ import {
   validateProductRegistration,
   ProductRegistrationInput
 } from '@/lib/inventory/product-registration';
+import { sanitizeDescriptionInput } from '@/lib/utils/input-sanitization';
 
 export interface ProductRegistrationModalProps {
   isOpen: boolean;
@@ -464,15 +465,19 @@ export function ProductRegistrationModal(props: Readonly<ProductRegistrationModa
               id="newProdName"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setName(sanitizeDescriptionInput(e.target.value))}
               placeholder="e.g. RCB Ceramic Brake Pads Front"
               className={`w-full px-3 py-2 rounded-lg bg-bg-input border ${
                 errors.name ? 'border-danger' : 'border-border'
               } text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors`}
               required
             />
-            {errors.name && (
+            {errors.name ? (
               <span className="text-[11px] text-danger mt-1 block">{errors.name}</span>
+            ) : (
+              <span className="text-[10px] text-text-muted mt-0.5 block">
+                Letters, numbers, spaces, commas, and periods only (no special characters)
+              </span>
             )}
           </div>
 

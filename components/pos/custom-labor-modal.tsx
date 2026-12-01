@@ -8,6 +8,7 @@ import {
   CUSTOM_LABOR_PRESETS,
   buildCustomLaborService
 } from "@/lib/pos/custom-labor";
+import { sanitizeDescriptionInput } from "@/lib/utils/input-sanitization";
 import type { LaborService } from "@/lib/types/service";
 
 export interface CustomLaborModalProps {
@@ -139,13 +140,22 @@ export function CustomLaborModal({
               type="text"
               value={description}
               onChange={(e) => {
-                setDescription(e.target.value);
-                setError(null);
+                const raw = e.target.value;
+                const sanitized = sanitizeDescriptionInput(raw);
+                setDescription(sanitized);
+                if (raw !== sanitized) {
+                  setError("Special characters are not allowed in job description.");
+                } else {
+                  setError(null);
+                }
               }}
               placeholder="e.g., Electrical Wiring Trace, Custom Exhaust Bracket Weld"
               className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
               autoFocus
             />
+            <span className="text-[10px] text-text-muted mt-0.5 block">
+              Letters, numbers, spaces, commas, and periods only (no special characters)
+            </span>
           </div>
 
           {/* Repair Bay Allocation */}
