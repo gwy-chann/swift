@@ -18,4 +18,4 @@
 
 ## Phase 4: Verification, Atomic Commits & PR
 - [x] **T4.1**: Run unit tests, `npx tsc --noEmit`, and `npx eslint` in `.worktrees/SIAA-126`.
-- [ ] **T4.2**: Commit atomically per layer, run `graphify . --update` if available, push branch, and open PR via `gh pr create`.
+- [x] **T4.2**: Commit atomically per layer, run `graphify . --update` if available, push branch, and open PR via `gh pr create`.
