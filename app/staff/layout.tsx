@@ -28,6 +28,9 @@ export default async function StaffRootLayout({
   }
 
   const session = await getServerSession();
+  if (session.isInactive) {
+    redirect("/api/auth/force-logout?notice=inactive");
+  }
   const decision = evaluateRouteAccess("/staff/pos", session);
   if (decision.action === "REDIRECT" && decision.destination) {
     redirect(decision.destination);

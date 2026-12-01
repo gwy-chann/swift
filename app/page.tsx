@@ -17,9 +17,15 @@ export default async function Home({
 }) {
   const params = await searchParams;
   const session = await getServerSession();
-  const decision = evaluateRouteAccess("/", session);
-  if (decision.action === "REDIRECT" && decision.destination) {
-    redirect(decision.destination);
+  if (session.isInactive) {
+    if (params?.notice !== "inactive") {
+      redirect("/api/auth/force-logout?notice=inactive");
+    }
+  } else {
+    const decision = evaluateRouteAccess("/", session);
+    if (decision.action === "REDIRECT" && decision.destination) {
+      redirect(decision.destination);
+    }
   }
 
   return (

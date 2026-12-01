@@ -6,6 +6,7 @@ import { StaffTopbar } from "./staff-topbar";
 import { StaffMobileDrawer } from "./staff-mobile-drawer";
 import { punchStore, usePunchStore } from "@/lib/store/punch-store";
 import { fetchStaffShiftAction } from "@/lib/staff/actions";
+import { useStaffStatusGuard } from "@/lib/hooks/use-staff-status-guard";
 
 interface StaffLayoutShellProps {
   children: React.ReactNode;
@@ -19,6 +20,12 @@ interface StaffLayoutShellProps {
 export function StaffLayoutShell({ children, sessionUser }: Readonly<StaffLayoutShellProps>) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { isShiftActive, shiftStatus, currentProfileId } = usePunchStore();
+
+  // Automatically log out staff immediately if an admin marks their account Inactive
+  useStaffStatusGuard({
+    userId: sessionUser?.id,
+    enabled: Boolean(sessionUser?.id),
+  });
 
   // Align client punchStore with server authenticated session
   useEffect(() => {
