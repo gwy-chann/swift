@@ -99,9 +99,6 @@ export function RepairMotorCard({ item, onSelect }: Readonly<RepairMotorCardProp
               <span className="text-base font-black text-text-primary group-hover:text-primary transition-colors tracking-tight">
                 {item.plateNumber}
               </span>
-              <span className="text-[11px] font-mono text-text-muted px-1.5 py-0.5 rounded bg-bg-base border border-border-subtle">
-                {item.chassisNumber}
-              </span>
             </div>
             <div className="text-sm font-bold text-text-secondary mt-0.5">
               {item.vehicleModel}

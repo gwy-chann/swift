@@ -7,7 +7,7 @@ import type {
   RepairsDashboardKpiSummary,
   RepairsFilterState,
 } from '@/lib/repairs/repairs-contracts';
-import { filterAdminRepairs } from '@/lib/repairs/repairs-utils';
+import { filterAdminRepairs, computeRepairsKpiSummary } from '@/lib/repairs/repairs-utils';
 import { RepairsKpiSummary } from './repairs-kpi-summary';
 import { RepairsFilterBar } from './repairs-filter-bar';
 import { RepairMotorCard } from './repair-motor-card';
@@ -24,14 +24,16 @@ interface AdminRepairsClientProps {
     items: AdminMotorRepairItem[];
     summary: RepairsDashboardKpiSummary;
     mechanics?: { id: string; name: string; status: string }[];
+    bays?: { id: string; name: string }[];
   } | null>;
   onFetchOnShiftMechanics?: () => Promise<{ id: string; name: string; status: string }[]>;
   onReassignMechanic: (
     workOrderId: string,
     orderNumber: string,
-    mechanicId: string,
-    mechanicName: string,
+    mechanicId: string | null,
+    mechanicName: string | null,
     bayId?: string | null,
+    bayName?: string | null,
     reason?: string
   ) => Promise<boolean>;
 }
@@ -48,6 +50,7 @@ export function AdminRepairsClient({
   const [items, setItems] = useState<AdminMotorRepairItem[]>(initialItems);
   const [summary, setSummary] = useState<RepairsDashboardKpiSummary>(initialSummary);
   const [liveMechanics, setLiveMechanics] = useState<{ id: string; name: string; status: string }[]>(availableMechanics);
+  const [liveBays, setLiveBays] = useState<{ id: string; name: string }[]>(baysList);
   const [selectedItem, setSelectedItem] = useState<AdminMotorRepairItem | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isPending, startTransition] = useTransition();
@@ -80,10 +83,25 @@ export function AdminRepairsClient({
             ? (liveMechanics.find((m) => m.id === payload.mechanic_id)?.name ?? current.mechanicName)
             : current.mechanicName);
 
+        const hasBayPayload = payload.bay_id !== undefined;
+        const nextBayId = hasBayPayload ? (payload.bay_id ?? null) : current.bayId;
+        let nextBayName = current.bayName;
+        if (hasBayPayload) {
+          if (typeof payload.bay_name === 'string' && payload.bay_name.length > 0) {
+            nextBayName = payload.bay_name;
+          } else if (nextBayId) {
+            nextBayName = liveBays.find((b) => b.id === nextBayId)?.name ?? current.bayName;
+          } else {
+            nextBayName = 'Unassigned Bay';
+          }
+        }
+
         const updatedItem: AdminMotorRepairItem = {
           ...current,
           mechanicId: nextMechanicId,
           mechanicName: nextMechanicName,
+          bayId: nextBayId,
+          bayName: nextBayName,
           status: nextStatus,
           startedAt: (payload.started_at as string) ?? current.startedAt,
           completedAt: (payload.completed_at as string) ?? current.completedAt,
@@ -93,21 +111,8 @@ export function AdminRepairsClient({
         const updatedItems = [...prev];
         updatedItems[matchingIndex] = updatedItem;
 
-        // Synchronously update summary KPI counts
-        setSummary((prevSummary) => {
-          const inProgressCount = updatedItems.filter((i) => i.status === 'IN PROGRESS').length;
-          const waitingForPartsCount = updatedItems.filter((i) => i.status === 'PENDING_PARTS').length;
-          const completedTodayCount = updatedItems.filter((i) => i.status === 'COMPLETED').length;
-          const activeRepairsCount = inProgressCount + waitingForPartsCount;
-
-          return {
-            ...prevSummary,
-            activeRepairsCount,
-            inProgressCount,
-            waitingForPartsCount,
-            completedTodayCount,
-          };
-        });
+        // Synchronously update summary KPI counts including bay utilization
+        setSummary(computeRepairsKpiSummary(updatedItems, liveBays.length || 4));
 
         if (selectedItem && (selectedItem.id === updatedItem.id || selectedItem.orderNumber === updatedItem.orderNumber)) {
           setSelectedItem(updatedItem);
@@ -166,6 +171,9 @@ export function AdminRepairsClient({
         if (refreshed.mechanics) {
           setLiveMechanics(refreshed.mechanics);
         }
+        if (refreshed.bays && refreshed.bays.length > 0) {
+          setLiveBays(refreshed.bays);
+        }
         if (selectedItem) {
           const updatedSelected = refreshed.items.find((i) => i.id === selectedItem.id);
           if (updatedSelected) {
@@ -179,9 +187,10 @@ export function AdminRepairsClient({
   async function handleReassign(
     workOrderId: string,
     orderNumber: string,
-    mechanicId: string,
-    mechanicName: string,
+    mechanicId: string | null,
+    mechanicName: string | null,
     bayId?: string | null,
+    bayName?: string | null,
     reason?: string
   ): Promise<boolean> {
     const success = await onReassignMechanic(
@@ -190,20 +199,47 @@ export function AdminRepairsClient({
       mechanicId,
       mechanicName,
       bayId,
+      bayName,
       reason
     );
 
     if (success) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === workOrderId || item.orderNumber === orderNumber
-            ? { ...item, mechanicId, mechanicName }
-            : item
-        )
-      );
+      const hasMechanicUpdate = Boolean(mechanicId && mechanicName);
+      const hasBayUpdate = bayId !== undefined;
+      let resolvedBayName: string | undefined;
+      if (hasBayUpdate) {
+        if (bayId) {
+          resolvedBayName = bayName || liveBays.find((b) => b.id === bayId)?.name || 'Assigned Bay';
+        } else {
+          resolvedBayName = 'Unassigned Bay';
+        }
+      }
+
+      setItems((prev) => {
+        const nextItems = prev.map((item) => {
+          if (item.id !== workOrderId && item.orderNumber !== orderNumber) {
+            return item;
+          }
+          return {
+            ...item,
+            ...(hasMechanicUpdate ? { mechanicId, mechanicName: mechanicName ?? undefined } : {}),
+            ...(hasBayUpdate ? { bayId: bayId ?? null, bayName: resolvedBayName } : {}),
+          };
+        });
+        setSummary(computeRepairsKpiSummary(nextItems, liveBays.length || 4));
+        return nextItems;
+      });
 
       if (selectedItem && (selectedItem.id === workOrderId || selectedItem.orderNumber === orderNumber)) {
-        setSelectedItem((prev) => (prev ? { ...prev, mechanicId, mechanicName } : null));
+        setSelectedItem((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(hasMechanicUpdate ? { mechanicId, mechanicName: mechanicName ?? undefined } : {}),
+                ...(hasBayUpdate ? { bayId: bayId ?? null, bayName: resolvedBayName } : {}),
+              }
+            : null
+        );
       }
     }
 
@@ -245,7 +281,7 @@ export function AdminRepairsClient({
         filters={filters}
         onFilterChange={handleFilterChange}
         mechanicsList={mechanicsList}
-        baysList={baysList}
+        baysList={liveBays}
         totalResults={filteredItems.length}
         onRefresh={handleManualRefresh}
         isRefreshing={isPending}
@@ -259,6 +295,7 @@ export function AdminRepairsClient({
 
       {/* Slide-over Inspection Drawer */}
       <RepairInspectionDrawer
+        key={selectedItem?.id ?? 'closed'}
         item={selectedItem}
         isOpen={isDrawerOpen}
         onClose={handleCloseDrawer}

@@ -4,10 +4,8 @@ import React, { useState } from 'react';
 import {
   X,
   Clock,
-  Wrench,
   CheckCircle2,
   Circle,
-  PackageCheck,
   UserCheck,
   Send,
   Loader2,
@@ -29,9 +27,10 @@ interface RepairInspectionDrawerProps {
   onReassignMechanic: (
     workOrderId: string,
     orderNumber: string,
-    mechanicId: string,
-    mechanicName: string,
+    mechanicId: string | null,
+    mechanicName: string | null,
     bayId?: string | null,
+    bayName?: string | null,
     reason?: string
   ) => Promise<boolean>;
 }
@@ -53,13 +52,15 @@ export function RepairInspectionDrawer({
   }
 
   const tasks = item.laborTasks || [];
-  const parts = item.requiredParts || [];
   const completedTasksCount = tasks.filter((t) => t.completed).length;
   const taskProgressPercent = tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0;
   const onShiftMechanics = availableMechanics.filter((mech) => !mech.status || mech.status === 'on_shift');
 
+  const canSubmit = !isSubmitting && Boolean(selectedMechanicId) && onShiftMechanics.length > 0;
+
   async function handleConfirmReassignment() {
-    if (!selectedMechanicId || !item) return;
+    if (!item || !selectedMechanicId) return;
+
     const targetMech = availableMechanics.find((m) => m.id === selectedMechanicId);
     if (!targetMech) return;
 
@@ -72,27 +73,28 @@ export function RepairInspectionDrawer({
         item.orderNumber,
         targetMech.id,
         targetMech.name,
-        item.bayId,
-        reassignReason || 'Workshop supervisory load balancing'
+        undefined,
+        undefined,
+        reassignReason || 'Workshop supervisory dispatch update'
       );
 
       if (success) {
         setFeedbackMessage({
           type: 'success',
-          text: `Successfully reassigned to ${targetMech.name}. System audit log updated.`,
+          text: `Successfully assigned mechanic ${targetMech.name}. System audit log updated.`,
         });
         setSelectedMechanicId('');
         setReassignReason('');
       } else {
         setFeedbackMessage({
           type: 'error',
-          text: 'Failed to complete mechanic reassignment.',
+          text: 'Failed to save mechanic assignment.',
         });
       }
     } catch {
       setFeedbackMessage({
         type: 'error',
-        text: 'An unexpected error occurred during reassignment.',
+        text: 'An unexpected error occurred while updating assignment.',
       });
     } finally {
       setIsSubmitting(false);
@@ -112,22 +114,14 @@ export function RepairInspectionDrawer({
       <div className="relative w-full max-w-2xl bg-bg-surface border-l border-border-subtle h-full shadow-2xl flex flex-col z-10 overflow-hidden">
         {/* Drawer Header */}
         <div className="p-5 border-b border-border-subtle bg-bg-base flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-sm">
-              <Wrench className="w-5 h-5" />
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-black text-text-primary tracking-tight">
+                {item.plateNumber}
+              </h2>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-text-primary tracking-tight">
-                  {item.plateNumber}
-                </h2>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-bg-surface border border-border-subtle text-text-muted">
-                  {item.chassisNumber}
-                </span>
-              </div>
-              <div className="text-xs font-semibold text-text-secondary mt-0.5">
-                {item.vehicleModel} &bull; Work Order #{item.orderNumber}
-              </div>
+            <div className="text-xs font-semibold text-text-secondary mt-0.5">
+              {item.vehicleModel} &bull; Work Order #{item.orderNumber}
             </div>
           </div>
 
@@ -254,53 +248,6 @@ export function RepairInspectionDrawer({
             </div>
           </div>
 
-          {/* Section: Billed Parts & Inventory Replenishment */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
-              <PackageCheck className="w-4 h-4 text-blue-500" />
-              Installed Parts & Consumables ({parts.length})
-            </h3>
-
-            {parts.length > 0 ? (
-              <div className="space-y-2">
-                {parts.map((part) => (
-                  <div
-                    key={part.sku}
-                    className="p-3 rounded-lg bg-bg-base border border-border-subtle flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="font-bold text-text-primary">{part.partName}</div>
-                      <div className="flex items-center gap-2 mt-1 text-[11px] text-text-muted">
-                        <span className="font-mono">{part.sku}</span>
-                        <span>&bull;</span>
-                        <span className="text-text-secondary">Location: {part.shelfLocation}</span>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <div className="font-bold text-text-primary">Qty: {part.quantityNeeded}</div>
-                      <div className="mt-1">
-                        {part.isAvailable ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                            In Stock ({part.stockAvailable})
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-                            Out of Stock
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-xs text-text-muted italic p-3 bg-bg-base rounded-lg border border-border-subtle">
-                No inventory parts billed on this work order.
-              </div>
-            )}
-          </div>
-
           {/* Section: Mechanic Floor Notes & Observations */}
           <div className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
@@ -315,16 +262,17 @@ export function RepairInspectionDrawer({
             </div>
           </div>
 
-          {/* Section: Admin Mechanic Reassignment & Bottleneck Escalation */}
+          {/* Section: Admin Live Mechanic Assignment */}
           <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider">
               <ShieldAlert className="w-4 h-4" />
-              <span>Admin Live Mechanic Reassignment</span>
+              <span>Admin Live Mechanic Assignment</span>
             </div>
 
             <p className="text-xs text-text-secondary">
-              Reassign this job to balance workload or escalate stalled bay bottlenecks. The action
-              is immediately synced across mechanic terminals and logged in the audit ledger.
+              Service bays are automatically assigned based on the service availed by the customer.
+              Assign or reassign an on-shift mechanic to balance workload. Changes sync immediately
+              across mechanic terminals and are logged in the audit ledger.
             </p>
 
             {feedbackMessage && (
@@ -374,7 +322,11 @@ export function RepairInspectionDrawer({
                     onChange={(e) => setSelectedMechanicId(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-bg-surface border border-border-subtle text-xs text-text-primary focus:outline-hidden focus:border-primary"
                   >
-                    <option value="">-- Choose on-shift mechanic --</option>
+                    <option value="">
+                      {item.mechanicName
+                        ? `-- Keep current (${item.mechanicName}) --`
+                        : '-- Choose on-shift mechanic --'}
+                    </option>
                     {onShiftMechanics.map((mech) => (
                       <option key={mech.id} value={mech.id}>
                         {mech.name} (Active On Shift)
@@ -389,7 +341,7 @@ export function RepairInspectionDrawer({
                   htmlFor="reassign-reason"
                   className="block text-[11px] font-bold uppercase text-text-muted mb-1"
                 >
-                  Reassignment Reason (Audit Log)
+                  Assignment Reason (Audit Log)
                 </label>
                 <input
                   id="reassign-reason"
@@ -403,19 +355,19 @@ export function RepairInspectionDrawer({
 
               <button
                 type="button"
-                disabled={!selectedMechanicId || isSubmitting || onShiftMechanics.length === 0}
+                disabled={!canSubmit}
                 onClick={handleConfirmReassignment}
                 className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Reassigning Work Order...</span>
+                    <span>Updating Assignment...</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Confirm Mechanic Reassignment</span>
+                    <span>Confirm Mechanic Assignment</span>
                   </>
                 )}
               </button>

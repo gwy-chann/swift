@@ -6,8 +6,10 @@ import {
   fetchAdminRepairsAction,
   reassignMotorRepairMechanicAction,
 } from '@/lib/repairs/repairs-actions';
-import { fetchOnShiftMechanicsAction } from '@/lib/workshop/workshop-actions';
-import { MOCK_SERVICE_BAYS } from '@/lib/workshop/workshop-mock-data';
+import {
+  fetchOnShiftMechanicsAction,
+  fetchServiceBaysAction,
+} from '@/lib/workshop/workshop-actions';
 import { AdminRepairsClient } from '@/components/admin/repairs/admin-repairs-client';
 
 export const metadata: Metadata = {
@@ -37,20 +39,26 @@ export default async function AdminRepairsPage() {
     bayUtilizationPercent: 0,
   };
 
-  // Load eligible on-shift mechanics
-  const mechanicsResult = await fetchOnShiftMechanicsAction();
+  // Load eligible on-shift mechanics & live service bays
+  const [mechanicsResult, baysResult] = await Promise.all([
+    fetchOnShiftMechanicsAction(),
+    fetchServiceBaysAction(),
+  ]);
   const availableMechanics = mechanicsResult.success && mechanicsResult.data
     ? mechanicsResult.data.map((m) => ({ id: m.id, name: m.name, status: m.status }))
     : [];
 
-  const baysList = MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }));
+  const baysList = baysResult.success && baysResult.data
+    ? baysResult.data.map((b) => ({ id: b.id, name: b.name }))
+    : [];
 
   // Server action bridge for live re-fetching
   async function refreshRepairs() {
     'use server';
-    const [res, mechs] = await Promise.all([
+    const [res, mechs, bays] = await Promise.all([
       fetchAdminRepairsAction(),
       fetchOnShiftMechanicsAction(),
+      fetchServiceBaysAction(),
     ]);
     if (res.success && res.data) {
       return {
@@ -58,6 +66,9 @@ export default async function AdminRepairsPage() {
         summary: res.data.summary,
         mechanics: mechs.success && mechs.data
           ? mechs.data.map((m) => ({ id: m.id, name: m.name, status: m.status }))
+          : [],
+        bays: bays.success && bays.data
+          ? bays.data.map((b) => ({ id: b.id, name: b.name }))
           : [],
       };
     }
@@ -73,13 +84,14 @@ export default async function AdminRepairsPage() {
       : [];
   }
 
-  // Server action bridge for reassignment
+  // Server action bridge for mechanic and/or service bay assignment
   async function reassignMechanic(
     workOrderId: string,
     orderNumber: string,
-    mechanicId: string,
-    mechanicName: string,
+    mechanicId: string | null,
+    mechanicName: string | null,
     bayId?: string | null,
+    bayName?: string | null,
     reason?: string
   ) {
     'use server';
@@ -89,6 +101,7 @@ export default async function AdminRepairsPage() {
       mechanicId,
       mechanicName,
       bayId,
+      bayName,
       reason,
     });
     return res.success;
