@@ -1,6 +1,71 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
-import { resolveSession, evaluateRouteAccess } from '@/lib/auth/session-guards'
+import {
+  resolveSession,
+  evaluateRouteAccess,
+  classifyRoute,
+} from '@/lib/auth/session-guards'
+
+const SESSION_COOKIES_TO_CLEAR = [
+  'swift-session-role',
+  'swift-session-staff-role',
+  'swift-user-name',
+  'swift-session-user-id',
+  'swift_admin_elevated',
+  'swift_active_shift_id',
+  'swift-pending-staff-auth',
+] as const
+
+async function checkInactivePortalSession(
+  resolvedSession: ReturnType<typeof resolveSession>,
+  pathname: string,
+  supabase: ReturnType<typeof createServerClient> | null
+): Promise<void> {
+  const routeClass = classifyRoute(pathname)
+  const isProtectedPortal = routeClass === 'STAFF_PORTAL' || routeClass === 'ADMIN_PORTAL'
+
+  if (!resolvedSession.isAuthenticated || !resolvedSession.userId || !isProtectedPortal) {
+    return
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (!supabaseUrl) {
+    return
+  }
+
+  try {
+    const lookupClient = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseClient(supabaseUrl, process.env.SUPABASE_SERVICE_ROLE_KEY)
+      : supabase
+
+    if (!lookupClient) {
+      return
+    }
+
+    const { data: profile } = await lookupClient
+      .from('profiles')
+      .select('status')
+      .eq('id', resolvedSession.userId)
+      .maybeSingle()
+
+    if (profile?.status !== 'Inactive' && profile?.status !== 'Suspended') {
+      return
+    }
+
+    resolvedSession.isAuthenticated = false
+    resolvedSession.role = null
+    resolvedSession.isInactive = true
+
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {
+        // Non-blocking sign-out
+      })
+    }
+  } catch {
+    // Fall through to layout-level server session check on lookup errors
+  }
+}
 
 export async function updateSession(request: NextRequest) {
   const requestHeaders = new Headers(request.headers)
@@ -13,10 +78,11 @@ export async function updateSession(request: NextRequest) {
   })
 
   let user = null
+  let supabase: ReturnType<typeof createServerClient> | null = null
 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     try {
-      const supabase = createServerClient(
+      supabase = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
         {
@@ -54,6 +120,8 @@ export async function updateSession(request: NextRequest) {
 
   // Evaluate route guard rules
   const resolvedSession = resolveSession(request.cookies, user)
+  await checkInactivePortalSession(resolvedSession, request.nextUrl.pathname, supabase)
+
   const decision = evaluateRouteAccess(request.nextUrl.pathname, resolvedSession)
 
   if (decision.action === 'REDIRECT' && decision.destination) {
@@ -65,6 +133,13 @@ export async function updateSession(request: NextRequest) {
     // Forward any updated cookies to the redirect response
     for (const cookie of supabaseResponse.cookies.getAll()) {
       redirectResponse.cookies.set(cookie.name, cookie.value)
+    }
+
+    // Explicitly purge SWIFT session cookies when terminating an inactive account session
+    if (resolvedSession.isInactive) {
+      for (const cookieName of SESSION_COOKIES_TO_CLEAR) {
+        redirectResponse.cookies.delete(cookieName)
+      }
     }
 
     return redirectResponse
