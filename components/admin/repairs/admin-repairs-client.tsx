@@ -2,12 +2,17 @@
 
 import React, { useState, useTransition, useMemo } from 'react';
 import { AlertCircle } from 'lucide-react';
+import type { WorkOrderLaborTask } from '@/lib/types/workshop';
 import type {
   AdminMotorRepairItem,
   RepairsDashboardKpiSummary,
   RepairsFilterState,
 } from '@/lib/repairs/repairs-contracts';
-import { filterAdminRepairs, computeRepairsKpiSummary } from '@/lib/repairs/repairs-utils';
+import {
+  filterAdminRepairs,
+  computeRepairsKpiSummary,
+  deriveStageBadge,
+} from '@/lib/repairs/repairs-utils';
 import { RepairsKpiSummary } from './repairs-kpi-summary';
 import { RepairsFilterBar } from './repairs-filter-bar';
 import { RepairMotorCard } from './repair-motor-card';
@@ -96,6 +101,13 @@ export function AdminRepairsClient({
           }
         }
 
+        const rawTasks = payload.labor_tasks ?? payload.laborTasks;
+        const nextLaborTasks = Array.isArray(rawTasks)
+          ? (rawTasks as WorkOrderLaborTask[])
+          : current.laborTasks;
+        const nextNotes =
+          payload.notes !== undefined ? (payload.notes as string | null) : current.notes;
+
         const updatedItem: AdminMotorRepairItem = {
           ...current,
           mechanicId: nextMechanicId,
@@ -103,8 +115,11 @@ export function AdminRepairsClient({
           bayId: nextBayId,
           bayName: nextBayName,
           status: nextStatus,
+          stageBadge: deriveStageBadge(nextStatus),
           startedAt: (payload.started_at as string) ?? current.startedAt,
           completedAt: (payload.completed_at as string) ?? current.completedAt,
+          notes: nextNotes,
+          laborTasks: nextLaborTasks,
           updatedAt: (payload.updated_at as string) ?? new Date().toISOString(),
         };
 
@@ -114,9 +129,12 @@ export function AdminRepairsClient({
         // Synchronously update summary KPI counts including bay utilization
         setSummary(computeRepairsKpiSummary(updatedItems, liveBays.length || 4));
 
-        if (selectedItem && (selectedItem.id === updatedItem.id || selectedItem.orderNumber === updatedItem.orderNumber)) {
-          setSelectedItem(updatedItem);
-        }
+        setSelectedItem((prevSelected) =>
+          prevSelected &&
+          (prevSelected.id === updatedItem.id || prevSelected.orderNumber === updatedItem.orderNumber)
+            ? updatedItem
+            : prevSelected
+        );
 
         return updatedItems;
       });

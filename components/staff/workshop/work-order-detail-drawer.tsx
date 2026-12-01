@@ -15,7 +15,7 @@ import {
 import type { DetailedWorkOrder, WorkOrderLaborTask } from "@/lib/types/workshop";
 import type { WorkOrderStatus } from "@/lib/types/service";
 import type { OnShiftMechanic } from "@/lib/workshop/intake-dispatch-contracts";
-import { updateWorkOrderLaborTasksAction } from "@/lib/workshop/workshop-actions";
+import { updateWorkOrderLaborTasksAction } from "@/lib/workshop/workshop-server-actions";
 import { calculateElapsedMinutes } from "@/lib/repairs/repairs-utils";
 
 interface WorkOrderDetailDrawerProps {
@@ -180,7 +180,8 @@ function useLaborTasksState(
 
   async function toggleTask(taskId: string) {
     if (!order) return;
-    const nextTasks = tasks.map((t) =>
+    const previousTasks = tasks;
+    const nextTasks = previousTasks.map((t) =>
       t.id === taskId
         ? {
             ...t,
@@ -207,6 +208,7 @@ function useLaborTasksState(
       }, 2000);
     } catch (err) {
       console.error("[WorkOrderDetailDrawer] toggleTask error:", err);
+      setTasks(previousTasks);
       setSaveStatus("error");
     }
   }
@@ -322,7 +324,11 @@ export function WorkOrderDetailDrawer({
 
   if (!isOpen || !order) return null;
 
-  const canToggle = order.status === "IN PROGRESS" || order.status === "PENDING_PARTS" || isAdmin;
+  const canToggle =
+    order.status === "QUEUED" ||
+    order.status === "IN PROGRESS" ||
+    order.status === "PENDING_PARTS" ||
+    isAdmin;
   const elapsedMinutes = calculateElapsedMinutes(order.startedAt, order.createdAt);
 
   return (

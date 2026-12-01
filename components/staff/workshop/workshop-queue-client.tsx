@@ -25,7 +25,7 @@ import {
   assignMechanicAction,
   fetchOnShiftMechanicsAction,
   updateWorkOrderLaborTasksAction,
-} from "@/lib/workshop/workshop-actions";
+} from "@/lib/workshop/workshop-server-actions";
 import { DANTE_REYES_PROFILE_ID, MOCK_SERVICE_BAYS } from "@/lib/workshop/workshop-mock-data";
 import { normalizeProfileId } from "@/lib/staff/constants";
 import { WorkshopQueueHeader } from "./workshop-queue-header";
@@ -125,26 +125,40 @@ export function WorkshopQueueClient({
     return orders.find((o) => o.id === selectedOrderId || o.orderNumber === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
 
-  // Dynamic bays list (deduplicated by both bay ID and normalized bay name)
+  // Dynamic bays list (deduplicated by both bay ID and normalized name; live DB bay names override mock labels)
   const baysList = useMemo(() => {
     const byId = new Map<string, { id: string; name: string }>();
     const seenNames = new Set<string>();
 
+    const addUniqueBay = (id: string, rawName: string) => {
+      const name = rawName.trim();
+      const normalized = name.toLowerCase();
+      if (!name || byId.has(id) || seenNames.has(normalized)) return;
+      byId.set(id, { id, name });
+      seenNames.add(normalized);
+    };
+
+    const overrideBayName = (existing: { id: string; name: string }, bayName: string) => {
+      const normalized = bayName.toLowerCase();
+      if (bayName === "Unassigned Bay" || existing.name === bayName || seenNames.has(normalized)) return;
+      seenNames.delete(existing.name.toLowerCase());
+      existing.name = bayName;
+      seenNames.add(normalized);
+    };
+
     for (const b of MOCK_SERVICE_BAYS) {
-      const normalized = b.name.trim().toLowerCase();
-      if (!byId.has(b.id) && !seenNames.has(normalized)) {
-        byId.set(b.id, { id: b.id, name: b.name });
-        seenNames.add(normalized);
-      }
+      addUniqueBay(b.id, b.name);
     }
 
     for (const item of orders) {
-      if (!item.bayName) continue;
-      const candidateId = item.bayId || item.bayName;
-      const normalized = item.bayName.trim().toLowerCase();
-      if (!byId.has(candidateId) && !seenNames.has(normalized)) {
-        byId.set(candidateId, { id: candidateId, name: item.bayName });
-        seenNames.add(normalized);
+      const bayName = item.bayName?.trim();
+      if (!bayName) continue;
+
+      const existing = item.bayId ? byId.get(item.bayId) : undefined;
+      if (existing) {
+        overrideBayName(existing, bayName);
+      } else {
+        addUniqueBay(item.bayId || bayName, bayName);
       }
     }
 
