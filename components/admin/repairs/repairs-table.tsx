@@ -62,7 +62,6 @@ export function RepairsTable({ items, onSelect }: Readonly<RepairsTableProps>) {
                     {item.plateNumber}
                   </div>
                   <div className="text-xs text-text-muted">{item.vehicleModel}</div>
-                  <div className="text-[10px] font-mono text-text-muted mt-0.5">{item.chassisNumber}</div>
                 </td>
 
                 {/* Customer */}

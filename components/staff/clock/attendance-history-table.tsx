@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Calendar } from "lucide-react";
+import React, { useState, useMemo, useCallback } from "react";
+import { Calendar, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { usePunchStore } from "@/lib/store/punch-store";
 import type { PunchLog } from "@/lib/types/logs";
-import { normalizeProfileId } from "@/lib/staff/constants";
-import { MOCK_STAFF_PROFILES } from "@/lib/mock-data/users";
 import { TablePagination, usePagination } from "@/components/common/table-pagination";
+import {
+  groupAttendanceLogsByDay,
+  filterUserAttendanceLogs,
+} from "@/lib/staff/attendance-history-utils";
 
 export interface AttendanceHistoryTableProps {
   initialLogs?: PunchLog[];
@@ -25,155 +27,6 @@ function getStatusBadgeClass(status: string): string {
   return "bg-bg-muted text-text-secondary border border-border";
 }
 
-function formatDisplayDate(dateStr: string): string {
-  if (!dateStr) return "—";
-  const todayIso = new Date().toISOString().split("T")[0];
-  if (dateStr === todayIso) {
-    return `${dateStr} (Today)`;
-  }
-  return dateStr;
-}
-
-function formatDisplayTime(timeStr?: string, dateStr?: string): string {
-  if (!timeStr || timeStr === "—" || timeStr.includes("-- Active Shift --")) {
-    return timeStr || "—";
-  }
-  // If already in 12-hour AM/PM format (e.g., "09:35:51 PM" or "8:00 AM"), return as-is
-  if (/\b(AM|PM)\b/i.test(timeStr)) {
-    return timeStr;
-  }
-  // If it's a 24-hour UTC slice like "13:30" or "13:30:00" from a database timestamp:
-  const match24 = new RegExp(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/).exec(timeStr);
-  if (match24) {
-    try {
-      const baseDate = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : new Date().toISOString().split("T")[0];
-      const hh = match24[1].padStart(2, "0");
-      const mm = match24[2];
-      const ss = match24[3] || "00";
-      const d = new Date(`${baseDate}T${hh}:${mm}:${ss}Z`);
-      if (!Number.isNaN(d.getTime())) {
-        return d.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: true,
-        });
-      }
-    } catch {
-      // Fallback below
-    }
-  }
-
-  // If it's an ISO timestamp
-  const parsedDate = new Date(timeStr);
-  if (!Number.isNaN(parsedDate.getTime())) {
-    return parsedDate.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    });
-  }
-
-  return timeStr;
-}
-
-function resolveDisplayStatus(isActive: boolean, status?: string): string {
-  if (isActive) {
-    return status === "on_shift" ? "On Shift" : (status || "On Shift");
-  }
-  const isOngoing = status === "On Shift" || status === "on_shift" || status === "Break" || status === "break";
-  if (isOngoing) {
-    return "Completed";
-  }
-  return status || "Completed";
-}
-
-function resolveDisplayTimeOut(isActive: boolean, timeOut?: string, date?: string): string {
-  if (isActive) {
-    return "-- Active Shift --";
-  }
-  if (!timeOut || timeOut === "-- Active Shift --" || timeOut === "—" || timeOut === "-") {
-    return "—";
-  }
-  return formatDisplayTime(timeOut, date);
-}
-
-function resolveDisplayDuration(isActive: boolean, formattedTimer: string, duration?: string): string {
-  if (isActive) {
-    return formattedTimer;
-  }
-  if (duration && duration !== "—" && duration !== "-" && duration !== "00h 00m") {
-    return duration;
-  }
-  return "—";
-}
-
-function matchesProfileOrStaff(
-  log: PunchLog,
-  currentStaff?: string,
-  currentProfileId?: string,
-  profileName?: string,
-  canonicalCurrent?: string
-): boolean {
-  if (!currentStaff && !currentProfileId) return true;
-  const currentName = currentStaff?.trim().toLowerCase();
-  const logStaff = log.staff?.trim().toLowerCase();
-  const isCashierLegacy = logStaff === "swift fast-lane cashier";
-  const matchesStaffName = Boolean(
-    logStaff && (
-      (currentName && (logStaff === currentName || (isCashierLegacy && currentName === "mike morales"))) ||
-      (profileName && (logStaff === profileName || (isCashierLegacy && profileName === "mike morales")))
-    )
-  );
-  const matchesProfileId = Boolean(
-    currentProfileId &&
-      log.profileId &&
-      (log.profileId === currentProfileId || (canonicalCurrent && log.profileId === canonicalCurrent))
-  );
-  return matchesStaffName || matchesProfileId;
-}
-
-function filterUserAttendanceLogs(
-  raw: PunchLog[],
-  currentStaff?: string,
-  currentProfileId?: string
-): PunchLog[] {
-  const canonicalCurrent = normalizeProfileId(currentProfileId);
-  const matchedProfile = MOCK_STAFF_PROFILES.find(
-    (p) => p.id === currentProfileId || (canonicalCurrent && p.id === canonicalCurrent)
-  );
-  const profileName = matchedProfile?.name?.trim().toLowerCase();
-
-  const myLogs = raw.filter((log) => {
-    const isCompleted = log.status?.toLowerCase() === "completed";
-    const isInstantSameTime = Boolean(log.timeIn && log.timeOut && log.timeIn === log.timeOut);
-    const hasNoRealDuration = !log.duration || log.duration === "—" || log.duration === "-" || log.duration === "00h 00m";
-    if (isCompleted && isInstantSameTime && hasNoRealDuration) {
-      return false;
-    }
-    return matchesProfileOrStaff(log, currentStaff, currentProfileId, profileName, canonicalCurrent);
-  });
-
-  const dedupedMap = new Map<string, PunchLog>();
-  for (const log of myLogs) {
-    const timeInDisplay = formatDisplayTime(log.timeIn, log.date);
-    const staffKey = (log.profileId || log.staff || "").trim().toLowerCase();
-    const key = `${staffKey}_${log.date}_${timeInDisplay}`;
-    const existing = dedupedMap.get(key);
-    if (!existing) {
-      dedupedMap.set(key, log);
-    } else {
-      const logCompleted = log.status?.toLowerCase() === "completed";
-      const existingCompleted = existing.status?.toLowerCase() === "completed";
-      if (logCompleted && !existingCompleted) {
-        dedupedMap.set(key, log);
-      }
-    }
-  }
-  return Array.from(dedupedMap.values());
-}
-
 export function AttendanceHistoryTable({
   initialLogs,
   title = "My Attendance & Shift Log History",
@@ -184,22 +37,38 @@ export function AttendanceHistoryTable({
     isShiftActive,
     activeShiftId,
     formattedTimer,
+    shiftSeconds,
     currentStaff,
     currentProfileId,
   } = usePunchStore();
 
-  const logs = useMemo(() => {
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(() => new Set());
+
+  const toggleDate = useCallback((date: string) => {
+    setExpandedDates((prev) => {
+      const next = new Set(prev);
+      if (next.has(date)) {
+        next.delete(date);
+      } else {
+        next.add(date);
+      }
+      return next;
+    });
+  }, []);
+
+  const dailyRecords = useMemo(() => {
     const raw = storeLogs.length > 0 ? storeLogs : (initialLogs ?? []);
     const filtered = filterUserAttendanceLogs(raw, currentStaff, currentProfileId);
-    return [...filtered].sort((a, b) => {
-      if (a.date !== b.date) {
-        return b.date.localeCompare(a.date);
-      }
-      return (b.timeIn || "").localeCompare(a.timeIn || "");
+    return groupAttendanceLogsByDay(filtered, {
+      isShiftActive,
+      activeShiftId,
+      formattedTimer,
+      activeShiftSeconds: shiftSeconds,
+      currentStaff,
     });
-  }, [storeLogs, initialLogs, currentStaff, currentProfileId]);
+  }, [storeLogs, initialLogs, currentStaff, currentProfileId, isShiftActive, activeShiftId, formattedTimer, shiftSeconds]);
 
-  const pagination = usePagination(logs, 10);
+  const pagination = usePagination(dailyRecords, 10);
 
   return (
     <div
@@ -229,54 +98,159 @@ export function AttendanceHistoryTable({
             </tr>
           </thead>
           <tbody className="divide-y border-border">
-            {logs.length > 0 ? (
-              pagination.paginatedItems.map((log, index) => {
-                const isActive =
-                  isShiftActive &&
-                  (log.status === "On Shift" || log.status === "on_shift" || log.status === "Break" || log.status === "break") &&
-                  (activeShiftId ? log.id === activeShiftId : (index === 0 && log.timeOut === "-- Active Shift --"));
-
-                const isCashierLog =
-                  log.staff === "SWIFT Fast-Lane Cashier" ||
-                  ((log.profileId === "c0000000-0000-0000-0000-000000000002" ||
-                    log.profileId === "00000000-0000-0000-0000-000000000002") &&
-                    (!log.staff || log.staff === "Staff Member" || log.staff === "SWIFT Fast-Lane Cashier"));
-                const displayStaffName = isCashierLog ? (currentStaff || "Mike Morales") : log.staff;
-
-                const displayStatus = resolveDisplayStatus(isActive, log.status);
-                const displayTimeOut = resolveDisplayTimeOut(isActive, log.timeOut, log.date);
-                const displayDuration = resolveDisplayDuration(isActive, formattedTimer, log.duration);
+            {dailyRecords.length > 0 ? (
+              pagination.paginatedItems.map((day) => {
+                const isExpanded = expandedDates.has(day.date);
+                const hasMultipleShifts = day.shifts.length > 1;
 
                 return (
-                  <tr
-                    key={log.id || `shift-log-${index}`}
-                    className="hover:bg-bg-hover transition-colors font-medium"
-                  >
-                    <td className="py-3 px-4 text-text-primary font-bold">
-                      {formatDisplayDate(log.date)}
-                    </td>
-                    <td className="py-3 px-4 text-text-secondary">{displayStaffName}</td>
-                    <td className="py-3 px-4 text-text-secondary font-mono">{formatDisplayTime(log.timeIn, log.date)}</td>
-                    <td className="py-3 px-4 font-mono">
-                      {isActive ? (
-                        <span className="text-accent font-semibold">-- Active Shift --</span>
-                      ) : (
-                        <span className="text-text-secondary">{displayTimeOut}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 font-mono font-bold text-text-primary">
-                      {displayDuration}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${getStatusBadgeClass(
-                          displayStatus
-                        )}`}
-                      >
-                        {displayStatus}
-                      </span>
-                    </td>
-                  </tr>
+                  <React.Fragment key={day.date}>
+                    <tr
+                      onClick={() => {
+                        if (hasMultipleShifts) {
+                          toggleDate(day.date);
+                        }
+                      }}
+                      className={`transition-colors font-medium ${
+                        hasMultipleShifts ? "cursor-pointer hover:bg-bg-hover/80" : "hover:bg-bg-hover"
+                      }`}
+                    >
+                      {/* Date & Expand toggle */}
+                      <td className="py-3 px-4 text-text-primary font-bold">
+                        <div className="flex items-center gap-2">
+                          {hasMultipleShifts ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleDate(day.date);
+                              }}
+                              aria-label={isExpanded ? `Collapse ${day.date} shifts` : `Expand ${day.date} shifts`}
+                              className="p-1 -ml-1 rounded text-text-muted hover:text-text-primary hover:bg-bg-muted transition-colors cursor-pointer"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 text-primary" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          ) : (
+                            <div className="w-3.5" />
+                          )}
+                          <span>{day.displayDate}</span>
+                          {hasMultipleShifts && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                              {day.shifts.length} shifts
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Staff Name */}
+                      <td className="py-3 px-4 text-text-secondary">{day.staffName}</td>
+
+                      {/* Time-In (First Clock-In) */}
+                      <td className="py-3 px-4 text-text-secondary font-mono">{day.firstTimeIn}</td>
+
+                      {/* Time-Out (Last Clock-Out or Active Shift) */}
+                      <td className="py-3 px-4 font-mono">
+                        {day.isActive ? (
+                          <span className="text-accent font-semibold">-- Active Shift --</span>
+                        ) : (
+                          <span className="text-text-secondary">{day.lastTimeOut}</span>
+                        )}
+                      </td>
+
+                      {/* Shift Duration (Total accumulated daily duration) */}
+                      <td className="py-3 px-4 font-mono font-bold text-text-primary">
+                        {day.displayTotalDuration}
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${getStatusBadgeClass(
+                            day.status
+                          )}`}
+                        >
+                          {day.status}
+                        </span>
+                      </td>
+                    </tr>
+
+                    {/* Expandable Session Breakdown */}
+                    {isExpanded && hasMultipleShifts && (
+                      <tr className="bg-bg-base/40 border-b border-border">
+                        <td colSpan={6} className="p-3 sm:p-4">
+                          <div className="bg-bg-surface border border-border rounded-xl p-3 sm:p-4 shadow-2xs space-y-2.5">
+                            <div className="flex items-center justify-between pb-2 border-b border-border">
+                              <div className="flex items-center gap-2">
+                                <Clock className="w-3.5 h-3.5 text-primary" />
+                                <h5 className="text-xs font-bold text-text-primary">
+                                  Shift Sessions Breakdown &bull; {day.date}
+                                </h5>
+                              </div>
+                              <span className="text-[11px] text-text-muted font-medium">
+                                {day.shifts.length} recorded sessions
+                              </span>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs border-collapse">
+                                <thead>
+                                  <tr className="text-text-muted font-bold border-b border-border/60 text-[10px] uppercase tracking-wider">
+                                    <th className="py-1.5 px-3">Session</th>
+                                    <th className="py-1.5 px-3">Time-In</th>
+                                    <th className="py-1.5 px-3">Time-Out</th>
+                                    <th className="py-1.5 px-3">Duration</th>
+                                    <th className="py-1.5 px-3">Status</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border/40">
+                                  {day.shifts.map((shift, idx) => (
+                                    <tr
+                                      key={shift.log.id || `shift-${day.date}-${idx}`}
+                                      className="hover:bg-bg-hover/40 transition-colors"
+                                    >
+                                      <td className="py-2 px-3 font-bold text-text-primary">
+                                        Session #{idx + 1}
+                                      </td>
+                                      <td className="py-2 px-3 font-mono text-text-secondary">
+                                        {shift.displayTimeIn}
+                                      </td>
+                                      <td className="py-2 px-3 font-mono">
+                                        {shift.isActive ? (
+                                          <span className="text-accent font-semibold">
+                                            -- Active Shift --
+                                          </span>
+                                        ) : (
+                                          <span className="text-text-secondary">
+                                            {shift.displayTimeOut}
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2 px-3 font-mono font-bold text-text-primary">
+                                        {shift.displayDuration}
+                                      </td>
+                                      <td className="py-2 px-3">
+                                        <span
+                                          className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold ${getStatusBadgeClass(
+                                            shift.displayStatus
+                                          )}`}
+                                        >
+                                          {shift.displayStatus}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 );
               })
             ) : (
@@ -297,7 +271,7 @@ export function AttendanceHistoryTable({
         pageSize={pagination.pageSize}
         onPageChange={pagination.onPageChange}
         onPageSizeChange={pagination.onPageSizeChange}
-        itemName="shifts"
+        itemName="days"
       />
     </div>
   );

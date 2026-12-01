@@ -58,7 +58,7 @@ export function RepairsFilterBar({
             type="text"
             value={filters.searchQuery}
             onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
-            placeholder="Search by license plate, model, customer, chassis #..."
+            placeholder="Search by license plate, model, customer, work order..."
             className="w-full pl-9 pr-8 py-2 rounded-lg bg-bg-base border border-border-subtle text-sm text-text-primary placeholder:text-text-muted focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
           />
           {filters.searchQuery && (

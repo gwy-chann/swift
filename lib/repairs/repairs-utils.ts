@@ -24,15 +24,6 @@ export function deriveVehicleMake(vehicleModel: string): string {
 }
 
 /**
- * Derives a consistent chassis/VIN token for display and tracking.
- */
-export function deriveChassisNumber(orderNumber: string, plateNumber: string, id: string): string {
-  const cleanPlate = (plateNumber || 'SWIFT').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  const shortId = (id || orderNumber || '0000').replaceAll('-', '').slice(-4).toUpperCase();
-  return `CHAS-${cleanPlate}-${shortId}`;
-}
-
-/**
  * Maps database WorkOrderStatus to user-facing RepairStageBadge.
  */
 export function deriveStageBadge(status: WorkOrderStatus): RepairStageBadge {
@@ -72,7 +63,6 @@ export function mapToAdminMotorRepairItem(order: DetailedWorkOrder): AdminMotorR
   return {
     ...order,
     vehicleMake: deriveVehicleMake(order.vehicleModel),
-    chassisNumber: deriveChassisNumber(order.orderNumber, order.plateNumber, order.id),
     stageBadge: deriveStageBadge(order.status),
     elapsedMinutes: calculateElapsedMinutes(order.startedAt, order.createdAt),
   };
@@ -139,7 +129,7 @@ export function filterAdminRepairs(
     result = result.filter((item) => item.bayId === filters.bayFilter || item.bayName === filters.bayFilter);
   }
 
-  // Search Query (plate, model, customer, chassis, service)
+  // Search Query (plate, model, customer, service, work order)
   if (filters.searchQuery && filters.searchQuery.trim().length > 0) {
     const q = filters.searchQuery.trim().toLowerCase();
     result = result.filter(
@@ -148,7 +138,6 @@ export function filterAdminRepairs(
         item.vehicleModel?.toLowerCase().includes(q) ||
         item.customerName?.toLowerCase().includes(q) ||
         item.customerPhone?.toLowerCase().includes(q) ||
-        item.chassisNumber?.toLowerCase().includes(q) ||
         item.orderNumber?.toLowerCase().includes(q) ||
         item.serviceName?.toLowerCase().includes(q) ||
         item.notes?.toLowerCase().includes(q) ||

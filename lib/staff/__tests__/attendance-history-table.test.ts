@@ -7,6 +7,9 @@ import {
   ShiftStatusSchema,
   type PunchLog,
 } from '../../../specs/030-staff-shift-attendance-log-history/contracts/attendance-history.ts';
+import {
+  groupAttendanceLogsByDay,
+} from '../attendance-history-utils.ts';
 
 /**
  * Helper to format date display with optional (Today) tag
@@ -242,6 +245,157 @@ describe('STORY-5.3: Staff Shift Attendance Log History & Timesheet Tracking (SI
       assert.ok(yesterdayLog);
       assert.equal(yesterdayLog.status, 'Completed', 'Yesterday abandoned shift must be auto-closed');
       assert.notEqual(yesterdayLog.timeOut, '-- Active Shift --');
+    });
+  });
+
+  describe('Scenario 6: Same-Day Shift Consolidation and Grouping (SIAA-125)', () => {
+    it('consolidates multiple punches on the same day into 1 daily record with accumulated duration', () => {
+      const logs: PunchLog[] = [
+        {
+          id: 'PUNCH-01',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '12:06:57 AM',
+          timeOut: '12:13:02 AM',
+          duration: '00h 06m',
+          status: 'Completed',
+        },
+        {
+          id: 'PUNCH-02',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '12:51:38 AM',
+          timeOut: '12:52:04 AM',
+          duration: '00h 01m',
+          status: 'Completed',
+        },
+        {
+          id: 'PUNCH-03',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '12:52:40 AM',
+          timeOut: '12:55:11 AM',
+          duration: '00h 02m',
+          status: 'Completed',
+        },
+        {
+          id: 'PUNCH-04',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '01:12:46 AM',
+          timeOut: '01:13:01 AM',
+          duration: '00h 01m',
+          status: 'Completed',
+        },
+      ];
+
+      const groups = groupAttendanceLogsByDay(logs, {
+        referenceDate: new Date('2026-11-30T12:00:00Z'),
+      });
+
+      assert.equal(groups.length, 1, 'Should consolidate 4 logs on the same date into exactly 1 daily record');
+      const day = groups[0];
+      assert.equal(day.date, '2026-11-30');
+      assert.equal(day.displayDate, '2026-11-30 (Today)');
+      assert.equal(day.staffName, 'Dante Reyes');
+      assert.equal(day.firstTimeIn, '12:06:57 AM', 'First time in must be earliest clock-in');
+      assert.equal(day.lastTimeOut, '01:13:01 AM', 'Last time out must be latest clock-out');
+      assert.equal(day.status, 'Completed');
+      assert.equal(day.shifts.length, 4, 'Must retain all 4 session intervals');
+      // 6m + 1m + 2m + 1m = 10m
+      assert.equal(day.displayTotalDuration, '00h 10m');
+    });
+
+    it('handles ongoing active shift on top of prior completed shifts for the same day', () => {
+      const logs: PunchLog[] = [
+        {
+          id: 'PUNCH-01',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '12:06:57 AM',
+          timeOut: '12:13:02 AM',
+          duration: '00h 06m',
+          status: 'Completed',
+        },
+        {
+          id: 'PUNCH-ACTIVE',
+          date: '2026-11-30',
+          staff: 'Dante Reyes',
+          timeIn: '05:36:21 AM',
+          timeOut: '-- Active Shift --',
+          duration: '02:29:26',
+          status: 'On Shift',
+        },
+      ];
+
+      const groups = groupAttendanceLogsByDay(logs, {
+        isShiftActive: true,
+        activeShiftId: 'PUNCH-ACTIVE',
+        formattedTimer: '02:29:26',
+        activeShiftSeconds: 8966, // 2h 29m 26s
+        currentStaff: 'Dante Reyes',
+        referenceDate: new Date('2026-11-30T12:00:00Z'),
+      });
+
+      assert.equal(groups.length, 1);
+      const day = groups[0];
+      assert.equal(day.isActive, true);
+      assert.equal(day.status, 'On Shift');
+      assert.equal(day.firstTimeIn, '12:06:57 AM');
+      assert.equal(day.lastTimeOut, '-- Active Shift --');
+      // Completed: 360s (6m) + Active: 8966s = 9326s -> 02:35:26
+      assert.equal(day.totalDurationSeconds, 360 + 8966);
+      assert.equal(day.displayTotalDuration, '02:35:26');
+      assert.equal(day.shifts.length, 2);
+      assert.equal(day.shifts[0].isActive, false);
+      assert.equal(day.shifts[1].isActive, true);
+    });
+
+    it('groups multiple days and orders them newest date first', () => {
+      const logs: PunchLog[] = [
+        {
+          id: 'DAY1-1',
+          date: '2026-11-28',
+          staff: 'Dante Reyes',
+          timeIn: '08:00:00 AM',
+          timeOut: '12:00:00 PM',
+          duration: '04h 00m',
+          status: 'Completed',
+        },
+        {
+          id: 'DAY2-1',
+          date: '2026-11-29',
+          staff: 'Dante Reyes',
+          timeIn: '08:00:00 AM',
+          timeOut: '05:00:00 PM',
+          duration: '09h 00m',
+          status: 'Completed',
+        },
+        {
+          id: 'DAY1-2',
+          date: '2026-11-28',
+          staff: 'Dante Reyes',
+          timeIn: '01:00:00 PM',
+          timeOut: '05:00:00 PM',
+          duration: '04h 00m',
+          status: 'Completed',
+        },
+      ];
+
+      const groups = groupAttendanceLogsByDay(logs, {
+        referenceDate: new Date('2026-11-29T12:00:00Z'),
+      });
+
+      assert.equal(groups.length, 2, 'Should group into 2 days');
+      assert.equal(groups[0].date, '2026-11-29', 'Newest date must be first');
+      assert.equal(groups[0].shifts.length, 1);
+      assert.equal(groups[0].displayTotalDuration, '09h 00m');
+
+      assert.equal(groups[1].date, '2026-11-28', 'Older date must follow');
+      assert.equal(groups[1].shifts.length, 2);
+      assert.equal(groups[1].displayTotalDuration, '08h 00m');
+      assert.equal(groups[1].firstTimeIn, '08:00:00 AM');
+      assert.equal(groups[1].lastTimeOut, '05:00:00 PM');
     });
   });
 });

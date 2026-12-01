@@ -162,7 +162,7 @@ export function LoginForm({
           onChange={(e) => setEmail(e.target.value)}
           placeholder={portalConfig.demoAccount.email}
           disabled={isLoading}
-          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-900 dark:text-white text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400 focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 transition-colors"
+          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-blue-500 focus:ring-1 focus:ring-slate-900 dark:focus:ring-blue-500/40 transition-colors"
         />
       </div>
 
@@ -184,7 +184,7 @@ export function LoginForm({
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••••••"
             disabled={isLoading}
-            className="w-full min-h-[44px] px-3.5 py-2.5 pr-12 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-900 dark:text-white text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400 focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 transition-colors"
+            className="w-full min-h-[44px] px-3.5 py-2.5 pr-12 rounded-lg border border-slate-300 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 text-base sm:text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-900 dark:focus:border-blue-500 focus:ring-1 focus:ring-slate-900 dark:focus:ring-blue-500/40 transition-colors"
           />
           <button
             type="button"
@@ -192,7 +192,7 @@ export function LoginForm({
             disabled={isLoading}
             tabIndex={-1}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             {showPassword ? (
               <EyeOff className="w-4 h-4" />
@@ -211,7 +211,7 @@ export function LoginForm({
             checked={rememberTerminal}
             onChange={(e) => setRememberTerminal(e.target.checked)}
             disabled={isLoading}
-            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#0f172a] dark:text-blue-600 focus:ring-[#0f172a] dark:focus:ring-blue-500 accent-[#0f172a] dark:accent-blue-600 cursor-pointer"
+            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#0f172a] dark:text-blue-500 focus:ring-[#0f172a] dark:focus:ring-blue-500 accent-[#0f172a] dark:accent-blue-500 cursor-pointer"
           />
           <span className="font-medium text-slate-700 dark:text-slate-300 text-xs sm:text-xs">
             Remember this terminal
@@ -225,7 +225,7 @@ export function LoginForm({
               "Please contact your shop administrator to reset your credentials."
             )
           }
-          className="font-bold text-slate-900 dark:text-slate-100 hover:underline transition-colors cursor-pointer py-1 text-xs"
+          className="font-bold text-slate-900 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer py-1 text-xs"
         >
           Forgot password?
         </button>
@@ -235,7 +235,7 @@ export function LoginForm({
       <button
         type="submit"
         disabled={isLoading}
-        className={`w-full min-h-[46px] mt-2 py-3 px-4 rounded-lg font-semibold text-sm text-white bg-[#0f172a] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 active:scale-[0.99] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 ${
+        className={`w-full min-h-[46px] mt-2 py-3 px-4 rounded-lg font-semibold text-sm text-white bg-[#0f172a] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 active:scale-[0.99] transition-all cursor-pointer shadow-md dark:shadow-lg dark:shadow-blue-950/50 flex items-center justify-center gap-2 ${
           isLoading ? "opacity-75 cursor-not-allowed" : ""
         }`}
       >

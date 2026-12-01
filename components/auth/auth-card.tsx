@@ -47,9 +47,9 @@ export function AuthCard({ initialNotice }: Readonly<AuthCardProps> = {}) {
   return (
     <div className="w-full max-w-[440px] px-2 sm:px-0 flex flex-col items-center">
       {/* Floating Card with Light & Dark Mode Surfaces */}
-      <div className="w-full p-6 sm:p-8 md:p-10 rounded-2xl bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/70 dark:border-slate-800 transition-colors">
+      <div className="w-full p-6 sm:p-8 md:p-10 rounded-2xl bg-white dark:bg-[#111827] shadow-xl shadow-slate-200/50 dark:shadow-2xl dark:shadow-black/60 border border-slate-200/70 dark:border-slate-800/90 dark:ring-1 dark:ring-white/5 transition-colors duration-200">
         <div className="mb-6">
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Welcome back to SWIFT
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">

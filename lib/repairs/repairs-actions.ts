@@ -10,7 +10,8 @@ import type {
 import { AdminReassignMechanicSchema } from './repairs-contracts.ts';
 import {
   fetchWorkshopOrdersAction,
-  assignMechanicAction,
+  fetchServiceBaysAction,
+  updateWorkOrderAssignmentAction,
   getInMemoryWorkOrders,
 } from '../workshop/workshop-actions.ts';
 import { logSecurityEventAction } from '../admin/audit-actions.ts';
@@ -34,13 +35,19 @@ export async function fetchAdminRepairsAction(): Promise<
   RepairsActionResult<{ items: AdminMotorRepairItem[]; summary: RepairsDashboardKpiSummary }>
 > {
   try {
-    const ordersResult = await fetchWorkshopOrdersAction();
+    const [ordersResult, baysResult] = await Promise.all([
+      fetchWorkshopOrdersAction(),
+      fetchServiceBaysAction(),
+    ]);
     const rawOrders: DetailedWorkOrder[] = ordersResult.success && ordersResult.data
       ? ordersResult.data
       : getInMemoryWorkOrders();
+    const totalBays = baysResult.success && baysResult.data && baysResult.data.length > 0
+      ? baysResult.data.length
+      : 4;
 
     const items = rawOrders.map(mapToAdminMotorRepairItem);
-    const summary = computeRepairsKpiSummary(items);
+    const summary = computeRepairsKpiSummary(items, totalBays);
 
     return {
       success: true,
@@ -77,29 +84,46 @@ export async function reassignMotorRepairMechanicAction(
   }
 
   const { workOrderId, orderNumber, mechanicId, mechanicName, bayId, bayName, reason } = parsed.data;
+  const hasMechanicUpdate = Boolean(mechanicId?.trim()) && Boolean(mechanicName?.trim());
+  const hasBayUpdate = bayId !== undefined;
 
   try {
-    // Execute workshop mechanic assignment
-    const assignResult = await assignMechanicAction(workOrderId, mechanicId, mechanicName);
+    // Execute workshop mechanic and/or bay assignment
+    const assignResult = await updateWorkOrderAssignmentAction(workOrderId, {
+      mechanicId: hasMechanicUpdate ? mechanicId : undefined,
+      mechanicName: hasMechanicUpdate ? mechanicName : undefined,
+      bayId: hasBayUpdate ? bayId : undefined,
+      bayName: hasBayUpdate ? bayName : undefined,
+    });
     if (!assignResult.success) {
       return {
         success: false,
-        error: assignResult.error || 'Failed to assign mechanic to work order',
+        error: assignResult.error || 'Failed to update work order assignment',
       };
+    }
+
+    const updatedOrder = assignResult.data;
+    const changeParts: string[] = [];
+    if (hasMechanicUpdate) {
+      changeParts.push(`mechanic ${mechanicName}`);
+    }
+    if (hasBayUpdate) {
+      const targetBayLabel = updatedOrder?.bayName || bayName || (bayId ? 'assigned bay' : 'Unassigned Bay');
+      changeParts.push(`service bay ${targetBayLabel}`);
     }
 
     // Record forensic audit log entry
     await logSecurityEventAction({
-      action: `Admin reassigned work order ${orderNumber} to mechanic ${mechanicName}`,
+      action: `Admin updated work order ${orderNumber}: assigned ${changeParts.join(' and ')}`,
       severity: 'info',
       metadata: {
         workOrderId,
         orderNumber,
-        mechanicId,
-        mechanicName,
-        bayId: bayId ?? null,
-        bayName: bayName ?? null,
-        reason: reason ?? 'Admin workshop dispatch reassignment',
+        mechanicId: updatedOrder?.mechanicId ?? mechanicId ?? null,
+        mechanicName: updatedOrder?.mechanicName ?? mechanicName ?? null,
+        bayId: updatedOrder?.bayId ?? bayId ?? null,
+        bayName: updatedOrder?.bayName ?? bayName ?? null,
+        reason: reason ?? 'Admin workshop dispatch assignment',
       },
     });
 
@@ -107,33 +131,36 @@ export async function reassignMotorRepairMechanicAction(
 
     // Retrieve updated item
     const refreshed = await fetchAdminRepairsAction();
-    const updated: AdminMotorRepairItem | undefined = refreshed.data?.items.find((item) => item.id === workOrderId || item.orderNumber === orderNumber) ?? {
-      id: workOrderId,
-      orderNumber,
-      customerName: 'Customer',
-      vehicleModel: 'Motorcycle',
-      chassisNumber: 'CHAS-MOTOR-0001',
-      vehicleMake: 'Generic',
-      plateNumber: 'N/A',
-      serviceCode: 'SRV-01',
-      serviceName: 'Repair Service',
-      status: 'IN PROGRESS' as const,
-      notes: null,
-      stageBadge: 'In Progress' as const,
-      mechanicId,
-      mechanicName,
-      bayId: bayId ?? null,
-      bayName: bayName ?? 'Unassigned Bay',
-      estimatedDurationMinutes: 30,
-      elapsedMinutes: 0,
-      remainingMinutes: 30,
-      startedAt: null,
-      completedAt: null,
-      laborTasks: [],
-      requiredParts: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const updated: AdminMotorRepairItem =
+      refreshed.data?.items.find((item) => item.id === workOrderId || item.orderNumber === orderNumber) ??
+      (updatedOrder
+        ? mapToAdminMotorRepairItem(updatedOrder)
+        : {
+            id: workOrderId,
+            orderNumber,
+            customerName: 'Customer',
+            vehicleModel: 'Motorcycle',
+            vehicleMake: 'Generic',
+            plateNumber: 'N/A',
+            serviceCode: 'SRV-01',
+            serviceName: 'Repair Service',
+            status: 'IN PROGRESS' as const,
+            notes: null,
+            stageBadge: 'In Progress' as const,
+            mechanicId: mechanicId ?? null,
+            mechanicName: mechanicName ?? undefined,
+            bayId: bayId ?? null,
+            bayName: bayName ?? 'Unassigned Bay',
+            estimatedDurationMinutes: 30,
+            elapsedMinutes: 0,
+            remainingMinutes: 30,
+            startedAt: null,
+            completedAt: null,
+            laborTasks: [],
+            requiredParts: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
 
     return {
       success: true,

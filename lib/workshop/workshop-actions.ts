@@ -2,12 +2,20 @@ import type { WorkOrderStatus } from '../types/service.ts';
 import type { DetailedWorkOrder, WorkOrderLaborTask } from '../types/workshop.ts';
 import {
   DANTE_REYES_PROFILE_ID,
+  MOCK_SERVICE_BAYS,
 } from './workshop-mock-data.ts';
 import { normalizeProfileId } from '../staff/constants.ts';
 import {
   validateWorkOrderStatusTransition,
   calculateRemainingMinutes,
 } from '../services/service-bay-mapper.ts';
+import {
+  matchServiceBay,
+  resolveCanonicalServiceBay,
+  type BayOption,
+  type LaborServiceBayLookup,
+} from './bay-resolver.ts';
+import { MOCK_SERVICES } from '../mock-data/services.ts';
 
 async function safeRevalidatePaths() {
   try {
@@ -120,6 +128,67 @@ function mapDbRowToDetailedWorkOrder(
   };
 }
 
+async function loadBayLookupData(
+  supabase: ReturnType<typeof import('../supabase/server.ts').createAdminClient>
+): Promise<{ serviceBays: BayOption[]; laborServices: LaborServiceBayLookup[] }> {
+  const [baysRes, servicesRes] = await Promise.all([
+    supabase.from('service_bays').select('id, name').order('display_order', { ascending: true }),
+    supabase.from('labor_services').select('code, name, bay'),
+  ]);
+  const serviceBays =
+    !baysRes.error && baysRes.data && baysRes.data.length > 0
+      ? baysRes.data.map((b) => ({ id: b.id, name: b.name }))
+      : MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name }));
+  const laborServices =
+    !servicesRes.error && servicesRes.data && servicesRes.data.length > 0
+      ? servicesRes.data.map((s) => ({ code: s.code, name: s.name, bay: s.bay }))
+      : MOCK_SERVICES;
+  return { serviceBays, laborServices };
+}
+
+async function mapAndBackfillDbOrders(
+  supabase: ReturnType<typeof import('../supabase/server.ts').createAdminClient>,
+  rows: DbWorkOrderRow[]
+): Promise<DetailedWorkOrder[]> {
+  const hasUnassignedBay = rows.some((r) => !r.bay_id);
+  const { serviceBays, laborServices } = hasUnassignedBay
+    ? await loadBayLookupData(supabase)
+    : { serviceBays: [], laborServices: [] };
+
+  const backfillTasks: Promise<unknown>[] = [];
+  const mapped = rows.map((row) => {
+    const order = mapDbRowToDetailedWorkOrder(row);
+    if (!order.bayId && hasUnassignedBay) {
+      const resolved = resolveCanonicalServiceBay({
+        explicitBay: order.bayName !== 'Unassigned Bay' ? order.bayName : null,
+        serviceCode: order.serviceCode,
+        serviceName: order.serviceName,
+        serviceBays,
+        laborServices,
+      });
+      if (resolved.bayId) {
+        order.bayId = resolved.bayId;
+        order.bayName = resolved.bayName;
+        backfillTasks.push(
+          Promise.resolve(
+            supabase.from('work_orders').update({ bay_id: resolved.bayId }).eq('id', row.id)
+          ).catch((backfillErr) => {
+            console.warn('[Workshop Action] Bay backfill warning:', backfillErr);
+          })
+        );
+      } else if (resolved.bayName !== 'Unassigned Bay') {
+        order.bayName = resolved.bayName;
+      }
+    }
+    return order;
+  });
+
+  if (backfillTasks.length > 0) {
+    await Promise.allSettled(backfillTasks);
+  }
+  return mapped;
+}
+
 /**
  * Retrieves all active, queued, and completed work orders for workshop floor view.
  */
@@ -146,7 +215,7 @@ export async function fetchWorkshopOrdersAction(): Promise<WorkshopActionResult<
 
         if (!error && dbOrders) {
           const rows = dbOrders as unknown as DbWorkOrderRow[];
-          const mapped: DetailedWorkOrder[] = rows.map((row) => mapDbRowToDetailedWorkOrder(row));
+          const mapped = await mapAndBackfillDbOrders(supabase, rows);
 
           // Include any in-memory mock/fallback orders that do not exist in the database response
           const dbIds = new Set(rows.map((r) => r.id));
@@ -392,6 +461,8 @@ async function broadcastWorkOrderAssigned(
         order_number: order.orderNumber,
         mechanic_id: order.mechanicId,
         mechanic_name: order.mechanicName,
+        bay_id: order.bayId,
+        bay_name: order.bayName,
         status: order.status,
         updated_at: now,
       },
@@ -773,6 +844,375 @@ export async function assignMechanicAction(
   return { success: true, data: updatedTarget };
 }
 
+export interface ServiceBayOption {
+  id: string;
+  name: string;
+  status?: string;
+}
+
+/**
+ * Fetches workshop service bays from Supabase, falling back to canonical mock bays.
+ */
+export async function fetchServiceBaysAction(): Promise<WorkshopActionResult<ServiceBayOption[]>> {
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      try {
+        const { createAdminClient } = await import('../supabase/server.ts');
+        const supabase = createAdminClient();
+        const { data: bays, error } = await supabase
+          .from('service_bays')
+          .select('id, name, status, display_order')
+          .order('display_order', { ascending: true });
+
+        if (!error && bays && bays.length > 0) {
+          return {
+            success: true,
+            data: bays.map((b) => ({
+              id: b.id,
+              name: b.name,
+              status: b.status,
+            })),
+          };
+        }
+      } catch (dbErr) {
+        console.warn('[Workshop Action] Supabase service bays fetch warning:', dbErr);
+      }
+    }
+
+    return {
+      success: true,
+      data: MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name, status: b.status })),
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to fetch service bays',
+      data: MOCK_SERVICE_BAYS.map((b) => ({ id: b.id, name: b.name, status: b.status })),
+    };
+  }
+}
+
+export interface WorkOrderAssignmentUpdate {
+  mechanicId?: string | null;
+  mechanicName?: string | null;
+  bayId?: string | null;
+  bayName?: string | null;
+}
+
+async function resolveDbMechanicId(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  mechanicId: string,
+  mechanicName: string
+): Promise<string> {
+  const canonicalMechanicId = normalizeProfileId(mechanicId) || mechanicId || DANTE_REYES_PROFILE_ID;
+  try {
+    const { data: profileCheck } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', canonicalMechanicId)
+      .maybeSingle();
+
+    if (profileCheck) return canonicalMechanicId;
+
+    const { data: nameMatch } = await supabase
+      .from('profiles')
+      .select('id')
+      .ilike('full_name', `%${mechanicName}%`)
+      .maybeSingle();
+    return nameMatch?.id || DANTE_REYES_PROFILE_ID;
+  } catch {
+    return DANTE_REYES_PROFILE_ID;
+  }
+}
+
+async function resolveDbServiceBay(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  bayId: string | null,
+  bayName?: string | null
+): Promise<{ id: string | null; name: string }> {
+  if (!bayId) {
+    return { id: null, name: 'Unassigned Bay' };
+  }
+
+  try {
+    const { data: bayById } = await supabase
+      .from('service_bays')
+      .select('id, name')
+      .eq('id', bayId)
+      .maybeSingle();
+
+    if (bayById) {
+      return { id: bayById.id, name: bayById.name };
+    }
+
+    if (bayName) {
+      const { data: allBays } = await supabase
+        .from('service_bays')
+        .select('id, name');
+
+      const matched = matchServiceBay(
+        bayName,
+        (allBays ?? []).map((b: { id: string; name: string }) => ({ id: b.id, name: b.name }))
+      );
+      if (matched) {
+        return { id: matched.id, name: matched.name };
+      }
+    }
+  } catch (err) {
+    console.warn('[Workshop Action] Service bay lookup warning:', err);
+  }
+
+  return { id: bayId, name: bayName || 'Unassigned Bay' };
+}
+
+async function syncServiceBaysAfterReassignment(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  workOrderDbId: string,
+  orderStatus: string,
+  previousBayId: string | null,
+  nextBayId: string | null,
+  now: string
+): Promise<void> {
+  if (previousBayId === nextBayId) return;
+
+  try {
+    if (previousBayId) {
+      const { data: otherOrders } = await supabase
+        .from('work_orders')
+        .select('id, status')
+        .eq('bay_id', previousBayId)
+        .neq('id', workOrderDbId)
+        .in('status', ['IN PROGRESS', 'PENDING_PARTS', 'QUEUED']);
+
+      let prevBayStatus = 'AVAILABLE';
+      if (otherOrders && otherOrders.length > 0) {
+        const hasActive = otherOrders.some(
+          (o: { status: string }) => o.status === 'IN PROGRESS' || o.status === 'PENDING_PARTS'
+        );
+        prevBayStatus = hasActive ? 'OCCUPIED' : 'QUEUED';
+      }
+
+      await supabase
+        .from('service_bays')
+        .update({ status: prevBayStatus, updated_at: now })
+        .eq('id', previousBayId);
+    }
+
+    if (nextBayId) {
+      let nextBayStatus: string | null = null;
+      if (orderStatus === 'IN PROGRESS' || orderStatus === 'PENDING_PARTS') {
+        nextBayStatus = 'OCCUPIED';
+      } else if (orderStatus === 'QUEUED') {
+        nextBayStatus = 'QUEUED';
+      }
+
+      if (nextBayStatus) {
+        await supabase
+          .from('service_bays')
+          .update({ status: nextBayStatus, updated_at: now })
+          .eq('id', nextBayId);
+      }
+    }
+  } catch (baySyncErr) {
+    console.warn('[Workshop Action] Service bay status sync warning:', baySyncErr);
+  }
+}
+
+async function prepareDbAssignmentUpdates(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  dbOrder: DbWorkOrderRow,
+  assignment: WorkOrderAssignmentUpdate,
+  now: string
+): Promise<{
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  updates: Record<string, any>;
+  nextMechanicId: string | null;
+  nextMechanicName: string | undefined;
+  nextBayId: string | null;
+  nextBayName: string | null;
+}> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const updates: Record<string, any> = { updated_at: now };
+  let nextMechanicId = dbOrder.mechanic_id ?? null;
+  const nextMechanicName = assignment.mechanicName ?? undefined;
+
+  if (assignment.mechanicId && assignment.mechanicName) {
+    nextMechanicId = await resolveDbMechanicId(supabase, assignment.mechanicId, assignment.mechanicName);
+    updates.mechanic_id = nextMechanicId;
+  }
+
+  let nextBayId = dbOrder.bay_id ?? null;
+  let nextBayName = dbOrder.service_bays?.name ?? null;
+
+  if (assignment.bayId !== undefined) {
+    const resolvedBay = await resolveDbServiceBay(supabase, assignment.bayId, assignment.bayName);
+    nextBayId = resolvedBay.id;
+    nextBayName = resolvedBay.id ? resolvedBay.name : null;
+    updates.bay_id = nextBayId;
+  }
+
+  return { updates, nextMechanicId, nextMechanicName, nextBayId, nextBayName };
+}
+
+async function executeDbUpdateWorkOrderAssignment(
+  orderId: string,
+  assignment: WorkOrderAssignmentUpdate,
+  now: string
+): Promise<DetailedWorkOrder | undefined> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return undefined;
+  }
+
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
+
+    const baseQuery = supabase
+      .from('work_orders')
+      .select(`
+        *,
+        service_bays (
+          name
+        ),
+        profiles:mechanic_id (
+          id,
+          full_name
+        )
+      `);
+    const query = UUID_REGEX.test(orderId)
+      ? baseQuery.eq('id', orderId)
+      : baseQuery.eq('order_number', orderId);
+
+    const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+    if (fetchErr || !dbOrder) {
+      if (fetchErr) console.error('[Workshop Action] Supabase assignment fetch error:', fetchErr);
+      return undefined;
+    }
+
+    const { updates, nextMechanicId, nextMechanicName, nextBayId, nextBayName } =
+      await prepareDbAssignmentUpdates(supabase, dbOrder as DbWorkOrderRow, assignment, now);
+
+    const { error: updateErr } = await supabase
+      .from('work_orders')
+      .update(updates)
+      .eq('id', dbOrder.id);
+
+    if (updateErr) {
+      console.error('[Workshop Action] Supabase assignment update error:', {
+        message: updateErr.message,
+        details: updateErr.details,
+        hint: updateErr.hint,
+        code: updateErr.code,
+      });
+      return undefined;
+    }
+
+    if (assignment.bayId !== undefined) {
+      await syncServiceBaysAfterReassignment(
+        supabase,
+        dbOrder.id,
+        dbOrder.status || 'QUEUED',
+        (dbOrder.bay_id as string | null) ?? null,
+        nextBayId,
+        now
+      );
+    }
+
+    const row: DbWorkOrderRow = {
+      ...dbOrder,
+      mechanic_id: nextMechanicId,
+      bay_id: nextBayId,
+      service_bays: nextBayName ? { name: nextBayName } : null,
+      updated_at: now,
+    };
+
+    const detailedOrder = mapDbRowToDetailedWorkOrder(row, nextMechanicName, now);
+    if (assignment.bayId !== undefined && !nextBayId) {
+      detailedOrder.bayName = 'Unassigned Bay';
+    }
+    await broadcastWorkOrderAssigned(supabase, detailedOrder, now);
+    return detailedOrder;
+  } catch (dbErr) {
+    console.warn('[Workshop Action] Supabase assignment update warning:', dbErr);
+    return undefined;
+  }
+}
+
+function applyWorkOrderAssignmentInMemory(
+  orderId: string,
+  assignment: WorkOrderAssignmentUpdate,
+  now: string
+): DetailedWorkOrder | undefined {
+  let updatedOrder: DetailedWorkOrder | undefined;
+
+  inMemoryOrders = inMemoryOrders.map((order) => {
+    if (order.id !== orderId && order.orderNumber !== orderId) {
+      return order;
+    }
+
+    const nextMechanicId =
+      assignment.mechanicId && assignment.mechanicName
+        ? normalizeProfileId(assignment.mechanicId) || assignment.mechanicId
+        : order.mechanicId;
+    const nextMechanicName =
+      assignment.mechanicId && assignment.mechanicName ? assignment.mechanicName : order.mechanicName;
+
+    let nextBayId = order.bayId;
+    let nextBayName = order.bayName;
+    if (assignment.bayId !== undefined) {
+      nextBayId = assignment.bayId || null;
+      if (!nextBayId) {
+        nextBayName = 'Unassigned Bay';
+      } else {
+        const mockBay = MOCK_SERVICE_BAYS.find((b) => b.id === nextBayId);
+        nextBayName = assignment.bayName || mockBay?.name || order.bayName || 'Assigned Bay';
+      }
+    }
+
+    const updated: DetailedWorkOrder = {
+      ...order,
+      mechanicId: nextMechanicId,
+      mechanicName: nextMechanicName,
+      bayId: nextBayId,
+      bayName: nextBayName,
+      updatedAt: now,
+    };
+    updatedOrder = updated;
+    return updated;
+  });
+
+  return updatedOrder;
+}
+
+/**
+ * Updates a work order's assigned mechanic and/or service bay.
+ */
+export async function updateWorkOrderAssignmentAction(
+  orderId: string,
+  assignment: WorkOrderAssignmentUpdate
+): Promise<WorkshopActionResult<DetailedWorkOrder>> {
+  const now = new Date().toISOString();
+  let updatedTarget = await executeDbUpdateWorkOrderAssignment(orderId, assignment, now);
+
+  const inMemoryTarget = applyWorkOrderAssignmentInMemory(orderId, assignment, now);
+  updatedTarget ??= inMemoryTarget;
+
+  if (updatedTarget && !inMemoryTarget) {
+    inMemoryOrders.unshift(updatedTarget);
+  }
+
+  if (!updatedTarget) {
+    return { success: false, error: `Work order not found: ${orderId}` };
+  }
+
+  await safeRevalidatePaths();
+  return { success: true, data: updatedTarget };
+}
+
 function validateLaborTasksArray(tasks: unknown): string | null {
   if (!Array.isArray(tasks)) {
     return 'Labor tasks must be an array';
@@ -846,6 +1286,30 @@ async function findDbWorkOrderForTasks(
   return dbOrder;
 }
 
+function resolveOrderTarget(
+  dbOrder: { id: string; order_number: string } | null,
+  inMemoryTarget: DetailedWorkOrder | undefined,
+  orderId: string
+): { targetId?: string; orderNumber?: string } {
+  const orderNumber = dbOrder?.order_number ?? inMemoryTarget?.orderNumber;
+  const targetId = dbOrder?.id ?? (UUID_REGEX.test(orderId) ? orderId : inMemoryTarget?.id);
+  return { targetId, orderNumber };
+}
+
+function formatUpdateError(error: unknown): string {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof (error as { message: unknown }).message === 'string'
+  ) {
+    return (error as { message: string }).message;
+  }
+  return typeof error === 'object' && error !== null && Object.keys(error).length > 0
+    ? JSON.stringify(error)
+    : 'Database update failed';
+}
+
 async function executeDbUpdateLaborTasks(
   orderId: string,
   tasks: WorkOrderLaborTask[],
@@ -861,13 +1325,7 @@ async function executeDbUpdateLaborTasks(
     const supabase = createAdminClient();
 
     const dbOrder = await findDbWorkOrderForTasks(supabase, orderId);
-
-    if (!dbOrder && !inMemoryTarget) {
-      return { success: false, error: `Work order not found: ${orderId}` };
-    }
-
-    const orderNumber = dbOrder?.order_number ?? inMemoryTarget?.orderNumber;
-    const targetId = dbOrder?.id ?? (UUID_REGEX.test(orderId) ? orderId : inMemoryTarget?.id);
+    const { targetId, orderNumber } = resolveOrderTarget(dbOrder, inMemoryTarget, orderId);
 
     if (!targetId) {
       return { success: false, error: `Work order not found: ${orderId}` };
@@ -879,14 +1337,9 @@ async function executeDbUpdateLaborTasks(
       .eq('id', targetId);
 
     if (updateErr) {
-      console.error('[Workshop Action] Supabase update labor_tasks error:', {
-        message: updateErr.message,
-        details: updateErr.details,
-        hint: updateErr.hint,
-        code: updateErr.code,
-      });
+      console.error('[Workshop Action] Supabase update labor_tasks error:', updateErr);
       if (!inMemoryTarget) {
-        return { success: false, error: `Database update failed: ${updateErr.message}` };
+        return { success: false, error: `Database update failed: ${formatUpdateError(updateErr)}` };
       }
     }
 

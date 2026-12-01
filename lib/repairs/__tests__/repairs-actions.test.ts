@@ -2,7 +2,6 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveVehicleMake,
-  deriveChassisNumber,
   deriveStageBadge,
   calculateElapsedMinutes,
   computeRepairsKpiSummary,
@@ -31,14 +30,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
       assert.strictEqual(deriveVehicleMake('Vespa Sprint 150'), 'Vespa');
       assert.strictEqual(deriveVehicleMake('Custom Chopper'), 'Custom');
       assert.strictEqual(deriveVehicleMake(''), 'Motorcycle');
-    });
-
-    it('generates consistent deterministic chassis tokens', () => {
-      const chassis = deriveChassisNumber('WO-2026-0001', 'ABC-1234', 'f0000000-0000-0000-0000-000000000001');
-      assert.strictEqual(chassis, 'CHAS-ABC1234-0001');
-
-      const chassis2 = deriveChassisNumber('WO-2026-0002', 'XYZ-7890', 'f0000000-0000-0000-0000-000000000002');
-      assert.strictEqual(chassis2, 'CHAS-XYZ7890-0002');
     });
 
     it('maps database statuses to canonical customer-facing stage badges', () => {
@@ -70,7 +61,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
           vehicleModel: 'Yamaha NMAX',
           vehicleMake: 'Yamaha',
           plateNumber: 'ABC-1',
-          chassisNumber: 'CHAS-ABC1-0001',
           serviceCode: 'SRV-1',
           serviceName: 'Oil Change',
           mechanicId: 'm1',
@@ -94,7 +84,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
           vehicleModel: 'Honda Click',
           vehicleMake: 'Honda',
           plateNumber: 'XYZ-2',
-          chassisNumber: 'CHAS-XYZ2-0002',
           serviceCode: 'SRV-2',
           serviceName: 'CVT Cleaning',
           mechanicId: 'm2',
@@ -118,7 +107,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
           vehicleModel: 'Suzuki Raider',
           vehicleMake: 'Suzuki',
           plateNumber: 'RAI-3',
-          chassisNumber: 'CHAS-RAI3-0003',
           serviceCode: 'SRV-3',
           serviceName: 'Clutch',
           mechanicId: null,
@@ -141,7 +129,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
           vehicleModel: 'Honda Beat',
           vehicleMake: 'Honda',
           plateNumber: 'HND-4',
-          chassisNumber: 'CHAS-HND4-0004',
           serviceCode: 'SRV-4',
           serviceName: 'Tune Up',
           mechanicId: 'm1',
@@ -181,7 +168,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
         vehicleModel: 'Yamaha NMAX 155',
         vehicleMake: 'Yamaha',
         plateNumber: 'ABC-1234',
-        chassisNumber: 'CHAS-ABC1234-0001',
         serviceCode: 'SRV-OIL-01',
         serviceName: 'Standard Oil Change',
         mechanicId: 'mech-dante',
@@ -205,7 +191,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
         vehicleModel: 'Honda Click 150i',
         vehicleMake: 'Honda',
         plateNumber: 'XYZ-7890',
-        chassisNumber: 'CHAS-XYZ7890-0002',
         serviceCode: 'SRV-CVT-01',
         serviceName: 'CVT Cleaning',
         mechanicId: null,
@@ -289,7 +274,6 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
 
       if (result.data.items.length > 0) {
         const firstItem = result.data.items[0];
-        assert.ok(firstItem.chassisNumber);
         assert.ok(firstItem.stageBadge);
         assert.ok(firstItem.vehicleMake);
       }
@@ -311,6 +295,25 @@ describe('Admin Motor Repair Tracking & Service Bay Monitoring (SIAA-107)', () =
 
       assert.strictEqual(reassignResult.success, true);
       assert.strictEqual(reassignResult.data?.mechanicName, 'Dante Reyes');
+    });
+
+    it('reassignMotorRepairMechanicAction allows assigning a service bay without changing mechanic', async () => {
+      const targetOrder = { ...INITIAL_MOCK_WORK_ORDERS[0] };
+      appendInMemoryWorkOrder(targetOrder);
+
+      const bayResult = await reassignMotorRepairMechanicAction({
+        workOrderId: targetOrder.id,
+        orderNumber: targetOrder.orderNumber,
+        mechanicId: null,
+        mechanicName: null,
+        bayId: 'e0000000-0000-0000-0000-000000000003',
+        bayName: 'Bay 3 (Mechanical Bay)',
+        reason: 'Move to diagnostic lift',
+      });
+
+      assert.strictEqual(bayResult.success, true);
+      assert.strictEqual(bayResult.data?.bayId, 'e0000000-0000-0000-0000-000000000003');
+      assert.strictEqual(bayResult.data?.bayName, 'Bay 3 (Mechanical Bay)');
     });
 
     it('reassignMotorRepairMechanicAction rejects invalid payloads', async () => {
