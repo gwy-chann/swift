@@ -4,12 +4,14 @@ import React, { useState, useMemo, useEffect } from "react";
 import { AlertCircle, Lock } from "lucide-react";
 import type { CreateLaborServicePayload } from "@/lib/types/service";
 import { generateServiceCode } from "@/lib/admin/service-utils";
+import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
 
 interface NewServiceModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreate: (payload: CreateLaborServicePayload) => Promise<boolean>;
   existingCodes?: string[];
+  hourlyRate?: number;
 }
 
 const STANDARD_BAYS = [
@@ -23,7 +25,8 @@ export function NewServiceModal({
   isOpen,
   onClose,
   onCreate,
-  existingCodes = []
+  existingCodes = [],
+  hourlyRate = 450
 }: NewServiceModalProps) {
   const [name, setName] = useState("");
   const [bay, setBay] = useState(STANDARD_BAYS[0]);
@@ -39,6 +42,11 @@ export function NewServiceModal({
   const autoCode = useMemo(() => {
     return generateServiceCode(name, existingCodes);
   }, [name, existingCodes]);
+
+  // Live benchmark suggestion from shop hourly rate + entered duration (SIAA-126)
+  const benchmarkSuggestion = useMemo(() => {
+    return computeBenchmarkSuggestion(duration, hourlyRate);
+  }, [duration, hourlyRate]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -241,6 +249,27 @@ export function NewServiceModal({
               />
             </div>
           </div>
+
+          {benchmarkSuggestion && (
+            <div className="px-3 py-2 rounded-lg bg-primary-light/60 border border-primary/20 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-text-secondary">
+                Benchmark suggestion:{" "}
+                <strong className="font-mono text-primary">
+                  ₱{benchmarkSuggestion.suggestedFee.toFixed(2)}
+                </strong>{" "}
+                <span className="text-text-muted font-mono">
+                  ({benchmarkSuggestion.formattedDuration} @ ₱{benchmarkSuggestion.hourlyRate.toFixed(2)}/hr)
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setRate(benchmarkSuggestion.suggestedFee.toFixed(2))}
+                className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors cursor-pointer shrink-0"
+              >
+                Apply
+              </button>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-text-secondary mb-1">
