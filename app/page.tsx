@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 
 export default async function Home({
   searchParams,
-}: {
+}: Readonly<{
   searchParams?: Promise<{ notice?: string; error?: string }>;
-}) {
+}>) {
   const params = await searchParams;
   const session = await getServerSession();
   const decision = evaluateRouteAccess("/", session);
@@ -23,7 +23,7 @@ export default async function Home({
   }
 
   return (
-    <main className="min-h-screen min-h-dvh w-full flex flex-col lg:flex-row bg-[#edf2f7] dark:bg-[#0b1120] transition-colors duration-200 select-none">
+    <main className="min-h-screen w-full flex flex-col lg:flex-row bg-[#edf2f7] dark:bg-[#0b1120] transition-colors duration-200 select-none">
       {/* Left Column: Brand Showcase (Clean Minimalist Navy) */}
       <section className="hidden lg:flex relative lg:w-1/2 bg-[#080d1a] dark:bg-[#050811] text-white flex-col justify-center lg:p-16 overflow-hidden lg:min-h-screen lg:border-r border-slate-800/60 dark:border-slate-800/90">
         {/* Subtle ambient accent glow in dark mode */}
