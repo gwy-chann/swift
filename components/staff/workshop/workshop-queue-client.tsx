@@ -202,8 +202,20 @@ export function WorkshopQueueClient({
         if (exists) {
           return prev.map((ord) => {
             if (ord.id === payload.id || ord.orderNumber === payload.order_number) {
+              const incomingBayName: string | undefined =
+                rawPayload.service_bays?.name || rawPayload.bay_name || undefined;
+              const nextBayId = payload.bay_id !== undefined ? (payload.bay_id ?? null) : ord.bayId;
+              let nextBayName = ord.bayName;
+              if (incomingBayName) {
+                nextBayName = incomingBayName;
+              } else if (payload.bay_id === null) {
+                nextBayName = "Unassigned Bay";
+              }
+
               return {
                 ...ord,
+                bayId: nextBayId,
+                bayName: nextBayName,
                 mechanicId: payload.mechanic_id !== undefined ? payload.mechanic_id : ord.mechanicId,
                 mechanicName: rawPayload.mechanic_name ?? ord.mechanicName,
                 status: payload.status ?? ord.status,
@@ -224,7 +236,7 @@ export function WorkshopQueueClient({
           id: payload.id,
           orderNumber: payload.order_number,
           bayId: payload.bay_id ?? null,
-          bayName: rawPayload.service_bays?.name || rawPayload.bay_name || "Workshop Bay",
+          bayName: rawPayload.service_bays?.name || rawPayload.bay_name || "Unassigned Bay",
           customerName: payload.customer_name || "Walk-in Customer",
           customerPhone: rawPayload.customer_phone || rawPayload.customerPhone || "0917-000-0000",
           vehicleModel: payload.vehicle_model || "Motorcycle (General)",
@@ -381,18 +393,24 @@ export function WorkshopQueueClient({
         if (!res.success) {
           console.warn("[Workshop Queue] Labor tasks update rejected, reverting:", res.error);
           setOrders(prevOrders);
+          const errorMsg = res.error || "Failed to save checklist.";
           setToastMessage({
-            text: res.error || "Failed to save checklist.",
+            text: errorMsg,
             type: "error",
           });
-          throw new Error(res.error || "Failed to save checklist.");
+          throw new Error(errorMsg);
         }
       } catch (err) {
         console.error("[Workshop Queue] Labor tasks update failed:", err);
         setOrders(prevOrders);
-        setToastMessage({
-          text: "Network error saving checklist.",
-          type: "error",
+        setToastMessage((prev) => {
+          if (prev?.type === "error" && prev.text) {
+            return prev;
+          }
+          return {
+            text: err instanceof Error && err.message ? err.message : "Network error saving checklist.",
+            type: "error",
+          };
         });
         throw err;
       }
