@@ -804,19 +804,46 @@ async function broadcastLaborTasksUpdate(
 ): Promise<void> {
   try {
     const channel = supabase.channel('operational-intelligence');
+    const payload = {
+      id: orderId,
+      orderId,
+      order_number: orderNumber,
+      orderNumber,
+      labor_tasks: tasks,
+      laborTasks: tasks,
+      updated_at: now,
+      updatedAt: now,
+    };
+
+    await channel.send({
+      type: 'broadcast',
+      event: 'WORK_ORDER_UPDATED',
+      payload,
+    });
+
     await channel.send({
       type: 'broadcast',
       event: 'WORK_ORDER_LABOR_TASKS_UPDATED',
-      payload: {
-        orderId,
-        orderNumber,
-        laborTasks: tasks,
-        updatedAt: now,
-      },
+      payload,
     });
   } catch {
     // Non-blocking broadcast
   }
+}
+
+async function findDbWorkOrderForTasks(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  orderId: string
+): Promise<{ id: string; order_number: string } | null> {
+  const baseQuery = supabase.from('work_orders').select('id, order_number');
+  const query = UUID_REGEX.test(orderId) ? baseQuery.eq('id', orderId) : baseQuery.eq('order_number', orderId);
+  const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+
+  if (fetchErr) {
+    console.error('[Workshop Action] Supabase fetch error in executeDbUpdateLaborTasks:', fetchErr);
+  }
+  return dbOrder;
 }
 
 async function executeDbUpdateLaborTasks(
@@ -833,12 +860,10 @@ async function executeDbUpdateLaborTasks(
     const { createAdminClient } = await import('../supabase/server.ts');
     const supabase = createAdminClient();
 
-    const baseQuery = supabase.from('work_orders').select('id, order_number');
-    const query = UUID_REGEX.test(orderId) ? baseQuery.eq('id', orderId) : baseQuery.eq('order_number', orderId);
-    const { data: dbOrder, error: fetchErr } = await query.maybeSingle();
+    const dbOrder = await findDbWorkOrderForTasks(supabase, orderId);
 
-    if (fetchErr) {
-      console.error('[Workshop Action] Supabase fetch error in executeDbUpdateLaborTasks:', fetchErr);
+    if (!dbOrder && !inMemoryTarget) {
+      return { success: false, error: `Work order not found: ${orderId}` };
     }
 
     const orderNumber = dbOrder?.order_number ?? inMemoryTarget?.orderNumber;
@@ -854,13 +879,18 @@ async function executeDbUpdateLaborTasks(
       .eq('id', targetId);
 
     if (updateErr) {
-      console.error('[Workshop Action] Supabase update labor_tasks error:', updateErr);
+      console.error('[Workshop Action] Supabase update labor_tasks error:', {
+        message: updateErr.message,
+        details: updateErr.details,
+        hint: updateErr.hint,
+        code: updateErr.code,
+      });
       if (!inMemoryTarget) {
         return { success: false, error: `Database update failed: ${updateErr.message}` };
       }
     }
 
-    await broadcastLaborTasksUpdate(orderId, orderNumber, tasks, now, supabase);
+    await broadcastLaborTasksUpdate(targetId, orderNumber, tasks, now, supabase);
 
     return { success: true, orderNumber };
   } catch (err) {
