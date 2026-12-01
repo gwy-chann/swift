@@ -95,7 +95,11 @@ export function validateWorkOrderStatusTransition(
       );
 
     case 'PENDING_PARTS':
-      return newStatus === 'IN PROGRESS' || newStatus === 'CANCELLED';
+      return (
+        newStatus === 'IN PROGRESS' ||
+        newStatus === 'COMPLETED' ||
+        newStatus === 'CANCELLED'
+      );
 
     default:
       return false;

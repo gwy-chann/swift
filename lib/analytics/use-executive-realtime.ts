@@ -225,6 +225,24 @@ class ExecutiveRealtimeHub {
       );
 
       ch.on(
+        'broadcast',
+        { event: 'WORK_ORDER_LABOR_TASKS_UPDATED' },
+        (eventPayload: { payload: unknown }) => {
+          if (eventPayload?.payload) {
+            const record = eventPayload.payload as unknown as DbWorkOrderBroadcast;
+            if (record?.id) {
+              const ts = new Date().toISOString();
+              this.lastCommitTimestamp = ts;
+              this.subscribers.forEach((s) => {
+                s.updateTimestamp(ts);
+                s.onWorkOrderChange?.(record, 'UPDATE');
+              });
+            }
+          }
+        }
+      );
+
+      ch.on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'service_bays' },
         (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
