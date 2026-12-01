@@ -9,7 +9,6 @@ export type RepairStageBadge =
   | 'Ready for Release';
 
 export interface AdminMotorRepairItem extends DetailedWorkOrder {
-  chassisNumber: string;
   vehicleMake: string;
   stageBadge: RepairStageBadge;
   elapsedMinutes: number;
@@ -39,15 +38,24 @@ export interface RepairsActionResult<T = unknown> {
   error?: string;
 }
 
-export const AdminReassignMechanicSchema = z.object({
-  workOrderId: z.string().min(1, 'Work order ID is required'),
-  orderNumber: z.string().min(1, 'Order number is required'),
-  mechanicId: z.string().min(1, 'Mechanic ID is required'),
-  mechanicName: z.string().min(1, 'Mechanic name is required'),
-  bayId: z.string().optional().nullable(),
-  bayName: z.string().optional(),
-  reason: z.string().optional(),
-});
+export const AdminReassignMechanicSchema = z
+  .object({
+    workOrderId: z.string().min(1, 'Work order ID is required'),
+    orderNumber: z.string().min(1, 'Order number is required'),
+    mechanicId: z.string().optional().nullable(),
+    mechanicName: z.string().optional().nullable(),
+    bayId: z.string().optional().nullable(),
+    bayName: z.string().optional().nullable(),
+    reason: z.string().optional(),
+  })
+  .refine(
+    (data) =>
+      (Boolean(data.mechanicId?.trim()) && Boolean(data.mechanicName?.trim())) ||
+      data.bayId !== undefined,
+    {
+      message: 'Either a mechanic or a service bay must be specified for assignment',
+    }
+  );
 
 export type AdminReassignMechanicInput = z.infer<typeof AdminReassignMechanicSchema>;
 
