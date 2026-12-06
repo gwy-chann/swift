@@ -20,22 +20,11 @@ describe('Manual Routing & Role Resolution Contract', () => {
     assert.strictEqual(resolveManualRouteForRole('staff', 'admin'), '/admin/manual');
   });
 
-  it('resolves cashier role to /staff/manual?role=cashier', () => {
+  it('resolves cashier and staff sessions to /staff/manual?role=cashier', () => {
     assert.strictEqual(resolveManualRouteForRole('staff', 'cashier'), '/staff/manual?role=cashier');
     assert.strictEqual(resolveManualRouteForRole(null, 'cashier'), '/staff/manual?role=cashier');
     assert.strictEqual(resolveManualRouteForRole(null, 'CASHIER'), '/staff/manual?role=cashier');
-  });
-
-  it('resolves mechanic role to /staff/manual?role=mechanic', () => {
-    assert.strictEqual(resolveManualRouteForRole('staff', 'mechanic'), '/staff/manual?role=mechanic');
-    assert.strictEqual(resolveManualRouteForRole(null, 'mechanic'), '/staff/manual?role=mechanic');
-    assert.strictEqual(resolveManualRouteForRole(null, 'Mechanic'), '/staff/manual?role=mechanic');
-  });
-
-  it('resolves inventory_clerk and inventory roles to /staff/manual?role=inventory', () => {
-    assert.strictEqual(resolveManualRouteForRole('staff', 'inventory_clerk'), '/staff/manual?role=inventory');
-    assert.strictEqual(resolveManualRouteForRole(null, 'inventory_clerk'), '/staff/manual?role=inventory');
-    assert.strictEqual(resolveManualRouteForRole(null, 'inventory'), '/staff/manual?role=inventory');
+    assert.strictEqual(resolveManualRouteForRole('staff', null), '/staff/manual?role=cashier');
   });
 
   it('falls back to /staff/manual for unauthenticated or unknown roles', () => {

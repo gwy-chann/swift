@@ -9,7 +9,6 @@ import {
   Tags,
   ShieldCheck,
   Clock,
-  Wrench,
   BookOpen,
 } from "lucide-react";
 import { AdminNavItem, AdminUserMeta } from "./types";
@@ -40,13 +39,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     href: "/admin/pos",
     category: "Store Intelligence",
     icon: ShoppingCart,
-  },
-  {
-    id: "repairs",
-    label: "Workshop Repairs",
-    href: "/admin/repairs",
-    category: "Store Intelligence",
-    icon: Wrench,
   },
   {
     id: "history",
