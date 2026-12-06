@@ -11,6 +11,8 @@ import {
   Bot,
 } from "lucide-react";
 import { ChatMarkdown } from "./chat-markdown";
+import { AiSuggestedPrompts } from "./suggested-prompts";
+import { resolvePromptSubmission } from "@/lib/ai/suggested-prompts";
 import type {
   AiChatErrorResponse,
   AiChatResponse,
@@ -48,6 +50,7 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
 
   // Auto-scroll to latest message or typing indicator
   useEffect(() => {
@@ -89,6 +92,7 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
   const handleNewChat = useCallback(() => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
+    inFlightRef.current = false;
     setMessages([]);
     setInput("");
     setErrorMessage(null);
@@ -96,72 +100,83 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
     textareaRef.current?.focus();
   }, []);
 
-  const handleSend = useCallback(async () => {
-    const trimmed = input.trim();
-    if (!trimmed || isLoading) return;
-
-    const userMessage: ClientChatMessage = {
-      id: createMessageId(),
-      role: "user",
-      content: trimmed,
-      createdAt: new Date().toISOString(),
-    };
-
-    const nextMessages = [...messages, userMessage];
-    setMessages(nextMessages);
-    setInput("");
-    setErrorMessage(null);
-    setIsLoading(true);
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    try {
-      const response = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          messages: nextMessages.map((msg) => ({
-            role: msg.role,
-            content: msg.content,
-          })),
-        }),
+  const handleSend = useCallback(
+    async (overridePrompt?: string) => {
+      const trimmed = resolvePromptSubmission({
+        draftInput: input,
+        overridePrompt,
+        isLoading,
+        isInFlight: inFlightRef.current,
       });
+      if (!trimmed) return;
 
-      const payload = (await response.json().catch(() => null)) as
-        | AiChatResponse
-        | AiChatErrorResponse
-        | null;
+      inFlightRef.current = true;
 
-      if (!response.ok || !payload || !("reply" in payload)) {
-        const fallbackError =
-          payload && "error" in payload && payload.error
-            ? payload.error
-            : `Request failed with status ${response.status}.`;
-        setErrorMessage(fallbackError);
-        return;
-      }
-
-      const assistantMessage: ClientChatMessage = {
+      const userMessage: ClientChatMessage = {
         id: createMessageId(),
-        role: "assistant",
-        content: payload.reply,
+        role: "user",
+        content: trimmed,
         createdAt: new Date().toISOString(),
       };
-      setMessages((prev) => [...prev, assistantMessage]);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
+
+      const nextMessages = [...messages, userMessage];
+      setMessages(nextMessages);
+      setInput("");
+      setErrorMessage(null);
+      setIsLoading(true);
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      try {
+        const response = await fetch("/api/ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            messages: nextMessages.map((msg) => ({
+              role: msg.role,
+              content: msg.content,
+            })),
+          }),
+        });
+
+        const payload = (await response.json().catch(() => null)) as
+          | AiChatResponse
+          | AiChatErrorResponse
+          | null;
+
+        if (!response.ok || !payload || !("reply" in payload)) {
+          const fallbackError =
+            payload && "error" in payload && payload.error
+              ? payload.error
+              : `Request failed with status ${response.status}.`;
+          setErrorMessage(fallbackError);
+          return;
+        }
+
+        const assistantMessage: ClientChatMessage = {
+          id: createMessageId(),
+          role: "assistant",
+          content: payload.reply,
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setErrorMessage("Network error while contacting SWIFT AI Assistant. Please try again.");
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        inFlightRef.current = false;
+        setIsLoading(false);
       }
-      setErrorMessage("Network error while contacting SWIFT AI Assistant. Please try again.");
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      setIsLoading(false);
-    }
-  }, [input, isLoading, messages]);
+    },
+    [input, isLoading, messages]
+  );
 
   const handleComposerKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -240,17 +255,11 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
             className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-bg-base/40"
           >
             {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6">
-                <div className="h-10 w-10 rounded-full bg-primary-light text-primary border border-primary-border flex items-center justify-center mb-3">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <p className="text-sm font-semibold text-text-primary mb-1">
-                  Ask SWIFT AI
-                </p>
-                <p className="text-xs text-text-secondary max-w-[260px] leading-relaxed">
-                  Ask questions about SWIFT parts, pricing, workshop bays, or operations without leaving your current screen.
-                </p>
-              </div>
+              <AiSuggestedPrompts
+                roleScope={roleScope}
+                isLoading={isLoading}
+                onSelectPrompt={(prompt) => void handleSend(prompt)}
+              />
             ) : (
               messages.map((msg) => {
                 const isUser = msg.role === "user";
