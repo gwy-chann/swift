@@ -18,6 +18,7 @@ import {
 import { createClient } from "../supabase/server.ts";
 import { getStaffUserStatus, getStaffUserRole } from "../admin/user-actions.ts";
 import { memoryCookieJar } from "./test-cookie-jar.ts";
+import { hashPin, isBcryptPinHash, verifyPin } from "./pin-hash.ts";
 
 interface CookieWriter {
   get(name: string): { value: string } | undefined;
@@ -474,7 +475,37 @@ export async function authenticateUserAction(
   }
 }
 
-async function lookupProfilePinFromDatabase(userId: string, email: string): Promise<string | null> {
+async function lookupProfilePinHash(
+  supabase: Awaited<ReturnType<typeof import("../supabase/server.ts").createClient>>,
+  userId: string,
+  email: string
+): Promise<{ id: string; pin_hash: string } | null> {
+  if (userId) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, pin_hash")
+      .eq("id", userId)
+      .maybeSingle();
+    if (data?.pin_hash) return { id: data.id, pin_hash: data.pin_hash };
+  }
+
+  if (email) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, pin_hash")
+      .eq("email", email.toLowerCase().trim())
+      .maybeSingle();
+    if (data?.pin_hash) return { id: data.id, pin_hash: data.pin_hash };
+  }
+
+  return null;
+}
+
+async function verifyProfilePinFromDatabase(
+  userId: string,
+  email: string,
+  candidatePin: string
+): Promise<boolean | null> {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -491,40 +522,35 @@ async function lookupProfilePinFromDatabase(userId: string, email: string): Prom
       supabase = await createClient();
     }
 
-    if (userId) {
-      const { data } = await supabase
-        .from("profiles")
-        .select("pin_code")
-        .eq("id", userId)
-        .maybeSingle();
-      if (data?.pin_code) return data.pin_code;
+    const profileRow = await lookupProfilePinHash(supabase, userId, email);
+    if (!profileRow) return null;
+
+    if (isBcryptPinHash(profileRow.pin_hash)) {
+      const { data: matched, error: rpcError } = await supabase.rpc("verify_profile_pin_hash", {
+        p_profile_id: profileRow.id,
+        p_pin: candidatePin,
+      });
+      if (rpcError) return null;
+      if (matched === true) {
+        // Transparently upgrade pgcrypto bcrypt hash to salted scrypt
+        await supabase
+          .from("profiles")
+          .update({ pin_hash: hashPin(candidatePin) })
+          .eq("id", profileRow.id);
+        return true;
+      }
+      return false;
     }
 
-    if (email) {
-      const { data } = await supabase
-        .from("profiles")
-        .select("pin_code")
-        .eq("email", email.toLowerCase().trim())
-        .maybeSingle();
-      if (data?.pin_code) return data.pin_code;
-    }
+    return verifyPin(candidatePin, profileRow.pin_hash);
   } catch {
-    // Fallback
+    // Fallback to offline/demo resolution
   }
 
   return null;
 }
 
-async function resolveExpectedStaffPin(userId: string, email: string): Promise<string> {
-  const demo = ALL_DEMO_ACCOUNTS.find(
-    (a) =>
-      a.email.toLowerCase() === email.toLowerCase() ||
-      a.id === userId
-  );
-  if (demo?.pin) {
-    return demo.pin;
-  }
-
+async function resolveFallbackStaffPin(userId: string, email: string): Promise<string> {
   try {
     const { DEFAULT_DEMO_PINS } = await import("../staff/constants.ts");
     if (DEFAULT_DEMO_PINS[userId]) {
@@ -534,9 +560,13 @@ async function resolveExpectedStaffPin(userId: string, email: string): Promise<s
     // Fallback
   }
 
-  const dbPin = await lookupProfilePinFromDatabase(userId, email);
-  if (dbPin) {
-    return dbPin;
+  const demo = ALL_DEMO_ACCOUNTS.find(
+    (a) =>
+      a.email.toLowerCase() === email.toLowerCase() ||
+      a.id === userId
+  );
+  if (demo?.pin) {
+    return demo.pin;
   }
 
   try {
@@ -608,9 +638,13 @@ export async function completeStaffTwoStepLoginAction(payload: {
     };
   }
 
-  const expectedPin = await resolveExpectedStaffPin(challenge.userId, challenge.email);
+  const dbMatch = await verifyProfilePinFromDatabase(challenge.userId, challenge.email, cleanPin);
+  const isPinValid =
+    dbMatch !== null
+      ? dbMatch
+      : verifyPin(cleanPin, await resolveFallbackStaffPin(challenge.userId, challenge.email));
 
-  if (cleanPin !== expectedPin) {
+  if (!isPinValid) {
     return {
       success: false,
       error: PIN_ERROR_INVALID,

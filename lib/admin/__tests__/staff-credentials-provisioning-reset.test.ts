@@ -13,6 +13,7 @@ import {
   StaffPasswordSchema,
   PIN_VALIDATION_ERROR_MSG,
 } from '../../../specs/104-staff-credential-provisioning-and-reset/contracts/credentials.contract.ts';
+import { isHashedPin, verifyPin } from '../../auth/pin-hash.ts';
 
 describe('SIAA-104: Admin Provision Email, Password, and PIN for Staff with Credential Reset Capability', () => {
   beforeEach(async () => {
@@ -86,9 +87,12 @@ describe('SIAA-104: Admin Provision Email, Password, and PIN for Staff with Cred
       assert.equal(result.data.role, 'cashier');
       assert.equal(result.data.status, 'Active');
 
-      // Verify PIN is saved in store
+      // Verify PIN is saved as a salted hash in store (never plaintext)
       const storedPin = await getInMemoryStaffUserPin(result.data.id);
-      assert.equal(storedPin, '4321');
+      assert.ok(storedPin, 'Stored PIN hash must be present');
+      assert.equal(isHashedPin(storedPin), true, 'Stored PIN must be salted-hashed');
+      assert.notEqual(storedPin, '4321', 'Stored PIN must not be plaintext');
+      assert.equal(verifyPin('4321', storedPin), true, 'Salted hash must verify against provisioned PIN');
 
       // Verify appears in staff directory
       const directory = await listStaffUsersAction();
@@ -126,9 +130,12 @@ describe('SIAA-104: Admin Provision Email, Password, and PIN for Staff with Cred
       assert.equal(result.success, true);
       assert.ok(result.message?.includes('Credentials successfully reset'));
 
-      // Verify stored PIN is updated
+      // Verify stored PIN is updated as a salted hash
       const updatedPin = await getInMemoryStaffUserPin(cashierId);
-      assert.equal(updatedPin, '9876');
+      assert.ok(updatedPin, 'Updated PIN hash must be present');
+      assert.equal(isHashedPin(updatedPin), true, 'Updated PIN must be salted-hashed');
+      assert.notEqual(updatedPin, '9876', 'Updated PIN must not be plaintext');
+      assert.equal(verifyPin('9876', updatedPin), true, 'Salted hash must verify against reset PIN');
 
       // Verify security audit log record was created
       const auditRes = await getSecurityAuditLogsAction({ limit: 10 });

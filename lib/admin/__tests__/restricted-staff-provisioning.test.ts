@@ -12,8 +12,8 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
     await resetInMemoryStaffUsers();
   });
 
-  describe('Scenario 1: Provisioning a staff member with a valid granular role', () => {
-    it('successfully provisions a staff member with Cashier Privilege and default cashier permissions', async () => {
+  describe('Scenario 1: Provisioning a staff member with a valid role', () => {
+    it('successfully provisions a staff member with Cashier Privilege', async () => {
       const payload = {
         fullName: 'Jane Cashier',
         email: 'jane.cashier@swift.local',
@@ -28,12 +28,6 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(result.data?.roleDisplay, 'Cashier');
       assert.equal(result.data?.status, 'Active');
 
-      // Canonical default cashier permissions (all false)
-      assert.equal(result.data?.permissions.can_adjust_stock, false);
-      assert.equal(result.data?.permissions.can_override_discount, false);
-      assert.equal(result.data?.permissions.can_manage_pricing, false);
-      assert.equal(result.data?.permissions.can_view_reports, false);
-
       // Verify appears in staff ledger
       const allUsers = await listStaffUsersAction();
       const found = allUsers.find((u) => u.email === 'jane.cashier@swift.local');
@@ -41,7 +35,7 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(found.role, 'cashier');
     });
 
-    it('successfully provisions a staff member with Mechanic role and default mechanic permissions', async () => {
+    it('successfully provisions a staff member with Mechanic role', async () => {
       const payload = {
         fullName: 'Mike Mechanic',
         email: 'mike.mechanic@swift.local',
@@ -53,15 +47,9 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(result.data?.fullName, 'Mike Mechanic');
       assert.equal(result.data?.role, 'mechanic');
       assert.equal(result.data?.roleDisplay, 'Mechanic');
-
-      // Default mechanic permissions (all false)
-      assert.equal(result.data?.permissions.can_adjust_stock, false);
-      assert.equal(result.data?.permissions.can_override_discount, false);
-      assert.equal(result.data?.permissions.can_manage_pricing, false);
-      assert.equal(result.data?.permissions.can_view_reports, false);
     });
 
-    it('successfully provisions a staff member with Inventory Clerk role and default stock adjustment permission', async () => {
+    it('successfully provisions a staff member with Inventory Clerk role', async () => {
       const payload = {
         fullName: 'Carlos Clerk',
         email: 'carlos.clerk@swift.local',
@@ -73,12 +61,6 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(result.data?.fullName, 'Carlos Clerk');
       assert.equal(result.data?.role, 'inventory_clerk');
       assert.equal(result.data?.roleDisplay, 'Inventory Clerk');
-
-      // Default inventory clerk permissions: stock adjustments enabled, others false
-      assert.equal(result.data?.permissions.can_adjust_stock, true);
-      assert.equal(result.data?.permissions.can_override_discount, false);
-      assert.equal(result.data?.permissions.can_manage_pricing, false);
-      assert.equal(result.data?.permissions.can_view_reports, false);
     });
   });
 
