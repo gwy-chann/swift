@@ -1,11 +1,68 @@
-import { AI_CHAT_LIMITS, type AiChatMessage, type AiChatRequest } from "./types.ts";
+import {
+  AI_CHAT_LIMITS,
+  type AiChatMessage,
+  type AiChatRequest,
+} from "./types.ts";
 
 export type AiChatValidationResult =
   | { valid: true; data: AiChatRequest }
   | { valid: false; error: string };
 
+type SingleMessageValidationResult =
+  | { valid: true; message: AiChatMessage }
+  | { valid: false; error: string };
+
+function validateSingleMessage(
+  item: unknown,
+  index: number
+): SingleMessageValidationResult {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return {
+      valid: false,
+      error: `messages[${index}] must be an object with role and content.`,
+    };
+  }
+
+  const { role, content } = item as { role?: unknown; content?: unknown };
+  if (role !== "user" && role !== "assistant") {
+    return {
+      valid: false,
+      error: `messages[${index}].role must be either "user" or "assistant".`,
+    };
+  }
+
+  if (typeof content !== "string" || content.trim().length === 0) {
+    return {
+      valid: false,
+      error: "Message cannot be empty. Please enter a question before sending.",
+    };
+  }
+
+  const trimmed = content.trim();
+  const maxLen =
+    role === "user"
+      ? AI_CHAT_LIMITS.MAX_USER_MESSAGE_LENGTH
+      : AI_CHAT_LIMITS.MAX_ASSISTANT_MESSAGE_LENGTH;
+
+  if (trimmed.length > maxLen) {
+    const error =
+      role === "user"
+        ? `Message exceeds the ${AI_CHAT_LIMITS.MAX_USER_MESSAGE_LENGTH.toLocaleString("en-US")}-character limit (${trimmed.length.toLocaleString("en-US")} characters). Please shorten your question.`
+        : `messages[${index}].content exceeds maximum length of ${maxLen} characters.`;
+    return { valid: false, error };
+  }
+
+  return { valid: true, message: { role, content: trimmed } };
+}
+
 /**
  * Validates incoming POST /api/ai/chat JSON payload.
+ * Enforces:
+ *  - Non-empty messages array up to MAX_MESSAGES
+ *  - Non-empty, non-whitespace content
+ *  - User messages <= 1,000 characters (SIAA-135)
+ *  - Historical assistant messages <= 4,000 characters
+ *  - Latest message must come from the user
  */
 export function validateAiChatRequest(body: unknown): AiChatValidationResult {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -31,40 +88,12 @@ export function validateAiChatRequest(body: unknown): AiChatValidationResult {
   }
 
   const normalizedMessages: AiChatMessage[] = [];
-
   for (let i = 0; i < candidate.messages.length; i += 1) {
-    const item = candidate.messages[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
-      return {
-        valid: false,
-        error: `messages[${i}] must be an object with role and content.`,
-      };
+    const itemResult = validateSingleMessage(candidate.messages[i], i);
+    if (!itemResult.valid) {
+      return { valid: false, error: itemResult.error };
     }
-
-    const { role, content } = item as { role?: unknown; content?: unknown };
-    if (role !== "user" && role !== "assistant") {
-      return {
-        valid: false,
-        error: `messages[${i}].role must be either "user" or "assistant".`,
-      };
-    }
-
-    if (typeof content !== "string" || content.trim().length === 0) {
-      return {
-        valid: false,
-        error: `messages[${i}].content must be a non-empty string.`,
-      };
-    }
-
-    const trimmed = content.trim();
-    if (trimmed.length > AI_CHAT_LIMITS.MAX_MESSAGE_LENGTH) {
-      return {
-        valid: false,
-        error: `messages[${i}].content exceeds maximum length of ${AI_CHAT_LIMITS.MAX_MESSAGE_LENGTH} characters.`,
-      };
-    }
-
-    normalizedMessages.push({ role, content: trimmed });
+    normalizedMessages.push(itemResult.message);
   }
 
   const lastMessage = normalizedMessages[normalizedMessages.length - 1];

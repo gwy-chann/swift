@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { truncateConversationHistory } from "./context-bounds.ts";
 import {
   getRoleInScopeExamples,
   SYSTEM_POLICY_CLOSE_TAG,
@@ -10,6 +11,91 @@ export class AiConfigurationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AiConfigurationError";
+  }
+}
+
+export class AiUpstreamBusyError extends Error {
+  constructor(message = "Upstream Gemini API rate limit or quota exceeded.") {
+    super(message);
+    this.name = "AiUpstreamBusyError";
+  }
+}
+
+export class AiTimeoutError extends Error {
+  constructor(
+    message = `Gemini request timed out after ${AI_CHAT_LIMITS.REQUEST_TIMEOUT_MS}ms.`
+  ) {
+    super(message);
+    this.name = "AiTimeoutError";
+  }
+}
+
+/**
+ * Inspects an unknown upstream Gemini SDK error and classifies known
+ * free-tier saturation (429 / RESOURCE_EXHAUSTED) or timeout conditions.
+ */
+export function classifyGeminiError(err: unknown): Error {
+  if (
+    err instanceof AiConfigurationError ||
+    err instanceof AiUpstreamBusyError ||
+    err instanceof AiTimeoutError
+  ) {
+    return err;
+  }
+
+  if (err && typeof err === "object") {
+    const candidate = err as {
+      status?: unknown;
+      code?: unknown;
+      name?: unknown;
+      message?: unknown;
+    };
+
+    if (candidate.name === "AbortError" || candidate.name === "TimeoutError") {
+      return new AiTimeoutError();
+    }
+
+    const status = Number(candidate.status ?? candidate.code);
+    const msg = typeof candidate.message === "string" ? candidate.message : "";
+
+    if (
+      status === 429 ||
+      /RESOURCE_EXHAUSTED|quota|rate[- ]?limit|\b429\b/i.test(msg)
+    ) {
+      return new AiUpstreamBusyError(msg || "Gemini API returned 429.");
+    }
+
+    if (/timed?\s*out|timeout|ETIMEDOUT/i.test(msg)) {
+      return new AiTimeoutError(msg);
+    }
+  }
+
+  return err instanceof Error ? err : new Error("Unknown Gemini upstream error.");
+}
+
+/**
+ * Executes an async operation with a hard timeout and AbortController teardown.
+ */
+export async function withRequestTimeout<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number = AI_CHAT_LIMITS.REQUEST_TIMEOUT_MS
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new AiTimeoutError(`Gemini request timed out after ${timeoutMs}ms.`));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([operation(controller.signal), timeoutPromise]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -65,6 +151,8 @@ export function buildSwiftSystemInstruction(roleScope: AiRoleScope): string {
 export async function generateGeminiReply(params: {
   messages: AiChatMessage[];
   roleScope: AiRoleScope;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
 }): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -74,25 +162,44 @@ export async function generateGeminiReply(params: {
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || AI_CHAT_LIMITS.DEFAULT_MODEL;
+  const maxOutputTokens =
+    params.maxOutputTokens ?? AI_CHAT_LIMITS.MAX_OUTPUT_TOKENS;
+  const timeoutMs = params.timeoutMs ?? AI_CHAT_LIMITS.REQUEST_TIMEOUT_MS;
+
+  const boundedMessages = truncateConversationHistory(
+    params.messages,
+    AI_CHAT_LIMITS.MAX_CONTEXT_MESSAGES
+  );
+
   const ai = new GoogleGenAI({ apiKey });
 
-  const contents = params.messages.map((msg) => ({
+  const contents = boundedMessages.map((msg) => ({
     role: msg.role === "assistant" ? "model" : "user",
     parts: [{ text: msg.content }],
   }));
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction: buildSwiftSystemInstruction(params.roleScope),
-    },
-  });
+  try {
+    const response = await withRequestTimeout(
+      (abortSignal) =>
+        ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: buildSwiftSystemInstruction(params.roleScope),
+            maxOutputTokens,
+            abortSignal,
+          },
+        }),
+      timeoutMs
+    );
 
-  const text = response.text?.trim();
-  if (!text) {
-    throw new Error("Gemini returned an empty response.");
+    const text = response.text?.trim();
+    if (!text) {
+      throw new Error("Gemini returned an empty response.");
+    }
+
+    return text;
+  } catch (err) {
+    throw classifyGeminiError(err);
   }
-
-  return text;
 }
