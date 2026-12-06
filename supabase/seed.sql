@@ -158,7 +158,7 @@ INSERT INTO public.profiles (
     full_name,
     role,
     status,
-    pin_code,
+    pin_hash,
     created_at,
     updated_at
 )
@@ -169,7 +169,7 @@ VALUES
         'Carlos Rodriguez',
         'admin'::public.user_role,
         'Active',
-        '8888',
+        extensions.crypt('8888', extensions.gen_salt('bf', 10)),
         timezone('utc'::text, now()),
         timezone('utc'::text, now())
     ),
@@ -179,7 +179,7 @@ VALUES
         'Mike Morales',
         'cashier'::public.user_role,
         'Active',
-        '1234',
+        extensions.crypt('1234', extensions.gen_salt('bf', 10)),
         timezone('utc'::text, now()),
         timezone('utc'::text, now())
     ),
@@ -189,7 +189,7 @@ VALUES
         'Dante Reyes',
         'mechanic'::public.user_role,
         'Active',
-        '2222',
+        extensions.crypt('2222', extensions.gen_salt('bf', 10)),
         timezone('utc'::text, now()),
         timezone('utc'::text, now())
     ),
@@ -199,7 +199,7 @@ VALUES
         'Rico Santos',
         'inventory_clerk'::public.user_role,
         'Active',
-        '3333',
+        extensions.crypt('3333', extensions.gen_salt('bf', 10)),
         timezone('utc'::text, now()),
         timezone('utc'::text, now())
     )
@@ -208,7 +208,7 @@ SET email = EXCLUDED.email,
     full_name = EXCLUDED.full_name,
     role = EXCLUDED.role,
     status = EXCLUDED.status,
-    pin_code = EXCLUDED.pin_code,
+    pin_hash = EXCLUDED.pin_hash,
     updated_at = timezone('utc'::text, now());
 
 -- 4. Seed Canonical Motorcycle Parts Catalog (12 Baseline Items)
