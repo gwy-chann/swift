@@ -115,7 +115,7 @@ export interface StaffKioskProfile {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'cashier' | 'mechanic' | 'inventory_clerk' | 'staff';
+  role: 'admin' | 'cashier';
   roleDisplay: string;
   avatarInitials: string;
   pin?: string;

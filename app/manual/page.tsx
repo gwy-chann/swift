@@ -5,8 +5,6 @@ import Link from "next/link";
 import { resolveManualRouteForRole } from "@/lib/manual/types";
 import {
   ShoppingCart,
-  Wrench,
-  Boxes,
   ShieldCheck,
   ArrowRight,
   BookOpen,
@@ -70,60 +68,6 @@ export default async function ManualGatewayPage() {
           </div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-primary mt-6 group-hover:translate-x-1 transition-transform">
             <span>Open Cashier Manual</span>
-            <ArrowRight className="w-4 h-4" />
-          </div>
-        </Link>
-
-        {/* Mechanic Manual Card */}
-        <Link
-          href="/manual/mechanic"
-          className="group p-6 rounded-2xl bg-bg-surface border border-border hover:border-accent/50 hover:shadow-md transition-all flex flex-col justify-between"
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-accent-light text-accent border border-accent/30">
-                <Wrench className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-accent-light text-accent border border-accent/30">
-                Workshop Bay
-              </span>
-            </div>
-            <h2 className="text-lg font-bold text-text-primary group-hover:text-accent transition-colors">
-              Mechanic & Technician Manual
-            </h2>
-            <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Repair work order queue lifecycle, vehicle diagnosis, attaching replacement parts, MotoMatcher brand fitment checking, and stock shelf locator search.
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs font-bold text-accent mt-6 group-hover:translate-x-1 transition-transform">
-            <span>Open Mechanic Manual</span>
-            <ArrowRight className="w-4 h-4" />
-          </div>
-        </Link>
-
-        {/* Inventory Clerk Manual Card */}
-        <Link
-          href="/manual/inventory"
-          className="group p-6 rounded-2xl bg-bg-surface border border-border hover:border-info/50 hover:shadow-md transition-all flex flex-col justify-between"
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="p-3 rounded-xl bg-info-light text-info border border-info/30">
-                <Boxes className="w-6 h-6" />
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-info-light text-info border border-info/30">
-                Stockroom
-              </span>
-            </div>
-            <h2 className="text-lg font-bold text-text-primary group-hover:text-info transition-colors">
-              Inventory Clerk Manual
-            </h2>
-            <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              Inbound supplier delivery receiving, parts catalog SKU registration, shelf/bin tagging, low-stock reorder alerts, and cyclical stock count audits.
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs font-bold text-info mt-6 group-hover:translate-x-1 transition-transform">
-            <span>Open Inventory Manual</span>
             <ArrowRight className="w-4 h-4" />
           </div>
         </Link>

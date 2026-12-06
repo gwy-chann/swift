@@ -78,19 +78,10 @@ export function resolveManualRouteForRole(
     return "/admin/manual";
   }
 
-  if (normalizedStaff === "cashier") {
+  if (normalizedStaff === "cashier" || normalizedRole === "staff") {
     return "/staff/manual?role=cashier";
   }
 
-  if (normalizedStaff === "mechanic") {
-    return "/staff/manual?role=mechanic";
-  }
-
-  if (normalizedStaff === "inventory_clerk" || normalizedStaff === "inventory") {
-    return "/staff/manual?role=inventory";
-  }
-
-  // Fallback to role hub
   return "/staff/manual";
 }
 
@@ -112,21 +103,18 @@ export function searchManualProcedures(
       p.steps.some(
         (s) =>
           s.instruction.toLowerCase().includes(clean) ||
-          (s.detail && s.detail.toLowerCase().includes(clean))
+          Boolean(s.detail?.toLowerCase().includes(clean))
       )
     ) {
       return true;
     }
-    if (
+    return Boolean(
       p.alerts?.some(
         (a) =>
           a.message.toLowerCase().includes(clean) ||
-          (a.title && a.title.toLowerCase().includes(clean))
+          Boolean(a.title?.toLowerCase().includes(clean))
       )
-    ) {
-      return true;
-    }
-    return false;
+    );
   });
 }
 

@@ -15,23 +15,7 @@ export const MOCK_USERS: UserSession[] = [
     email: 'cashier@swift.local',
     role: 'Cashier',
     status: 'Active',
-    permissions: 'Fast POS, Receipt, Stock Search'
-  },
-  {
-    id: 3,
-    name: 'Dante Reyes',
-    email: 'mechanic1@swift.local',
-    role: 'Mechanic',
-    status: 'Active',
-    permissions: 'Time Clock, Service Bay Queue'
-  },
-  {
-    id: 4,
-    name: 'Rico Santos',
-    email: 'warehouse@swift.local',
-    role: 'Inventory Clerk',
-    status: 'Active',
-    permissions: 'Inventory Adjustments, Stock In'
+    permissions: 'Fast POS, Receipt, MotoMatcher'
   }
 ];
 
@@ -73,29 +57,5 @@ export const MOCK_STAFF_PROFILES: MockStaffUserProfile[] = [
     pinCode: '1234',
     createdAt: '2026-10-02T08:00:00.000Z',
     updatedAt: '2026-10-02T08:00:00.000Z',
-  },
-  {
-    id: '00000000-0000-0000-0000-000000000003',
-    name: 'Dante Reyes',
-    email: 'mechanic1@swift.local',
-    employeeId: 'EMP-003',
-    role: 'mechanic',
-    roleDisplay: 'Mechanic',
-    status: 'Active',
-    pinCode: '2222',
-    createdAt: '2026-10-03T08:00:00.000Z',
-    updatedAt: '2026-10-03T08:00:00.000Z',
-  },
-  {
-    id: '00000000-0000-0000-0000-000000000004',
-    name: 'Rico Santos',
-    email: 'warehouse@swift.local',
-    employeeId: 'EMP-004',
-    role: 'inventory_clerk',
-    roleDisplay: 'Inventory Clerk',
-    status: 'Active',
-    pinCode: '3333',
-    createdAt: '2026-10-04T08:00:00.000Z',
-    updatedAt: '2026-10-04T08:00:00.000Z',
   },
 ];

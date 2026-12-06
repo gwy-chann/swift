@@ -49,24 +49,10 @@ export default function ManualLayout({
             </Link>
             <span className="text-text-muted">•</span>
             <Link
-              href="/manual/mechanic"
-              className="px-2.5 py-1 rounded hover:bg-bg-hover hover:text-text-primary transition-colors"
-            >
-              Mechanic
-            </Link>
-            <span className="text-text-muted">•</span>
-            <Link
-              href="/manual/inventory"
-              className="px-2.5 py-1 rounded hover:bg-bg-hover hover:text-text-primary transition-colors"
-            >
-              Inventory
-            </Link>
-            <span className="text-text-muted">•</span>
-            <Link
               href="/admin/manual"
               className="px-2.5 py-1 rounded hover:bg-bg-hover hover:text-text-primary transition-colors text-primary font-bold"
             >
-              User Manual
+              Admin Manual
             </Link>
           </nav>
 

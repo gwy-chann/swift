@@ -8,44 +8,23 @@ import {
   ROLE_ROUTE_CONFIG,
 } from '../navigation.ts';
 
-describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
+describe('Staff Terminal Role-Aware Navigation (Admin & Cashier)', () => {
   describe('filterNavItemsByRole', () => {
-    it('filters navigation items for Mechanic to clock, compat, search, work-orders, and manual', () => {
-      const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'mechanic');
-      const ids = filtered.map((item) => item.id);
-
-      assert.deepEqual(ids.sort(), ['clock', 'compat', 'manual', 'search', 'work-orders'].sort());
-      assert.ok(!ids.includes('pos'), 'Fast-Lane POS must be hidden for mechanic');
-      assert.ok(!ids.includes('history'), 'Purchase History must be hidden for mechanic');
-      assert.ok(!ids.includes('pricecheck'), 'Item Code Price Check must be hidden for mechanic');
-    });
-
-    it('filters navigation items for Inventory Clerk to clock, search, pricecheck, and manual', () => {
-      const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'inventory_clerk');
-      const ids = filtered.map((item) => item.id);
-
-      assert.deepEqual(ids.sort(), ['clock', 'manual', 'pricecheck', 'search'].sort());
-      assert.ok(!ids.includes('pos'), 'Fast-Lane POS must be hidden for inventory clerk');
-      assert.ok(!ids.includes('history'), 'Purchase History must be hidden for inventory clerk');
-      assert.ok(!ids.includes('compat'), 'Model Fitment Search must be hidden for inventory clerk');
-      assert.ok(!ids.includes('work-orders'), 'Work Order Queue must be hidden for inventory clerk');
-    });
-
-    it('filters navigation items for Cashier to pos, search, compat, history, clock, and manual (hiding pricecheck and work-orders)', () => {
+    it('shows the 5 operational items for Cashier (pos, compat, history, clock, manual)', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'cashier');
       const ids = filtered.map((item) => item.id);
 
-      assert.deepEqual(ids.sort(), ['clock', 'compat', 'history', 'manual', 'pos', 'search'].sort());
-      assert.ok(!ids.includes('pricecheck'), 'Item Code Price Check must be hidden for cashier');
-      assert.ok(!ids.includes('work-orders'), 'Work Order Queue must be hidden for cashier');
+      assert.deepEqual(ids.sort(), ['clock', 'compat', 'history', 'manual', 'pos'].sort());
+      assert.ok(!ids.includes('work-orders'), 'Workshop Repairs must be removed');
+      assert.ok(!ids.includes('pricecheck'), 'Price Check must be removed');
+      assert.ok(!ids.includes('search'), 'Staff Inventory Search must be removed');
     });
 
-    it('renders all 8 navigation items for Admin including work-orders and manual', () => {
+    it('renders all 5 navigation items for Admin', () => {
       const filtered = filterNavItemsByRole(STAFF_NAV_ITEMS, 'admin');
       const ids = filtered.map((item) => item.id);
-      assert.equal(filtered.length, 8);
-      assert.ok(ids.includes('work-orders'));
-      assert.ok(ids.includes('manual'));
+      assert.equal(filtered.length, 5);
+      assert.deepEqual(ids.sort(), ['clock', 'compat', 'history', 'manual', 'pos'].sort());
     });
 
     it('returns all items when role is undefined or empty', () => {
@@ -56,42 +35,16 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(filteredEmpty.length, STAFF_NAV_ITEMS.length);
     });
 
-    it('handles case-insensitive roles correctly (e.g. "Mechanic", "INVENTORY_CLERK")', () => {
-      const mechanicMixed = filterNavItemsByRole(STAFF_NAV_ITEMS, 'Mechanic');
+    it('handles case-insensitive roles correctly', () => {
+      const cashierUpper = filterNavItemsByRole(STAFF_NAV_ITEMS, 'CASHIER');
       assert.deepEqual(
-        mechanicMixed.map((i) => i.id).sort(),
-        ['clock', 'compat', 'manual', 'search', 'work-orders'].sort()
-      );
-
-      const clerkUpper = filterNavItemsByRole(STAFF_NAV_ITEMS, 'INVENTORY_CLERK');
-      assert.deepEqual(
-        clerkUpper.map((i) => i.id).sort(),
-        ['clock', 'manual', 'pricecheck', 'search'].sort()
+        cashierUpper.map((i) => i.id).sort(),
+        ['clock', 'compat', 'history', 'manual', 'pos'].sort()
       );
     });
   });
 
   describe('getRolePrimaryRoute', () => {
-    it('redirects Mechanic to /staff/work-orders with repair jobs explanation', () => {
-      const routeInfo = getRolePrimaryRoute('mechanic');
-      assert.equal(routeInfo.targetPath, '/staff/work-orders');
-      assert.equal(routeInfo.isAuthorizedForPos, false);
-      assert.equal(
-        routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to active workshop repairs.'
-      );
-    });
-
-    it('redirects Inventory Clerk to /staff/search with parts catalog and shelf location explanation', () => {
-      const routeInfo = getRolePrimaryRoute('inventory_clerk');
-      assert.equal(routeInfo.targetPath, '/staff/search');
-      assert.equal(routeInfo.isAuthorizedForPos, false);
-      assert.equal(
-        routeInfo.notificationMessage,
-        'Redirected: Your profile is scoped to inventory and stock tools.'
-      );
-    });
-
     it('identifies Cashier as authorized for POS', () => {
       const routeInfo = getRolePrimaryRoute('cashier');
       assert.equal(routeInfo.targetPath, '/staff/pos');
@@ -116,8 +69,8 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
   });
 
   describe('ROLE_ROUTE_CONFIG completeness', () => {
-    it('contains configuration for all canonical DbUserRoles', () => {
-      const roles = ['admin', 'cashier', 'mechanic', 'inventory_clerk', 'staff'] as const;
+    it('contains configuration for admin and cashier roles', () => {
+      const roles = ['admin', 'cashier'] as const;
       for (const role of roles) {
         assert.ok(ROLE_ROUTE_CONFIG[role], `Missing ROLE_ROUTE_CONFIG for ${role}`);
         assert.ok(ROLE_ROUTE_CONFIG[role].targetPath.startsWith('/staff/'));
@@ -126,14 +79,11 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
   });
 
   describe('Uniform Navigation Terminologies (Aligned with Admin)', () => {
-    it('verifies all 8 navigation items display unified labels matching Admin', () => {
+    it('verifies all 5 navigation items display unified labels matching Admin', () => {
       const labelMap = new Map(STAFF_NAV_ITEMS.map((item) => [item.id, item.label]));
 
       assert.equal(labelMap.get('pos'), 'Point of Sale');
-      assert.equal(labelMap.get('work-orders'), 'Workshop Repairs');
-      assert.equal(labelMap.get('search'), 'Inventory & Stock');
       assert.equal(labelMap.get('compat'), 'MotoMatcher Search');
-      assert.equal(labelMap.get('pricecheck'), 'Pricing & Labor Rates');
       assert.equal(labelMap.get('history'), 'Purchase History');
       assert.equal(labelMap.get('clock'), 'Punch Clock');
       assert.equal(labelMap.get('manual'), 'User Manual');
@@ -143,10 +93,7 @@ describe('Staff Terminal Role-Aware Navigation & RBAC (SIAA-85)', () => {
       assert.equal(getStaffViewTitle(''), 'Point of Sale');
       assert.equal(getStaffViewTitle('/staff'), 'Point of Sale');
       assert.equal(getStaffViewTitle('/staff/pos'), 'Point of Sale');
-      assert.equal(getStaffViewTitle('/staff/work-orders'), 'Workshop Repairs');
-      assert.equal(getStaffViewTitle('/staff/search'), 'Inventory & Stock');
       assert.equal(getStaffViewTitle('/staff/compat'), 'MotoMatcher Search');
-      assert.equal(getStaffViewTitle('/staff/pricecheck'), 'Pricing & Labor Rates');
       assert.equal(getStaffViewTitle('/staff/history'), 'Purchase History');
       assert.equal(getStaffViewTitle('/staff/clock'), 'Punch Clock');
       assert.equal(getStaffViewTitle('/staff/manual'), 'User Manual');

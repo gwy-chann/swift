@@ -7,13 +7,13 @@ import {
 } from '../user-actions.ts';
 import { getSecurityAuditLogsAction } from '../audit-actions.ts';
 
-describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier, Mechanic, and Inventory Clerk', () => {
+describe('Restrict Staff Provisioning Strictly to Cashier', () => {
   beforeEach(async () => {
     await resetInMemoryStaffUsers();
   });
 
-  describe('Scenario 1: Provisioning a staff member with a valid role', () => {
-    it('successfully provisions a staff member with Cashier Privilege', async () => {
+  describe('Scenario 1: Provisioning a staff member with Cashier role', () => {
+    it('successfully provisions a staff member with Cashier role', async () => {
       const payload = {
         fullName: 'Jane Cashier',
         email: 'jane.cashier@swift.local',
@@ -28,43 +28,14 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(result.data?.roleDisplay, 'Cashier');
       assert.equal(result.data?.status, 'Active');
 
-      // Verify appears in staff ledger
       const allUsers = await listStaffUsersAction();
       const found = allUsers.find((u) => u.email === 'jane.cashier@swift.local');
       assert.ok(found, 'Cashier user must appear in ledger');
       assert.equal(found.role, 'cashier');
     });
-
-    it('successfully provisions a staff member with Mechanic role', async () => {
-      const payload = {
-        fullName: 'Mike Mechanic',
-        email: 'mike.mechanic@swift.local',
-        role: 'mechanic' as const,
-      };
-
-      const result = await provisionStaffUserAction(payload, 'admin');
-      assert.equal(result.success, true);
-      assert.equal(result.data?.fullName, 'Mike Mechanic');
-      assert.equal(result.data?.role, 'mechanic');
-      assert.equal(result.data?.roleDisplay, 'Mechanic');
-    });
-
-    it('successfully provisions a staff member with Inventory Clerk role', async () => {
-      const payload = {
-        fullName: 'Carlos Clerk',
-        email: 'carlos.clerk@swift.local',
-        role: 'inventory_clerk' as const,
-      };
-
-      const result = await provisionStaffUserAction(payload, 'admin');
-      assert.equal(result.success, true);
-      assert.equal(result.data?.fullName, 'Carlos Clerk');
-      assert.equal(result.data?.role, 'inventory_clerk');
-      assert.equal(result.data?.roleDisplay, 'Inventory Clerk');
-    });
   });
 
-  describe('Scenario 2: Backend rejection of unapproved or superfluous roles', () => {
+  describe('Scenario 2: Backend rejection of unapproved roles', () => {
     it('rejects provisioning attempt with "admin" role and records security audit entry', async () => {
       const payload = {
         fullName: 'Unauthorized Admin Attempt',
@@ -75,12 +46,8 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       const result = await provisionStaffUserAction(payload, 'admin');
       assert.equal(result.success, false);
       assert.equal(result.code, 'VALIDATION_ERROR');
-      assert.match(
-        result.error || '',
-        /strictly one of: Cashier Privilege \(cashier\), Mechanic \(mechanic\), or Inventory Clerk \(inventory_clerk\)/i
-      );
+      assert.match(result.error || '', /Cashier \(cashier\)/i);
 
-      // Verify forensic security audit record created
       const logs = await getSecurityAuditLogsAction({ severity: 'warning' });
       const auditEntry = logs.data?.find((l) =>
         l.action.includes('unapproved role: admin')
@@ -89,42 +56,19 @@ describe('SIAA-102: Restrict Staff Provisioning Permissions Strictly to Cashier,
       assert.equal(auditEntry.severity, 'warning');
     });
 
-    it('rejects provisioning attempt with legacy "staff" role and records security audit entry', async () => {
-      const payload = {
-        fullName: 'Generic Staff Person',
-        email: 'generic.staff@swift.local',
-        role: 'staff',
-      };
-
-      const result = await provisionStaffUserAction(payload, 'admin');
-      assert.equal(result.success, false);
-      assert.equal(result.code, 'VALIDATION_ERROR');
-      assert.match(result.error || '', /strictly one of/i);
-
-      const logs = await getSecurityAuditLogsAction({ severity: 'warning' });
-      const auditEntry = logs.data?.find((l) =>
-        l.action.includes('unapproved role: staff')
-      );
-      assert.ok(auditEntry, 'Security audit log entry must record the rejected staff role attempt');
-    });
-
-    it('rejects provisioning attempt with arbitrary unapproved role string', async () => {
-      const payload = {
-        fullName: 'Random Attacker',
-        email: 'attacker@swift.local',
-        role: 'super_user',
-      };
-
-      const result = await provisionStaffUserAction(payload, 'admin');
-      assert.equal(result.success, false);
-      assert.equal(result.code, 'VALIDATION_ERROR');
-      assert.match(result.error || '', /strictly one of/i);
-
-      const logs = await getSecurityAuditLogsAction({ severity: 'warning' });
-      const auditEntry = logs.data?.find((l) =>
-        l.action.includes('unapproved role: super_user')
-      );
-      assert.ok(auditEntry, 'Security audit log entry must record arbitrary role attempt');
+    it('rejects provisioning attempt with removed "mechanic" or "inventory_clerk" roles', async () => {
+      for (const removedRole of ['mechanic', 'inventory_clerk', 'staff']) {
+        const result = await provisionStaffUserAction(
+          {
+            fullName: 'Removed Role User',
+            email: `${removedRole}@swift.local`,
+            role: removedRole,
+          },
+          'admin'
+        );
+        assert.equal(result.success, false);
+        assert.equal(result.code, 'VALIDATION_ERROR');
+      }
     });
   });
 
