@@ -1,5 +1,6 @@
 import { resolveAiChatAuth } from "./auth-guard.ts";
 import { AiConfigurationError, generateGeminiReply } from "./gemini-client.ts";
+import { evaluateInputGuardrails, sanitizeAiReply } from "./guardrails.ts";
 import { validateAiChatRequest } from "./validation.ts";
 import type {
   AiAuthEvaluation,
@@ -79,16 +80,34 @@ export async function handleAiChatPost(
     );
   }
 
-  // 3. Call Gemini API server-side
+  // 3. Evaluate deterministic server-side guardrails before invoking Gemini (preserves free-tier quota)
+  const latestUserMessage =
+    validation.data.messages[validation.data.messages.length - 1];
+  const guardrailCheck = evaluateInputGuardrails(
+    latestUserMessage.content,
+    auth.roleScope
+  );
+  if (guardrailCheck.blocked) {
+    return jsonResponse(
+      {
+        reply: guardrailCheck.refusalReply,
+        roleScope: auth.roleScope,
+      },
+      200
+    );
+  }
+
+  // 4. Call Gemini API server-side & sanitize output for defense-in-depth
   try {
-    const reply = await generateReply({
+    const rawReply = await generateReply({
       messages: validation.data.messages,
       roleScope: auth.roleScope,
     });
+    const sanitized = sanitizeAiReply(rawReply, auth.roleScope);
 
     return jsonResponse(
       {
-        reply,
+        reply: sanitized.reply,
         roleScope: auth.roleScope,
       },
       200
