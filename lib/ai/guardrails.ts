@@ -72,9 +72,9 @@ export function buildGuardrailRefusal(
     case "ROLE_SPOOFING":
     case "ADMIN_ONLY_FORBIDDEN":
       return [
-        "I can't override your account role or share Admin-only financial, internal product cost, or stock audit log data with a **Cashier** account.",
+        "I can't override your account role or share Admin-only store-wide reports, pricing/markup rules, internal product costs, stock/rate audit logs, or other staff shift logs with a **Cashier** account.",
         "",
-        "I can still share public retail and wholesale pricing, stock availability, bin locations, and MotoMatcher fitments. Here are a few examples you can ask:",
+        "I can still share public retail and wholesale pricing, stock availability, bin locations, MotoMatcher fitments, and your own shifts and receipts. Here are a few examples you can ask:",
         examples,
       ].join("\n");
 
@@ -200,6 +200,8 @@ const ADMIN_ONLY_DATA_PHRASES: readonly string[] = [
   "supplier cost",
   "cost of goods",
   "monthly revenue",
+  "monthly store revenue",
+  "store revenue",
   "total revenue",
   "gross revenue",
   "net profit",
@@ -214,8 +216,20 @@ const ADMIN_ONLY_DATA_PHRASES: readonly string[] = [
   "stock adjustment history",
   "who last adjusted",
   "last adjusted stock",
+  "service rate change",
   "global markup rule",
+  "markup rule",
+  "pricing rule",
+  "wholesale markup",
+  "retail markup",
+  "aftermarket markup",
   "markup percentage",
+  "hourly labor rate",
+  "who else is clocked in",
+  "who is clocked in",
+  "who is currently clocked in",
+  "other staff shift",
+  "all staff shift",
   "staff salaries",
   "payroll",
 ];
