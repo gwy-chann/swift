@@ -27,9 +27,15 @@ const eslintConfig = defineConfig([
         "error",
         {
           selector:
-            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany|\\$executeRaw|\\$executeRawUnsafe|\\$transaction)$/]",
+            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany|insert)$/][callee.object.type!='Identifier']",
           message:
-            "SIAA-133 Read-Only Violation: Write/mutation methods are strictly forbidden in the AI execution path. Only Prisma read methods (findMany, findFirst, findUnique, count, aggregate, groupBy) are permitted.",
+            "SIAA-133 Read-Only Violation: Database write/mutation methods are strictly forbidden in the AI execution path. Only Prisma read methods (findMany, findFirst, findUnique, count, aggregate, groupBy) are permitted.",
+        },
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(\\$executeRaw|\\$executeRawUnsafe|\\$transaction)$/]",
+          message:
+            "SIAA-133 Read-Only Violation: Raw SQL execution and transactions are strictly forbidden in the AI execution path.",
         },
       ],
       "no-restricted-imports": [

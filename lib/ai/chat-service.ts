@@ -1,3 +1,4 @@
+import { evaluateActionRefusal } from "./action-refusal.ts";
 import { resolveAiChatAuth } from "./auth-guard.ts";
 import { truncateConversationHistory } from "./context-bounds.ts";
 import {
@@ -36,6 +37,7 @@ export interface AiChatHandlerDeps {
   generateReply?: (params: {
     messages: AiChatMessage[];
     roleScope: AiRoleScope;
+    userId?: string;
   }) => Promise<string>;
   rateLimiter?: AiRateLimiter;
   logError?: (entry: AiStructuredErrorLog) => void;
@@ -161,6 +163,21 @@ export async function handleAiChatPost(
     );
   }
 
+  // 3b. SIAA-133 Pre-flight Read-Only Action-Refusal Guardrail
+  const actionRefusal = evaluateActionRefusal(
+    latestUserMessage.content,
+    auth.roleScope
+  );
+  if (actionRefusal.refused) {
+    return jsonResponse(
+      {
+        reply: actionRefusal.reply,
+        roleScope: auth.roleScope,
+      },
+      200
+    );
+  }
+
   // 4. Enforce per-user sliding-window rate limit (15 req/min, 150 req/day)
   const limitDecision = rateLimiter.consume(auth.userId);
   if (!limitDecision.allowed) {
@@ -197,11 +214,12 @@ export async function handleAiChatPost(
     AI_CHAT_LIMITS.MAX_CONTEXT_MESSAGES
   );
 
-  // 6. Call Gemini API server-side with output sanitization & safe error classification
+  // 6. Call Gemini API server-side (read-only tool layer) with output sanitization & safe error classification
   try {
     const rawReply = await generateReply({
       messages: boundedMessages,
       roleScope: auth.roleScope,
+      userId: auth.userId,
     });
     const sanitized = sanitizeAiReply(rawReply, auth.roleScope);
 
