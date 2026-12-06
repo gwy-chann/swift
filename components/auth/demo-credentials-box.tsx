@@ -33,7 +33,7 @@ function mergeDemoAccountsWithUsers(
         role: matched.role === "admin" ? "admin" : "staff",
         staffRole: matched.role,
         label: matched.roleDisplay,
-        buttonLabel: `Use ${matched.role === "inventory_clerk" ? "Clerk" : matched.roleDisplay}`,
+        buttonLabel: `Use ${matched.roleDisplay}`,
       };
     }
     return acc;

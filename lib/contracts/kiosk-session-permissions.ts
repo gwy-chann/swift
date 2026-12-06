@@ -6,7 +6,7 @@ export const StaffKioskProfileSchema = z.object({
   id: z.string().regex(uuidRegex, 'Invalid employee profile ID'),
   name: z.string().min(1),
   email: z.string().email(),
-  role: z.enum(['admin', 'cashier', 'mechanic', 'inventory_clerk', 'staff']),
+  role: z.enum(['admin', 'cashier']),
   roleDisplay: z.string(),
   avatarInitials: z.string(),
   pin: z.string().optional(),

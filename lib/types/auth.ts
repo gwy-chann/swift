@@ -1,21 +1,9 @@
-export type DbUserRole = 'admin' | 'staff' | 'cashier' | 'mechanic' | 'inventory_clerk';
+export type DbUserRole = 'admin' | 'cashier';
 
-export type UserRole = 'Admin' | 'Cashier' | 'Mechanic' | 'Staff' | 'Inventory Clerk';
+export type UserRole = 'Admin' | 'Cashier';
 
-export function mapDbRoleToDisplay(role: DbUserRole): UserRole {
-  switch (role) {
-    case 'admin':
-      return 'Admin';
-    case 'cashier':
-      return 'Cashier';
-    case 'mechanic':
-      return 'Mechanic';
-    case 'inventory_clerk':
-      return 'Inventory Clerk';
-    case 'staff':
-    default:
-      return 'Staff';
-  }
+export function mapDbRoleToDisplay(role: string): UserRole {
+  return role?.toLowerCase() === 'admin' ? 'Admin' : 'Cashier';
 }
 
 export interface UserSession {

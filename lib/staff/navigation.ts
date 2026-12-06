@@ -1,9 +1,6 @@
 import {
   ShoppingCart,
-  Wrench,
-  Boxes,
   Search,
-  Tags,
   History,
   Clock,
   BookOpen,
@@ -21,19 +18,9 @@ export interface RoleRouteRedirection {
 }
 
 /**
- * Authoritative role routing configuration for the Staff Terminal
+ * Authoritative role routing configuration for the Staff Terminal (Admin & Cashier only)
  */
 export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
-  mechanic: {
-    targetPath: "/staff/work-orders",
-    notificationMessage: "Redirected: Your profile is scoped to active workshop repairs.",
-    isAuthorizedForPos: false,
-  },
-  inventory_clerk: {
-    targetPath: "/staff/search",
-    notificationMessage: "Redirected: Your profile is scoped to inventory and stock tools.",
-    isAuthorizedForPos: false,
-  },
   cashier: {
     targetPath: "/staff/pos",
     notificationMessage: "Authorized access.",
@@ -44,16 +31,10 @@ export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
     notificationMessage: "Authorized access.",
     isAuthorizedForPos: true,
   },
-  staff: {
-    targetPath: "/staff/clock",
-    notificationMessage: "Redirected: Your profile is scoped to the punch clock.",
-    isAuthorizedForPos: false,
-  },
 };
 
 /**
- * Authoritative navigation items for Staff Shop Floor Portal
- * Replicates the authoritative page names and icons from Admin Portal for uniformity
+ * Authoritative navigation items for Cashier Shop Floor Portal
  */
 export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
@@ -65,36 +46,12 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     allowedRoles: ["cashier", "admin"],
   },
   {
-    id: "work-orders",
-    label: "Workshop Repairs",
-    href: "/staff/work-orders",
-    category: "Shop Floor Operations",
-    icon: Wrench,
-    allowedRoles: ["mechanic", "admin"],
-  },
-  {
-    id: "search",
-    label: "Inventory & Stock",
-    href: "/staff/search",
-    category: "Shop Floor Operations",
-    icon: Boxes,
-    allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
-  },
-  {
     id: "compat",
     label: "MotoMatcher Search",
     href: "/staff/compat",
     category: "Shop Floor Operations",
     icon: Search,
-    allowedRoles: ["mechanic", "cashier", "admin", "staff"],
-  },
-  {
-    id: "pricecheck",
-    label: "Pricing & Labor Rates",
-    href: "/staff/pricecheck",
-    category: "Shop Floor Operations",
-    icon: Tags,
-    allowedRoles: ["inventory_clerk", "admin"],
+    allowedRoles: ["cashier", "admin"],
   },
   {
     id: "history",
@@ -114,7 +71,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
       variant: "info",
     },
     icon: Clock,
-    allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
+    allowedRoles: ["cashier", "admin"],
   },
   {
     id: "manual",
@@ -122,7 +79,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     href: "/staff/manual",
     category: "Shop Floor Operations",
     icon: BookOpen,
-    allowedRoles: ["cashier", "mechanic", "inventory_clerk", "admin", "staff"],
+    allowedRoles: ["cashier", "admin"],
   },
 ];
 

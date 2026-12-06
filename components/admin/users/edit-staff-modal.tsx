@@ -3,7 +3,11 @@
 import React, { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
 import type { DbUserRole } from "@/lib/types/auth";
-import type { StaffUserSummary } from "@/lib/contracts/user-management";
+import {
+  STAFF_NAME_REGEX,
+  STAFF_NAME_ERROR_MSG,
+  type StaffUserSummary,
+} from "@/lib/contracts/user-management";
 import { updateStaffUserAction } from "@/lib/admin/user-actions";
 import { punchStore } from "@/lib/store/punch-store";
 
@@ -16,9 +20,7 @@ interface EditStaffModalProps {
 
 const ROLE_OPTIONS: { label: string; value: DbUserRole }[] = [
   { label: "Admin", value: "admin" },
-  { label: "Inventory Clerk", value: "inventory_clerk" },
   { label: "Cashier", value: "cashier" },
-  { label: "Mechanic", value: "mechanic" },
 ];
 
 export function EditStaffModal({
@@ -73,8 +75,14 @@ function EditStaffModalDialog({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!fullName.trim()) {
+    const trimmedName = fullName.trim();
+    if (!trimmedName) {
       setErrorMsg("Full name is required.");
+      return;
+    }
+
+    if (!STAFF_NAME_REGEX.test(trimmedName)) {
+      setErrorMsg(STAFF_NAME_ERROR_MSG);
       return;
     }
 

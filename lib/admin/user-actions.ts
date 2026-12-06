@@ -111,7 +111,7 @@ async function ensureUserInMemory(userId: string): Promise<number> {
 function mapProfileToSummary(profile: MockStaffUserProfile | Record<string, any>): StaffUserSummary {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = profile as Record<string, any>;
-  const role = (p.role as DbUserRole) || 'staff';
+  const role: DbUserRole = String(p.role || '').toLowerCase() === 'admin' ? 'admin' : 'cashier';
   const nameVal = p.full_name || p.fullName || p.name || splitEmail(p.email);
   const employeeId = p.employee_id || p.employeeId || undefined;
 
@@ -259,9 +259,9 @@ export async function listStaffUsersAction(): Promise<StaffUserSummary[]> {
   return sortStaffSummaries(memoryStaffUsers.map(mapProfileToSummary));
 }
 
-const APPROVED_STAFF_ROLES = new Set<string>(['cashier', 'mechanic', 'inventory_clerk']);
+const APPROVED_STAFF_ROLES = new Set<string>(['cashier']);
 const INVALID_ROLE_ERROR =
-  'Staff account role must be strictly one of: Cashier Privilege (cashier), Mechanic (mechanic), or Inventory Clerk (inventory_clerk).';
+  'Staff account role must be Cashier (cashier).';
 
 async function logUnapprovedRoleWarning(attemptedRole: string, targetEmail: string): Promise<void> {
   try {
@@ -343,11 +343,11 @@ async function trySupabaseAdminAuthProvision(
   try {
     const supabaseAdmin = await getSupabaseAdminOrFallback();
 
-    // Pre-check for duplicate email in public.profiles table
+    // Pre-check for duplicate email in public.profiles table (case-insensitive)
     const { data: existingProfile } = await supabaseAdmin
       .from('profiles')
       .select('id')
-      .eq('email', payload.email)
+      .ilike('email', payload.email)
       .maybeSingle();
 
     if (existingProfile) {
@@ -371,7 +371,13 @@ async function trySupabaseAdminAuthProvision(
     });
 
     if (authError) {
-      if (authError.message?.toLowerCase().includes('already registered')) {
+      const errMsg = authError.message?.toLowerCase() || '';
+      if (
+        errMsg.includes('already') ||
+        errMsg.includes('registered') ||
+        errMsg.includes('exists') ||
+        errMsg.includes('duplicate')
+      ) {
         return 'DUPLICATE_EMAIL';
       }
       throw authError;
@@ -490,8 +496,11 @@ export async function provisionStaffUserAction(
   const payload = parsed.data;
   const normalizedEmail = payload.email.toLowerCase().trim();
 
-  // Check duplicate in memory
-  if (memoryStaffUsers.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+  // Check duplicate in memory & seed profiles (case-insensitive)
+  if (
+    memoryStaffUsers.some((u) => u.email.toLowerCase() === normalizedEmail) ||
+    MOCK_STAFF_PROFILES.some((u) => u.email.toLowerCase() === normalizedEmail)
+  ) {
     return {
       success: false,
       error: 'An account with this email address already exists',
@@ -611,7 +620,7 @@ async function syncDemoAccountsOnUpdate(
         acc.role = updates.role === 'admin' ? 'admin' : 'staff';
         acc.staffRole = updates.role;
         acc.label = updates.roleDisplay;
-        acc.buttonLabel = `Use ${updates.role === 'inventory_clerk' ? 'Clerk' : updates.roleDisplay}`;
+        acc.buttonLabel = `Use ${updates.roleDisplay}`;
         acc.targetUrl = targetRoute;
       }
     };

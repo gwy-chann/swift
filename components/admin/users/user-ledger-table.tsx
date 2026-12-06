@@ -30,8 +30,8 @@ interface UserLedgerTableProps {
 
 function parseEmpNumber(empId?: string): number {
   if (!empId) return 999999;
-  const match = empId.match(/\d+/);
-  return match ? parseInt(match[0], 10) : 999999;
+  const match = /\d+/.exec(empId);
+  return match ? Number.parseInt(match[0], 10) : 999999;
 }
 
 function sortStaffUsers(staffList: StaffUserSummary[]): StaffUserSummary[] {
@@ -59,7 +59,7 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
 
   const totalUsers = users.length;
   const activeCount = users.filter((u) => u.status === "Active").length;
-  const inventoryClerks = users.filter((u) => u.role === "inventory_clerk").length;
+  const adminCount = users.filter((u) => u.role === "admin").length;
   const frontlineCashiers = users.filter((u) => u.role === "cashier").length;
 
   const isFiltered =
@@ -93,11 +93,11 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
       iconColor: "text-success",
     },
     {
-      title: "Inventory",
-      badge: "Stock Room",
+      title: "Admins",
+      badge: "Management",
       badgeClass: "bg-info-light text-info border border-info/30",
-      value: inventoryClerks,
-      subtext: "Warehouse & stock clerks",
+      value: adminCount,
+      subtext: "Store administrators",
       icon: Warehouse,
       iconColor: "text-info",
     },
@@ -158,8 +158,9 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
         return;
       }
 
+      const updatedUser = result.data;
       setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? result.data! : u))
+        prev.map((u) => (u.id === user.id ? updatedUser : u))
       );
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Status update failed.");
@@ -169,19 +170,9 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
   };
 
   const getRoleBadgeClasses = (role: DbUserRole): string => {
-    switch (role) {
-      case "admin":
-        return "bg-primary-light text-primary border-primary/20";
-      case "inventory_clerk":
-        return "bg-info-light text-info border-info/30";
-      case "cashier":
-        return "bg-accent-light text-accent border-accent/30";
-      case "mechanic":
-        return "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/40";
-      case "staff":
-      default:
-        return "bg-bg-muted text-text-secondary border-border";
-    }
+    return role === "admin"
+      ? "bg-primary-light text-primary border-primary/20"
+      : "bg-accent-light text-accent border-accent/30";
   };
 
   return (
@@ -262,9 +253,7 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
             >
               <option value="all">All Roles</option>
               <option value="admin">Admins</option>
-              <option value="inventory_clerk">Inventory Clerks</option>
               <option value="cashier">Cashiers</option>
-              <option value="mechanic">Mechanics</option>
             </select>
           </div>
 
@@ -497,6 +486,7 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onStaffAdded={handleStaffAdded}
+        existingEmails={users.map((u) => u.email.toLowerCase())}
       />
 
       {/* Edit Staff Modal */}
