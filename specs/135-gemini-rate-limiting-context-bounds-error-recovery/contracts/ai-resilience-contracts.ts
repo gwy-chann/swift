@@ -1,0 +1,68 @@
+/**
+ * Feature Contracts: SIAA-135
+ * Gemini Free-Tier Rate Limiting, Context Bounds & Error Recovery
+ */
+
+export type AiRoleScope = "admin" | "cashier";
+export type AiChatRole = "user" | "assistant";
+
+export interface AiChatMessage {
+  role: AiChatRole;
+  content: string;
+}
+
+export type AiChatErrorCode =
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN_ROLE"
+  | "INACTIVE_ACCOUNT"
+  | "INVALID_REQUEST"
+  | "RATE_LIMITED"
+  | "AI_NOT_CONFIGURED"
+  | "AI_UPSTREAM_BUSY"
+  | "AI_TIMEOUT"
+  | "AI_UPSTREAM_ERROR";
+
+export interface AiChatErrorResponse {
+  error: string;
+  code: AiChatErrorCode;
+  retryable?: boolean;
+  retryAfterSeconds?: number;
+}
+
+export type AiRateLimitDecision =
+  | {
+      allowed: true;
+      remainingMinute: number;
+      remainingDay: number;
+    }
+  | {
+      allowed: false;
+      window: "minute" | "day";
+      retryAfterSeconds: number;
+      remainingMinute: number;
+      remainingDay: number;
+    };
+
+export interface AiRateLimiter {
+  consume: (userId: string) => AiRateLimitDecision;
+  reset?: (userId?: string) => void;
+}
+
+export interface CappedToolPayloadResult {
+  serialized: string;
+  truncated: boolean;
+  byteLength: number;
+}
+
+export const AI_RESILIENCE_DEFAULTS = {
+  MAX_USER_MESSAGE_LENGTH: 1000,
+  MAX_ASSISTANT_MESSAGE_LENGTH: 4000,
+  MAX_CONTEXT_MESSAGES: 8,
+  MAX_OUTPUT_TOKENS: 768,
+  REQUEST_TIMEOUT_MS: 20_000,
+  MAX_TOOL_PAYLOAD_BYTES: 16_384,
+  RATE_LIMIT_PER_MINUTE: 15,
+  RATE_LIMIT_PER_DAY: 150,
+  MINUTE_WINDOW_MS: 60_000,
+  DAY_WINDOW_MS: 86_400_000,
+} as const;
