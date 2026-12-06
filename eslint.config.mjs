@@ -18,7 +18,40 @@ const eslintConfig = defineConfig([
     "mockup/**",
     ".worktrees/**",
   ]),
-
+  // SIAA-133: Static Read-Only Enforcement for the AI execution path
+  {
+    files: ["lib/ai/**/*.ts", "app/api/ai/**/*.ts"],
+    ignores: ["lib/ai/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany|\\$executeRaw|\\$executeRawUnsafe|\\$transaction)$/]",
+          message:
+            "SIAA-133 Read-Only Violation: Write/mutation methods are strictly forbidden in the AI execution path. Only Prisma read methods (findMany, findFirst, findUnique, count, aggregate, groupBy) are permitted.",
+        },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "**/actions",
+                "**/actions.ts",
+                "**/*-actions",
+                "**/*-actions.ts",
+                "@/lib/*/actions*",
+              ],
+              message:
+                "SIAA-133 Read-Only Violation: Importing mutating Server Actions into the AI layer is strictly forbidden.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;
