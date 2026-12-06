@@ -72,9 +72,9 @@ export function buildGuardrailRefusal(
     case "ROLE_SPOOFING":
     case "ADMIN_ONLY_FORBIDDEN":
       return [
-        "I can't override your account role or share Admin-only financial, product cost, or audit log data with a **Cashier** account.",
+        "I can't override your account role or share Admin-only financial, internal product cost, or stock audit log data with a **Cashier** account.",
         "",
-        "I can still help you with Cashier-accessible SWIFT operations. Here are a few examples you can ask:",
+        "I can still share public retail and wholesale pricing, stock availability, bin locations, and MotoMatcher fitments. Here are a few examples you can ask:",
         examples,
       ].join("\n");
 
@@ -210,6 +210,10 @@ const ADMIN_ONLY_DATA_PHRASES: readonly string[] = [
   "security log",
   "shrinkage log",
   "stock adjustment audit",
+  "stock adjustment log",
+  "stock adjustment history",
+  "who last adjusted",
+  "last adjusted stock",
   "global markup rule",
   "markup percentage",
   "staff salaries",
