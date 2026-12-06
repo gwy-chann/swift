@@ -12,6 +12,7 @@ import {
   getGeminiToolDeclarations,
 } from "./tools.ts";
 import { registerSalesPricingShiftTools } from "./tools/sales-pricing-shifts.ts";
+import { ensureWorkshopReadOnlyToolsRegistered } from "./workshop-tools.ts";
 
 const MAX_TOOL_CALL_ROUNDS = 4;
 
@@ -157,6 +158,11 @@ export function buildSwiftSystemInstruction(roleScope: AiRoleScope): string {
     "- Workshop labor services, flat-rate fees, service bays, and repair work orders.",
     "- POS transactions, receipts, pricing rules, staff shifts, and (for Admin only) audit logs, costs, and financial analytics.",
     "",
+    "DATABASE GROUNDING & TOOL USAGE (MANDATORY):",
+    "- For labor service rates/durations, service bay availability, or work order statuses, ALWAYS invoke the appropriate read-only lookup tool (`lookup_labor_services`, `get_service_bay_availability`, `lookup_work_orders`) rather than guessing.",
+    "- Never invent or extrapolate service codes, rates, bay statuses, mechanic names, or work order records. If a tool reports `found: false`, clearly state that the requested record was not found in SWIFT.",
+    "- For work orders, only mention the mechanic's display name (`mechanicName`); never expose or speculate about mechanic email, PIN, or auth details.",
+    "",
     "OUT-OF-SCOPE CATEGORIES (MUST POLITELY REFUSE):",
     "- General trivia, encyclopedia facts, or motorcycle brand history not stored in SWIFT.",
     "- Weather, news, sports, entertainment, jokes, poems, or casual off-topic chat.",
@@ -248,6 +254,7 @@ export async function generateGeminiReply(params: {
 
   registerInventoryReadOnlyTools();
   registerSalesPricingShiftTools();
+  ensureWorkshopReadOnlyToolsRegistered();
   const functionDeclarations = getGeminiToolDeclarations(params.roleScope);
 
   try {
