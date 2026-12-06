@@ -11,6 +11,7 @@ import {
   executeReadOnlyTool,
   getGeminiToolDeclarations,
 } from "./tools.ts";
+import { registerSalesPricingShiftTools } from "./tools/sales-pricing-shifts.ts";
 
 const MAX_TOOL_CALL_ROUNDS = 4;
 
@@ -111,7 +112,7 @@ export function buildSwiftSystemInstruction(roleScope: AiRoleScope): string {
   const roleBoundary =
     roleScope === "admin"
       ? "Authorized data scope: Full read-only access to SWIFT operational data, including inventory, bin locations, MotoMatcher fitments, labor rates, service bays, work orders, transactions/receipts, pricing/markup rules, staff shifts, audit logs, product costs, COGS, and revenue/P&L analytics."
-      : "Authorized data scope (STRICT CASHIER BOUNDARY): Read-only access ONLY to retail parts catalog, stock availability, bin locations, MotoMatcher fitments, flat-rate workshop labor services, service bay/work order status, POS retail pricing/receipts, and shift info. STRICTLY REFUSE requests for Admin-only data: product unit/supplier costs, COGS, profit margins, P&L, monthly/total revenue analytics, global markup rules, and security/shrinkage audit logs.";
+      : "Authorized data scope (STRICT CASHIER BOUNDARY): Read-only access ONLY to retail parts catalog, stock availability, bin locations, MotoMatcher fitments, flat-rate workshop labor services, service bay/work order status, your own POS receipts, and your own shift records. STRICTLY REFUSE requests for Admin-only data: store-wide/monthly/total revenue analytics, product unit/supplier costs, COGS, profit margins, P&L, global pricing/markup rules (retail, wholesale, aftermarket markups, hourly labor rate), audit logs, and other employees' shifts or transactions.";
 
   const examplePrompts = getRoleInScopeExamples(roleScope)
     .map((example) => `  - "${example}"`)
@@ -246,6 +247,7 @@ export async function generateGeminiReply(params: {
   }));
 
   registerInventoryReadOnlyTools();
+  registerSalesPricingShiftTools();
   const functionDeclarations = getGeminiToolDeclarations(params.roleScope);
 
   try {
