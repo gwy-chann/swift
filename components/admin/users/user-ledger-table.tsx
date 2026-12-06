@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import type { DbUserRole } from "@/lib/types/auth";
-import type { StaffUserSummary } from "@/specs/030-supabase-rbac-extension-granular-permission-flags/contracts/rbac-permissions.contract";
+import type { StaffUserSummary } from "@/lib/contracts/user-management";
 import { toggleUserStatusAction } from "@/lib/admin/user-actions";
 import { AddStaffModal } from "./add-staff-modal";
 import { EditStaffModal } from "./edit-staff-modal";

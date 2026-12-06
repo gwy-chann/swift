@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { KeyRound, AlertCircle, ShieldAlert, Hash } from "lucide-react";
-import type { StaffUserSummary } from "@/specs/030-supabase-rbac-extension-granular-permission-flags/contracts/rbac-permissions.contract";
+import type { StaffUserSummary } from "@/lib/contracts/user-management";
 import { resetStaffCredentialsAction } from "@/lib/admin/user-actions";
 
 interface ResetCredentialsModalProps {

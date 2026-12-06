@@ -84,9 +84,7 @@ export default function StaffSearchPage() {
   const isRestrictedRole = isCashier || isMechanic;
   const isTimedIn = Boolean(isAdmin || (punchState.isShiftActive && punchState.shiftStatus === "on_shift"));
   const canAdjustStock = Boolean(
-    (isInventoryClerk ||
-    isAdmin ||
-    punchState.currentPermissions?.can_adjust_stock) &&
+    (isInventoryClerk || isAdmin) &&
     !isRestrictedRole &&
     isTimedIn
   );

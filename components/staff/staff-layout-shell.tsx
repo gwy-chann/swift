@@ -39,7 +39,7 @@ export function StaffLayoutShell({ children, sessionUser }: Readonly<StaffLayout
     }
   }, [sessionUser, currentProfileId]);
 
-  // Synchronize active staff member's role and permissions from server/ledger
+  // Synchronize active staff member's role from server/ledger
   useEffect(() => {
     if (!currentProfileId) return;
     let isMounted = true;
@@ -47,7 +47,7 @@ export function StaffLayoutShell({ children, sessionUser }: Readonly<StaffLayout
     fetchStaffShiftAction(currentProfileId)
       .then((res) => {
         if (isMounted && res.success && res.profile?.role) {
-          punchStore.syncStaffRole(currentProfileId, res.profile.role, res.permissions);
+          punchStore.syncStaffRole(currentProfileId, res.profile.role);
         }
       })
       .catch((err) => {

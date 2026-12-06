@@ -115,8 +115,7 @@ export function HybridCartPane({
       return;
     }
 
-    const canOverride = isAdmin || punchState.currentPermissions?.can_override_discount;
-    if (canOverride) {
+    if (isAdmin) {
       setDiscountTier(tierId);
     } else {
       setPendingDiscountTier(tierId);
