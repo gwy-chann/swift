@@ -1,5 +1,6 @@
-import type { DbUserRole } from "@/lib/types/auth";
 import type { StaffNavItem } from "@/lib/staff/types";
+
+type LegacyDbUserRole = "admin" | "cashier" | "mechanic" | "inventory_clerk" | "staff";
 
 /**
  * Route redirection descriptor for role-based navigation guards
@@ -13,7 +14,7 @@ export interface RoleRouteRedirection {
 /**
  * Authoritative role routing configuration for the Staff Terminal
  */
-export const ROLE_ROUTE_CONFIG: Record<DbUserRole, RoleRouteRedirection> = {
+export const ROLE_ROUTE_CONFIG: Record<LegacyDbUserRole, RoleRouteRedirection> = {
   mechanic: {
     targetPath: "/staff/compat",
     notificationMessage: "Redirected: Your profile is scoped to workshop repair tools.",
@@ -49,10 +50,10 @@ export function filterNavItemsByRole(
   role: string | undefined
 ): StaffNavItem[] {
   if (!role) return items;
-  const normalizedRole = role.toLowerCase() as DbUserRole;
+  const normalizedRole = role.toLowerCase();
   return items.filter((item) => {
     if (!item.allowedRoles || item.allowedRoles.length === 0) return true;
-    return item.allowedRoles.includes(normalizedRole);
+    return (item.allowedRoles as string[]).includes(normalizedRole);
   });
 }
 
@@ -68,7 +69,7 @@ export function getRolePrimaryRoute(role: string | undefined): RoleRouteRedirect
     };
   }
 
-  const normalized = role.toLowerCase() as DbUserRole;
+  const normalized = role.toLowerCase() as LegacyDbUserRole;
   return (
     ROLE_ROUTE_CONFIG[normalized] || {
       targetPath: "/staff/clock",
