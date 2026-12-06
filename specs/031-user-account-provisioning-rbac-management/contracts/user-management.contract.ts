@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { DbUserRole, UserRole, StaffPermissions } from '@/lib/types/auth';
+import type { DbUserRole, UserRole } from '@/lib/types/auth';
 
 export const StaffPermissionsSchema = z.object({
   can_adjust_stock: z.boolean().default(false),
@@ -7,6 +7,8 @@ export const StaffPermissionsSchema = z.object({
   can_manage_pricing: z.boolean().default(false),
   can_view_reports: z.boolean().default(false),
 });
+
+export type StaffPermissions = z.infer<typeof StaffPermissionsSchema>;
 
 export const DbUserRoleSchema = z.enum([
   'admin',

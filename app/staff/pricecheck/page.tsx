@@ -23,8 +23,8 @@ import { getRolePrimaryRoute } from '@/lib/staff/navigation';
 
 export default function StaffPriceCheckPage() {
   const router = useRouter();
-  const { isShiftActive, shiftStatus, currentStaff, currentStaffRole, currentPermissions } = usePunchStore();
-  const isAdmin = currentStaffRole?.toLowerCase() === 'admin' || Boolean(currentPermissions?.can_manage_pricing);
+  const { isShiftActive, shiftStatus, currentStaff, currentStaffRole } = usePunchStore();
+  const isAdmin = currentStaffRole?.toLowerCase() === 'admin';
   const isTimedIn = Boolean(isAdmin || (isShiftActive && shiftStatus === 'on_shift'));
   const isUnauthorizedRole = Boolean(
     currentStaffRole && currentStaffRole !== 'inventory_clerk' && currentStaffRole !== 'admin'

@@ -14,8 +14,7 @@ import type {
   FetchStaffShiftResult,
   ShiftStatus,
 } from './types.ts';
-import type { StaffPermissions, DbUserRole } from '../types/auth.ts';
-import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_STAFF_PERMISSIONS } from '../types/auth.ts';
+import type { DbUserRole } from '../types/auth.ts';
 import {
   computeGrossMarkupPercent,
   computeWholesaleMarkupPercent,
@@ -23,6 +22,7 @@ import {
 } from './margin-math.ts';
 import { DEFAULT_DEMO_PINS, normalizeProfileId, CANONICAL_DB_PROFILE_IDS } from './constants.ts';
 import { validateTerminalTokenAction } from '../terminal/actions.ts';
+import { hashPin, isBcryptPinHash, verifyPin } from '../auth/pin-hash.ts';
 
 interface RpcErrorObject {
   message?: string;
@@ -164,23 +164,6 @@ function formatAvatarInitials(fullName?: string): string {
  * Validates a 4-digit PIN for terminal kiosk authentication against public.profiles
  * (or authoritative MOCK_STAFF_PROFILES / DEFAULT_DEMO_PINS in offline mode).
  */
-function buildResolvedPermissions(
-  roleKey: keyof typeof DEFAULT_ROLE_PERMISSIONS,
-  dataPermissions: unknown,
-  mockProfile?: MockStaffUserProfile
-): StaffPermissions {
-  const isInventoryClerkOrAdmin = roleKey === 'inventory_clerk' || roleKey === 'admin';
-  const basePermissions = {
-    ...(DEFAULT_ROLE_PERMISSIONS[roleKey] || DEFAULT_STAFF_PERMISSIONS),
-    ...(dataPermissions && typeof dataPermissions === 'object' ? (dataPermissions as Record<string, boolean>) : {}),
-  };
-  return {
-    ...basePermissions,
-    ...(mockProfile && !dataPermissions ? mockProfile.permissions : {}),
-    ...(isInventoryClerkOrAdmin ? { can_adjust_stock: true } : {}),
-  };
-}
-
 async function verifyStaffPinFromSupabase(
   profileId: string,
   trimmedPin: string
@@ -196,7 +179,7 @@ async function verifyStaffPinFromSupabase(
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, email, role, pin_code, permissions, status')
+      .select('id, full_name, email, role, pin_hash, status')
       .eq('id', targetId)
       .maybeSingle();
 
@@ -209,12 +192,27 @@ async function verifyStaffPinFromSupabase(
         };
       }
 
-      const expectedPin = data.pin_code || DEFAULT_DEMO_PINS[profileId] || '1234';
-      if (expectedPin === trimmedPin) {
+      const storedPin = data.pin_hash || DEFAULT_DEMO_PINS[profileId] || '1234';
+      let isPinValid = false;
+      if (isBcryptPinHash(storedPin)) {
+        const { data: rpcMatched, error: rpcError } = await supabase.rpc('verify_profile_pin_hash', {
+          p_profile_id: data.id,
+          p_pin: trimmedPin,
+        });
+        if (!rpcError && rpcMatched === true) {
+          isPinValid = true;
+          await supabase
+            .from('profiles')
+            .update({ pin_hash: hashPin(trimmedPin) })
+            .eq('id', data.id);
+        }
+      } else {
+        isPinValid = verifyPin(trimmedPin, storedPin);
+      }
+
+      if (isPinValid) {
         const mockProfile = MOCK_STAFF_PROFILES.find((m) => m.id === profileId);
         const resolvedRole = (data.role || mockProfile?.role || 'cashier').toLowerCase();
-        const roleKey = resolvedRole as keyof typeof DEFAULT_ROLE_PERMISSIONS;
-        const resolvedPermissions = buildResolvedPermissions(roleKey, data.permissions, mockProfile);
         const resolvedName = data.full_name || mockProfile?.name || 'Staff Member';
 
         return {
@@ -226,7 +224,6 @@ async function verifyStaffPinFromSupabase(
             role: resolvedRole as DbUserRole,
             roleDisplay: formatRoleDisplay(resolvedRole),
             avatarInitials: formatAvatarInitials(resolvedName),
-            permissions: resolvedPermissions,
           },
         };
       }
@@ -268,7 +265,6 @@ async function verifyStaffPinOfflineFallback(
         role: found.role,
         roleDisplay: found.roleDisplay,
         status: found.status,
-        permissions: found.permissions,
         pinCode: '1234',
         createdAt: found.createdAt,
         updatedAt: found.updatedAt,
@@ -295,7 +291,7 @@ async function verifyStaffPinOfflineFallback(
   }
 
   const expectedPin = demoAccount?.pin || DEFAULT_DEMO_PINS[profileId] || effectiveProfile?.pinCode || '1234';
-  if (trimmedPin !== expectedPin) {
+  if (!verifyPin(trimmedPin, expectedPin)) {
     return {
       success: false,
       code: 'INVALID_PIN',
@@ -305,7 +301,6 @@ async function verifyStaffPinOfflineFallback(
 
   const name = effectiveProfile?.name || demoAccount?.name || 'Staff Member';
   const role = (liveRole || effectiveProfile?.role || demoAccount?.staffRole || 'cashier').toLowerCase();
-  const permissions = effectiveProfile?.permissions || DEFAULT_ROLE_PERMISSIONS[role as keyof typeof DEFAULT_ROLE_PERMISSIONS] || DEFAULT_STAFF_PERMISSIONS;
 
   return {
     success: true,
@@ -316,7 +311,6 @@ async function verifyStaffPinOfflineFallback(
       role: role as DbUserRole,
       roleDisplay: formatRoleDisplay(role),
       avatarInitials: formatAvatarInitials(name),
-      permissions: { ...permissions },
     },
   };
 }
@@ -353,8 +347,8 @@ export async function verifyStaffPinAction(
 }
 
 /**
- * Server Action: Fetch Staff Shift & Fresh Permissions JSONB (SIAA-86)
- * Retrieves active shift for terminal/profile and the profile's full permissions JSONB.
+ * Server Action: Fetch Staff Shift & Profile Role
+ * Retrieves active shift for terminal/profile and the profile's assigned role.
  */
 async function fetchStaffShiftFromSupabase(
   targetId: string,
@@ -371,7 +365,7 @@ async function fetchStaffShiftFromSupabase(
     const [profileRes, shiftRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, full_name, email, role, permissions')
+        .select('id, full_name, email, role')
         .eq('id', targetId)
         .maybeSingle(),
       supabase
@@ -388,8 +382,6 @@ async function fetchStaffShiftFromSupabase(
     const p = profileRes.data;
     const mockProfile = MOCK_STAFF_PROFILES.find((m) => m.id === profileId);
     const resolvedRole = (p.role || mockProfile?.role || 'cashier').toLowerCase();
-    const roleKey = resolvedRole as keyof typeof DEFAULT_ROLE_PERMISSIONS;
-    const resolvedPermissions = buildResolvedPermissions(roleKey, p.permissions, mockProfile);
 
     const latestShift = (shiftRes.data as DbStaffShift) || null;
     const activeShift =
@@ -401,7 +393,6 @@ async function fetchStaffShiftFromSupabase(
     return {
       success: true,
       shift: activeShift,
-      permissions: resolvedPermissions,
       profile: {
         id: profileId,
         name: resolvedName,
@@ -409,7 +400,6 @@ async function fetchStaffShiftFromSupabase(
         role: resolvedRole as 'admin' | 'cashier' | 'mechanic' | 'inventory_clerk' | 'staff',
         roleDisplay: formatRoleDisplay(resolvedRole),
         avatarInitials: formatAvatarInitials(resolvedName),
-        permissions: resolvedPermissions,
       },
     };
   } catch (err) {
@@ -435,17 +425,10 @@ export async function fetchStaffShiftAction(
     MOCK_STAFF_PROFILES.find((p) => p.id === profileId || p.id === targetId) ||
     MOCK_STAFF_PROFILES[1];
   const effectiveRole = (liveRole || mockProfile.role || 'cashier').toLowerCase();
-  const roleKey = effectiveRole as keyof typeof DEFAULT_ROLE_PERMISSIONS;
-  const isInventoryClerkOrAdmin = roleKey === 'inventory_clerk' || roleKey === 'admin';
-  const effectivePermissions = {
-    ...(mockProfile.permissions || DEFAULT_ROLE_PERMISSIONS[roleKey] || DEFAULT_STAFF_PERMISSIONS),
-    ...(isInventoryClerkOrAdmin ? { can_adjust_stock: true } : {}),
-  };
 
   return {
     success: true,
     shift: null,
-    permissions: effectivePermissions,
     profile: {
       id: mockProfile.id,
       name: mockProfile.name,
@@ -453,7 +436,6 @@ export async function fetchStaffShiftAction(
       role: effectiveRole as 'admin' | 'cashier' | 'mechanic' | 'inventory_clerk' | 'staff',
       roleDisplay: formatRoleDisplay(effectiveRole),
       avatarInitials: formatAvatarInitials(mockProfile.name),
-      permissions: effectivePermissions,
     },
   };
 }

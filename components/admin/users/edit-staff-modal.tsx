@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
-import type { DbUserRole, StaffPermissions } from "@/lib/types/auth";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/types/auth";
-import type { StaffUserSummary } from "@/specs/031-user-account-provisioning-rbac-management/contracts/user-management.contract";
+import type { DbUserRole } from "@/lib/types/auth";
+import type { StaffUserSummary } from "@/lib/contracts/user-management";
 import { updateStaffUserAction } from "@/lib/admin/user-actions";
 import { punchStore } from "@/lib/store/punch-store";
 
@@ -53,9 +52,6 @@ function EditStaffModalDialog({
 }: Readonly<EditStaffModalDialogProps>) {
   const [fullName, setFullName] = useState(user.fullName);
   const [role, setRole] = useState<DbUserRole>(user.role);
-  const [permissions, setPermissions] = useState<StaffPermissions>({
-    ...user.permissions,
-  });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -71,10 +67,6 @@ function EditStaffModalDialog({
 
   const handleRoleChange = (selectedRole: DbUserRole) => {
     setRole(selectedRole);
-    const defaults = DEFAULT_ROLE_PERMISSIONS[selectedRole];
-    if (defaults) {
-      setPermissions(defaults);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -93,7 +85,6 @@ function EditStaffModalDialog({
         userId: user.id,
         fullName: fullName.trim(),
         role,
-        permissions,
       });
 
       if (!result.success || !result.data) {
@@ -103,7 +94,7 @@ function EditStaffModalDialog({
       }
 
       try {
-        punchStore.syncStaffRole(result.data.id, result.data.role, result.data.permissions);
+        punchStore.syncStaffRole(result.data.id, result.data.role);
       } catch {
         // Ignore punchStore sync if running outside client storage context
       }

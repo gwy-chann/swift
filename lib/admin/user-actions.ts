@@ -1,22 +1,15 @@
 'use server';
 
-import type { DbUserRole, StaffPermissions, UserRole } from '../types/auth.ts';
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  DEFAULT_STAFF_PERMISSIONS,
-  mapDbRoleToDisplay,
-} from '../types/auth.ts';
+import type { DbUserRole, UserRole } from '../types/auth.ts';
+import { mapDbRoleToDisplay } from '../types/auth.ts';
 import { MOCK_STAFF_PROFILES, type MockStaffUserProfile } from '../mock-data/users.ts';
 import {
   ProvisionStaffUserSchema,
-  UpdateUserPermissionsSchema,
+  UpdateStaffUserSchema,
   ToggleUserStatusSchema,
   type StaffUserSummary,
   type UserActionResult,
-} from '../../specs/030-supabase-rbac-extension-granular-permission-flags/contracts/rbac-permissions.contract.ts';
-import {
-  UpdateStaffUserSchema,
-} from '../../specs/031-user-account-provisioning-rbac-management/contracts/user-management.contract.ts';
+} from '../contracts/user-management.ts';
 import {
   StaffPinSchema,
   StaffPasswordSchema,
@@ -26,6 +19,7 @@ import {
 } from '../../specs/104-staff-credential-provisioning-and-reset/contracts/credentials.contract.ts';
 import { logSecurityEventAction } from './audit-actions.ts';
 import { DEFAULT_DEMO_PINS } from '../staff/constants.ts';
+import { hashPin } from '../auth/pin-hash.ts';
 
 // In-memory fallback cache for test suites and environments without live Supabase
 let isTestIsolationMode = false;
@@ -77,7 +71,6 @@ async function ensureUserInMemory(userId: string): Promise<number> {
           role: mapped.role,
           roleDisplay: mapped.roleDisplay,
           status: mapped.status,
-          permissions: mapped.permissions,
           createdAt: mapped.createdAt,
           updatedAt: mapped.updatedAt,
         });
@@ -101,7 +94,6 @@ async function ensureUserInMemory(userId: string): Promise<number> {
         role,
         roleDisplay: mapDbRoleToDisplay(role),
         status: 'Active',
-        permissions: { ...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_STAFF_PERMISSIONS) },
         pinCode: demoMatch.pin,
         createdAt: '2026-10-05T08:00:00.000Z',
         updatedAt: '2026-10-05T08:00:00.000Z',
@@ -120,22 +112,6 @@ function mapProfileToSummary(profile: MockStaffUserProfile | Record<string, any>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = profile as Record<string, any>;
   const role = (p.role as DbUserRole) || 'staff';
-  const rawPerms = p.permissions;
-  let permissions: StaffPermissions = {
-    ...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_STAFF_PERMISSIONS),
-  };
-
-  if (rawPerms && typeof rawPerms === 'object') {
-    permissions = {
-      ...permissions,
-      ...(rawPerms as Record<string, boolean>),
-    };
-  }
-
-  if (role === 'inventory_clerk' || role === 'admin') {
-    permissions.can_adjust_stock = true;
-  }
-
   const nameVal = p.full_name || p.fullName || p.name || splitEmail(p.email);
   const employeeId = p.employee_id || p.employeeId || undefined;
 
@@ -147,7 +123,6 @@ function mapProfileToSummary(profile: MockStaffUserProfile | Record<string, any>
     role,
     roleDisplay: mapDbRoleToDisplay(role),
     status: (p.status as 'Active' | 'Inactive' | 'Suspended') || 'Active',
-    permissions,
     createdAt: String(p.created_at || p.createdAt || new Date().toISOString()),
     updatedAt: String(p.updated_at || p.updatedAt || new Date().toISOString()),
   };
@@ -228,7 +203,6 @@ function syncDbProfileToMemoryCaches(p: Record<string, any>): void {
     role: summary.role,
     roleDisplay: summary.roleDisplay,
     status: summary.status,
-    permissions: summary.permissions,
     createdAt: summary.createdAt,
     updatedAt: summary.updatedAt,
   };
@@ -248,8 +222,10 @@ function syncDbProfileToMemoryCaches(p: Record<string, any>): void {
     MOCK_STAFF_PROFILES.push(mappedMock);
   }
 
-  if (p.pin_code) {
-    DEFAULT_DEMO_PINS[summary.id] = p.pin_code;
+  const storedPinHash = p.pin_hash || p.pin_code;
+  if (storedPinHash) {
+    mappedMock.pinCode = storedPinHash;
+    DEFAULT_DEMO_PINS[summary.id] = storedPinHash;
   }
 }
 
@@ -304,8 +280,7 @@ async function logUnapprovedRoleWarning(attemptedRole: string, targetEmail: stri
 async function logStaffCreationSuccess(
   email: string,
   fullName: string,
-  role: DbUserRole,
-  permissions: StaffPermissions
+  role: DbUserRole
 ): Promise<void> {
   try {
     await logSecurityEventAction({
@@ -313,7 +288,7 @@ async function logStaffCreationSuccess(
       severity: 'info',
       terminalIp: '192.168.1.100 (Admin PC)',
       userEmail: 'admin@swift.ph',
-      metadata: { email, fullName, role, permissions },
+      metadata: { email, fullName, role },
     });
   } catch {
     // Suppress audit logging error
@@ -358,7 +333,6 @@ async function generateNextEmployeeId(): Promise<string> {
 
 async function trySupabaseAdminAuthProvision(
   payload: { email: string; fullName: string; role: DbUserRole; password?: string; pin?: string; employeeId?: string },
-  permissions: StaffPermissions,
   nowIso: string,
   effectiveEmployeeId: string
 ): Promise<MockStaffUserProfile | null | 'DUPLICATE_EMAIL'> {
@@ -381,6 +355,7 @@ async function trySupabaseAdminAuthProvision(
     }
 
     const effectivePin = payload.pin || '1234';
+    const hashedPin = hashPin(effectivePin);
     const effectivePassword = payload.password || 'staff123';
 
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
@@ -391,8 +366,6 @@ async function trySupabaseAdminAuthProvision(
         name: payload.fullName,
         full_name: payload.fullName,
         role: payload.role,
-        permissions,
-        pin_code: effectivePin,
         employee_id: effectiveEmployeeId,
       },
     });
@@ -412,8 +385,7 @@ async function trySupabaseAdminAuthProvision(
           role: payload.role,
           employee_id: effectiveEmployeeId,
           status: 'Active',
-          pin_code: effectivePin,
-          permissions,
+          pin_hash: hashedPin,
           created_at: authData.user.created_at || nowIso,
           updated_at: nowIso,
         });
@@ -432,8 +404,7 @@ async function trySupabaseAdminAuthProvision(
         role: payload.role,
         roleDisplay: mapDbRoleToDisplay(payload.role),
         status: 'Active',
-        permissions,
-        pinCode: effectivePin,
+        pinCode: hashedPin,
         createdAt: authData.user.created_at || nowIso,
         updatedAt: nowIso,
       };
@@ -528,12 +499,6 @@ export async function provisionStaffUserAction(
     };
   }
 
-  // Assign deterministic default permissions for the approved staff role
-  const roleDefaults = DEFAULT_ROLE_PERMISSIONS[payload.role] || DEFAULT_STAFF_PERMISSIONS;
-  const mergedPermissions: StaffPermissions = {
-    ...roleDefaults,
-  };
-
   const nowIso = new Date().toISOString();
   // Automatically generate sequential Employee ID without requiring manual admin input
   const effectiveEmployeeId = (rawPayload as { employeeId?: string })?.employeeId?.trim() || await generateNextEmployeeId();
@@ -541,7 +506,6 @@ export async function provisionStaffUserAction(
   // Attempt Supabase Admin Auth Provisioning
   const supabaseResult = await trySupabaseAdminAuthProvision(
     { ...payload, email: normalizedEmail, pin: rawPin, employeeId: effectiveEmployeeId },
-    mergedPermissions,
     nowIso,
     effectiveEmployeeId
   );
@@ -562,8 +526,7 @@ export async function provisionStaffUserAction(
     role: payload.role,
     roleDisplay: mapDbRoleToDisplay(payload.role),
     status: 'Active',
-    permissions: mergedPermissions,
-    pinCode: rawPin || '1234',
+    pinCode: hashPin(rawPin || '1234'),
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -574,85 +537,16 @@ export async function provisionStaffUserAction(
   }
   try {
     const { DEFAULT_DEMO_PINS } = await import('../staff/constants.ts');
-    DEFAULT_DEMO_PINS[finalUser.id] = finalUser.pinCode || '1234';
+    DEFAULT_DEMO_PINS[finalUser.id] = finalUser.pinCode || hashPin('1234');
   } catch {
     // Suppress
   }
   await safeRevalidatePaths();
-  await logStaffCreationSuccess(normalizedEmail, payload.fullName, payload.role, mergedPermissions);
+  await logStaffCreationSuccess(normalizedEmail, payload.fullName, payload.role);
 
   return {
     success: true,
     data: mapProfileToSummary(finalUser),
-  };
-}
-
-/**
- * Updates an employee's granular permission flags.
- */
-export async function updateUserPermissionsAction(
-  userId: string,
-  permissions: Partial<StaffPermissions>,
-  callerRoleOverride?: string
-): Promise<UserActionResult<StaffUserSummary>> {
-  const parsed = UpdateUserPermissionsSchema.safeParse({ userId, permissions });
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message || 'Invalid permission update payload',
-      code: 'VALIDATION_ERROR',
-    };
-  }
-
-  const { role: callerRole } = await resolveCallerContext(callerRoleOverride);
-  if (callerRole !== 'admin') {
-    return {
-      success: false,
-      error: 'Unauthorized: Admin privileges required to update user permissions',
-      code: 'UNAUTHORIZED',
-    };
-  }
-
-  const existingIndex = await ensureUserInMemory(userId);
-  if (existingIndex === -1) {
-    return {
-      success: false,
-      error: 'User not found',
-      code: 'USER_NOT_FOUND',
-    };
-  }
-
-  const targetUser = memoryStaffUsers[existingIndex];
-  const updatedPermissions: StaffPermissions = {
-    ...targetUser.permissions,
-    ...permissions,
-  };
-
-  targetUser.permissions = updatedPermissions;
-  targetUser.updatedAt = new Date().toISOString();
-
-  // Try updating Supabase database
-  try {
-    const supabase = await getSupabaseAdminOrFallback();
-    await supabase
-      .from('profiles')
-      .update({
-        permissions: updatedPermissions,
-        updated_at: targetUser.updatedAt,
-      })
-      .eq('id', userId);
-  } catch (error) {
-    console.warn(
-      '[updateUserPermissionsAction] Supabase update issue, retained in memory:',
-      error instanceof Error ? error.message : String(error)
-    );
-  }
-
-  await safeRevalidatePaths();
-
-  return {
-    success: true,
-    data: mapProfileToSummary(targetUser),
   };
 }
 
@@ -677,7 +571,6 @@ function syncMockProfilesOnUpdate(
     name: string;
     role: DbUserRole;
     roleDisplay: UserRole;
-    permissions: StaffPermissions;
     employeeId?: string;
     updatedAt: string;
   }
@@ -691,7 +584,6 @@ function syncMockProfilesOnUpdate(
     p.name = updates.name;
     p.role = updates.role;
     p.roleDisplay = updates.roleDisplay;
-    p.permissions = updates.permissions;
     if (updates.employeeId) p.employeeId = updates.employeeId;
     p.updatedAt = updates.updatedAt;
   }
@@ -737,7 +629,6 @@ async function persistStaffUpdateToSupabase(
     fullName: string;
     employeeId?: string;
     role: DbUserRole;
-    permissions: StaffPermissions;
     updatedAt: string;
   }
 ): Promise<void> {
@@ -750,7 +641,6 @@ async function persistStaffUpdateToSupabase(
         full_name: updates.fullName,
         employee_id: updates.employeeId,
         role: updates.role,
-        permissions: updates.permissions,
         updated_at: updates.updatedAt,
       })
       .eq('id', userId);
@@ -775,8 +665,7 @@ async function logStaffUpdateSecurityAudit(
   targetEmail: string,
   targetUserId: string,
   updatedRole: DbUserRole,
-  updatedRoleDisplay: UserRole,
-  updatedPermissions: StaffPermissions
+  updatedRoleDisplay: UserRole
 ): Promise<void> {
   try {
     await logSecurityEventAction({
@@ -788,7 +677,6 @@ async function logStaffUpdateSecurityAudit(
         targetUserId,
         targetEmail,
         updatedRole,
-        updatedPermissions,
       },
     });
   } catch {
@@ -797,7 +685,7 @@ async function logStaffUpdateSecurityAudit(
 }
 
 /**
- * Updates an employee's details (full name, role, granular permissions) with self-demotion guards.
+ * Updates an employee's details (full name, role) with self-demotion guards.
  */
 export async function updateStaffUserAction(
   rawPayload: unknown,
@@ -850,23 +738,17 @@ export async function updateStaffUserAction(
   const updatedEmployeeId = payload.employeeId !== undefined ? payload.employeeId.trim() || undefined : targetUser.employeeId;
   const updatedRole = payload.role || targetUser.role;
   const updatedRoleDisplay = mapDbRoleToDisplay(updatedRole);
-  const updatedPermissions: StaffPermissions = {
-    ...targetUser.permissions,
-    ...payload.permissions,
-  };
 
   targetUser.name = updatedName;
   targetUser.employeeId = updatedEmployeeId;
   targetUser.role = updatedRole;
   targetUser.roleDisplay = updatedRoleDisplay;
-  targetUser.permissions = updatedPermissions;
   targetUser.updatedAt = new Date().toISOString();
 
   syncMockProfilesOnUpdate(payload.userId, targetUser.email, {
     name: updatedName,
     role: updatedRole,
     roleDisplay: updatedRoleDisplay,
-    permissions: updatedPermissions,
     employeeId: updatedEmployeeId,
     updatedAt: targetUser.updatedAt,
   });
@@ -881,7 +763,6 @@ export async function updateStaffUserAction(
     fullName: updatedName,
     employeeId: updatedEmployeeId,
     role: updatedRole,
-    permissions: updatedPermissions,
     updatedAt: targetUser.updatedAt,
   });
 
@@ -889,8 +770,7 @@ export async function updateStaffUserAction(
     targetUser.email,
     payload.userId,
     updatedRole,
-    updatedRoleDisplay,
-    updatedPermissions
+    updatedRoleDisplay
   );
 
   await safeRevalidatePaths();
@@ -1239,19 +1119,18 @@ export async function resetStaffCredentialsAction(
 
   const targetUser = memoryStaffUsers[existingIndex];
   const nowIso = new Date().toISOString();
-  targetUser.pinCode = pin;
+  const hashedPin = hashPin(pin);
+  targetUser.pinCode = hashedPin;
   targetUser.password = password;
   targetUser.updatedAt = nowIso;
+  DEFAULT_DEMO_PINS[userId] = hashedPin;
 
-  // Supabase Auth Admin password update
+  // Supabase Auth Admin password update (never store plaintext PIN in user_metadata)
   try {
     const { createAdminClient } = await import('../supabase/server.ts');
     const supabaseAdmin = createAdminClient();
     await supabaseAdmin.auth.admin.updateUserById(userId, {
       password,
-      user_metadata: {
-        pin_code: pin,
-      },
     });
   } catch (error) {
     console.warn(
@@ -1260,13 +1139,13 @@ export async function resetStaffCredentialsAction(
     );
   }
 
-  // Supabase public.profiles pin_code update
+  // Supabase public.profiles salted pin_hash update
   try {
     const supabase = await getSupabaseAdminOrFallback();
     await supabase
       .from('profiles')
       .update({
-        pin_code: pin,
+        pin_hash: hashedPin,
         updated_at: nowIso,
       })
       .eq('id', userId);

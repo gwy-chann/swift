@@ -37,7 +37,6 @@ export function StaffProfileSwitcher({
             role: u.role,
             roleDisplay: u.roleDisplay,
             status: u.status,
-            permissions: u.permissions,
             createdAt: u.createdAt,
             updatedAt: u.updatedAt,
           }));
@@ -68,7 +67,6 @@ export function StaffProfileSwitcher({
       email: profile.email,
       role: profile.role,
       roleDisplay: profile.roleDisplay,
-      permissions: profile.permissions,
       avatarInitials: profile.name
         .split(" ")
         .map((n) => n[0])
@@ -83,7 +81,6 @@ export function StaffProfileSwitcher({
       id: profile.id,
       name: profile.name,
       role: profile.role,
-      permissions: profile.permissions,
     });
     setIsPinModalOpen(false);
     setSelectedTarget(null);

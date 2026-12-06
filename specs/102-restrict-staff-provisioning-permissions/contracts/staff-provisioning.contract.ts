@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { StaffPermissions } from '@/lib/types/auth';
+
+interface LegacyStaffPermissions {
+  can_adjust_stock: boolean;
+  can_override_discount: boolean;
+  can_manage_pricing: boolean;
+  can_view_reports: boolean;
+}
 
 /**
  * Zod validation schemas and TypeScript contracts for SIAA-102:
@@ -31,7 +37,7 @@ export const RestrictedProvisionStaffUserSchema = z.object({
 
 export type RestrictedProvisionStaffUserPayload = z.infer<typeof RestrictedProvisionStaffUserSchema>;
 
-export const DEFAULT_PROVISION_ROLE_PERMISSIONS: Record<ApprovedStaffRole, StaffPermissions> = {
+export const DEFAULT_PROVISION_ROLE_PERMISSIONS: Record<ApprovedStaffRole, LegacyStaffPermissions> = {
   cashier: {
     can_adjust_stock: false,
     can_override_discount: false,

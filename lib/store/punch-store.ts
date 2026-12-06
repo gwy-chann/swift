@@ -4,8 +4,6 @@ import { useSyncExternalStore } from 'react';
 import { mapStaffShiftRow, type DbStaffShift, type PunchLog } from '../types/logs.ts';
 import { MOCK_PUNCH_LOGS } from '../mock-data/index.ts';
 import { MOCK_STAFF_PROFILES } from '../mock-data/users.ts';
-import type { StaffPermissions } from '../types/auth.ts';
-import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_STAFF_PERMISSIONS } from '../types/auth.ts';
 import { normalizeProfileId } from '../staff/constants.ts';
 import { ShiftRpcError, SHIFT_RPC_ERROR_CODES, formatDurationToHoursMinutes } from '../contracts/punch-clock-rpcs.ts';
 import {
@@ -43,7 +41,6 @@ export interface StaffMemberShiftState {
   staffName: string;
   profileId: string;
   role?: string;
-  permissions?: StaffPermissions;
   clockInTime?: string;
 }
 
@@ -63,7 +60,6 @@ export interface PunchStoreState {
   currentStaff: string;
   currentProfileId: string;
   currentStaffRole: string;
-  currentPermissions: StaffPermissions;
   shiftStatus: ShiftStateStatus;
   lastError: PunchStoreError | null;
   activeStaffCount: number;
@@ -110,32 +106,6 @@ export function resolveStaffRole(profileId?: string, explicitRole?: string): str
     if (found?.role) return found.role.toLowerCase();
   }
   return 'cashier';
-}
-
-export function resolveStaffPermissions(
-  profileId?: string,
-  explicitPermissions?: StaffPermissions,
-  role?: string
-): StaffPermissions {
-  const resolvedRole = (role || resolveStaffRole(profileId) || 'cashier').toLowerCase() as keyof typeof DEFAULT_ROLE_PERMISSIONS;
-  const isInventoryClerkOrAdmin = resolvedRole === 'inventory_clerk' || resolvedRole === 'admin';
-
-  let perms: StaffPermissions = DEFAULT_ROLE_PERMISSIONS[resolvedRole] || DEFAULT_STAFF_PERMISSIONS;
-
-  if (explicitPermissions) {
-    perms = { ...DEFAULT_STAFF_PERMISSIONS, ...explicitPermissions };
-  } else if (profileId) {
-    const found = MOCK_STAFF_PROFILES.find((p) => p.id === profileId);
-    if (found?.permissions) {
-      perms = { ...DEFAULT_STAFF_PERMISSIONS, ...found.permissions };
-    }
-  }
-
-  if (isInventoryClerkOrAdmin) {
-    perms = { ...perms, can_adjust_stock: true };
-  }
-
-  return perms;
 }
 
 export class PunchStore {
@@ -220,10 +190,6 @@ export class PunchStore {
           : (parsed.currentStaff || defaultStaff);
       const profileId = parsed.currentProfileId || defaultProfileId;
       const staffRole = parsed.currentStaffRole || resolveStaffRole(profileId);
-      const storedPerms = (
-        parsed as StoredStaffShiftState & { currentPermissions?: StaffPermissions }
-      ).currentPermissions;
-      const staffPermissions = resolveStaffPermissions(profileId, storedPerms, staffRole);
       const rawLogs =
         Array.isArray(parsed.punchLogs) && parsed.punchLogs.length > 0
           ? parsed.punchLogs
@@ -243,7 +209,6 @@ export class PunchStore {
                 staffName: staff,
                 profileId,
                 role: staffRole,
-                permissions: staffPermissions,
               },
             };
 
@@ -255,7 +220,6 @@ export class PunchStore {
         currentStaff: staff,
         currentProfileId: profileId,
         currentStaffRole: staffRole,
-        currentPermissions: staffPermissions,
         shiftStatus,
         lastError: null,
         activeStaffCount: this.calculateActiveStaffCount(logs),
@@ -287,7 +251,6 @@ export class PunchStore {
       const profileId = parsed.profileId || defaultProfileId;
       const staffName = parsed.staffName || defaultStaff;
       const staffRole = resolveStaffRole(profileId);
-      const staffPermissions = resolveStaffPermissions(profileId, undefined, staffRole);
       const shiftId = parsed.shiftId || null;
       const shiftSeconds = status === 'break' ? (parsed.durationSeconds ?? elapsed) : elapsed;
 
@@ -299,7 +262,6 @@ export class PunchStore {
         currentStaff: staffName,
         currentProfileId: profileId,
         currentStaffRole: staffRole,
-        currentPermissions: staffPermissions,
         shiftStatus: status,
         lastError: null,
         activeStaffCount: this.calculateActiveStaffCount(initialLogs),
@@ -312,7 +274,6 @@ export class PunchStore {
             staffName,
             profileId,
             role: staffRole,
-            permissions: staffPermissions,
           },
         },
       };
@@ -327,7 +288,6 @@ export class PunchStore {
     initialLogs: PunchLog[]
   ): PunchStoreState {
     const defaultRole = resolveStaffRole(defaultProfileId);
-    const defaultPermissions = resolveStaffPermissions(defaultProfileId, undefined, defaultRole);
     return {
       isShiftActive: false,
       activeShiftId: null,
@@ -336,7 +296,6 @@ export class PunchStore {
       currentStaff: defaultStaff,
       currentProfileId: defaultProfileId,
       currentStaffRole: defaultRole,
-      currentPermissions: defaultPermissions,
       shiftStatus: 'idle',
       lastError: null,
       activeStaffCount: this.calculateActiveStaffCount(initialLogs),
@@ -348,7 +307,6 @@ export class PunchStore {
           staffName: defaultStaff,
           profileId: defaultProfileId,
           role: defaultRole,
-          permissions: defaultPermissions,
         },
       },
     };
@@ -532,11 +490,9 @@ export class PunchStore {
     id: string;
     name: string;
     role?: string;
-    permissions?: StaffPermissions;
     startOffShift?: boolean;
   }): void => {
     const role = resolveStaffRole(profile.id, profile.role);
-    const permissions = resolveStaffPermissions(profile.id, profile.permissions, role);
     const existing = this.state.staffSessions[profile.id];
 
     const isShiftActive = profile.startOffShift ? false : Boolean(existing?.isShiftActive);
@@ -552,7 +508,6 @@ export class PunchStore {
       staffName: profile.name,
       profileId: profile.id,
       role,
-      permissions,
     };
 
     if (profile.startOffShift) {
@@ -564,7 +519,6 @@ export class PunchStore {
       currentStaff: profile.name,
       currentProfileId: profile.id,
       currentStaffRole: role,
-      currentPermissions: permissions,
       isShiftActive,
       activeShiftId,
       shiftStatus,
@@ -638,34 +592,9 @@ export class PunchStore {
     this.notify();
   };
 
-  public updateStaffPermissions = (profileId: string, permissions: StaffPermissions): void => {
-    const isCurrent = profileId === this.state.currentProfileId;
-    const existing = this.state.staffSessions[profileId];
-    const updatedSessions = {
-      ...this.state.staffSessions,
-      ...(existing
-        ? {
-            [profileId]: {
-              ...existing,
-              permissions,
-            },
-          }
-        : {}),
-    };
-
-    this.state = {
-      ...this.state,
-      ...(isCurrent ? { currentPermissions: permissions } : {}),
-      staffSessions: updatedSessions,
-    };
-    this.persistFullStateToStorage();
-    this.notify();
-  };
-
   public syncStaffRole = (
     profileId: string,
-    role: string,
-    permissions?: StaffPermissions
+    role: string
   ): void => {
     const normalizedRole = role.toLowerCase();
     const existing = this.state.staffSessions[profileId];
@@ -674,22 +603,15 @@ export class PunchStore {
     if (
       isCurrent &&
       this.state.currentStaffRole === normalizedRole &&
-      (!permissions || JSON.stringify(this.state.currentPermissions) === JSON.stringify(permissions)) &&
       existing?.role === normalizedRole
     ) {
       return;
     }
 
-    const resolvedPerms = {
-      ...(permissions || resolveStaffPermissions(profileId, existing?.permissions, normalizedRole)),
-      ...(normalizedRole === 'inventory_clerk' || normalizedRole === 'admin' ? { can_adjust_stock: true } : {}),
-    };
-
     const updatedSession: StaffMemberShiftState = existing
       ? {
           ...existing,
           role: normalizedRole,
-          permissions: resolvedPerms,
         }
       : {
           isShiftActive: false,
@@ -699,7 +621,6 @@ export class PunchStore {
           staffName: isCurrent ? this.state.currentStaff : 'Staff Member',
           profileId,
           role: normalizedRole,
-          permissions: resolvedPerms,
         };
 
     this.state = {
@@ -707,7 +628,6 @@ export class PunchStore {
       ...(isCurrent
         ? {
             currentStaffRole: normalizedRole,
-            currentPermissions: resolvedPerms,
           }
         : {}),
       staffSessions: {
@@ -1652,6 +1572,20 @@ export class PunchStore {
     };
   }
 
+  private resolveRehydrateTargetProfileId(
+    activeShift: DbStaffShift | null,
+    profileId?: string
+  ): string {
+    const dbProfileId = activeShift?.profile_id;
+    const callerMatchesDb =
+      Boolean(profileId && dbProfileId) &&
+      (profileId === dbProfileId || normalizeProfileId(profileId) === normalizeProfileId(dbProfileId));
+    if (callerMatchesDb && profileId) {
+      return profileId;
+    }
+    return dbProfileId || profileId || this.state.currentProfileId;
+  }
+
   public rehydrateShift = (
     activeShift: DbStaffShift | null,
     recentLogs?: PunchLog[],
@@ -1662,13 +1596,7 @@ export class PunchStore {
     // Prefer the caller's kiosk profile ID when it aliases the DB profile_id
     // (e.g. mock '00000000-...-0002' ↔ canonical 'c0000000-...-0002') so the
     // session is stored under the same key the UI reads from.
-    const dbProfileId = activeShift?.profile_id;
-    const callerMatchesDb =
-      Boolean(profileId && dbProfileId) &&
-      (profileId === dbProfileId || normalizeProfileId(profileId) === normalizeProfileId(dbProfileId));
-    const targetProfileId = callerMatchesDb
-      ? (profileId as string)
-      : dbProfileId || profileId || this.state.currentProfileId;
+    const targetProfileId = this.resolveRehydrateTargetProfileId(activeShift, profileId);
     const isTargetCurrent =
       targetProfileId === this.state.currentProfileId ||
       Boolean(activeShift?.staff_name === this.state.currentStaff);
@@ -1846,7 +1774,6 @@ export function usePunchStore(): PunchStoreState & {
   dequeueOfflinePunch: typeof punchStore.dequeueOfflinePunch;
   clearOfflineQueue: typeof punchStore.clearOfflineQueue;
   syncOfflineQueue: typeof punchStore.syncOfflineQueue;
-  updateStaffPermissions: typeof punchStore.updateStaffPermissions;
   syncStaffRole: typeof punchStore.syncStaffRole;
   resetShiftOnLogout: typeof punchStore.resetShiftOnLogout;
   resetAllStaffAttendance: typeof punchStore.resetAllStaffAttendance;
@@ -1875,7 +1802,6 @@ export function usePunchStore(): PunchStoreState & {
     handleRealtimeShiftUpdate: punchStore.handleRealtimeShiftUpdate,
     getActiveStaffCount: punchStore.getActiveStaffCount,
     switchStaff: punchStore.switchStaff,
-    updateStaffPermissions: punchStore.updateStaffPermissions,
     syncStaffRole: punchStore.syncStaffRole,
     getStaffSession: punchStore.getStaffSession,
     getOfflineQueue: punchStore.getOfflineQueue,
