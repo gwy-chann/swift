@@ -1,10 +1,11 @@
 import { GoogleGenAI, type Content, type Part } from "@google/genai";
-import { truncateConversationHistory } from "./context-bounds.ts";
+import { capToolPayload, truncateConversationHistory } from "./context-bounds.ts";
 import {
   getRoleInScopeExamples,
   SYSTEM_POLICY_CLOSE_TAG,
   SYSTEM_POLICY_OPEN_TAG,
 } from "./guardrails.ts";
+import { registerInventoryReadOnlyTools } from "./inventory-tools.ts";
 import { AI_CHAT_LIMITS, type AiChatMessage, type AiRoleScope } from "./types.ts";
 import {
   executeReadOnlyTool,
@@ -143,6 +144,12 @@ export function buildSwiftSystemInstruction(roleScope: AiRoleScope): string {
     `  * POS Checkout, Discounts & Receipts: \`${posRoute}\` (Admin: \`/admin/pos\`, Cashier: \`/staff/pos\`)`,
     `  * Shift Punch Clock & Attendance: \`${clockRoute}\` (Cashier: \`/staff/clock\`, Admin: \`/admin/attendance\`)`,
     "",
+    "DATABASE GROUNDING & ANTI-HALLUCINATION RULES (MANDATORY):",
+    "- Always call the registered read-only tools (such as `search_inventory_products`, `lookup_motomatcher_fitments`, and for Admin only `lookup_stock_adjustment_logs`) BEFORE answering questions about product stock, prices, rack/shelf/bin locations, low-stock alerts, or motorcycle compatibility.",
+    "- Report ONLY exact SKUs, product names, prices, stock counts, thresholds, bin locations, and linked MotoMatcher fitments returned by the tools. Never invent or guess unlinked compatibility, SKUs, stock counts, or prices.",
+    "- If a tool returns zero matches (`hasMatches: false` or `totalCount: 0`), explicitly state that no matching record exists in SWIFT's database and do NOT fabricate a price, SKU, or fitment.",
+    "- When a Cashier asks about internal supplier cost, profit margin, or stock adjustment logs, politely state that internal cost and stock audit logs are restricted to Admin users, while offering public retail and wholesale pricing.",
+    "",
     "IN-SCOPE DOMAIN (ONLY ANSWER THESE):",
     "- SWIFT products/inventory, SKUs, stock levels, low-stock alerts, and physical rack/shelf bin locations.",
     "- Motorcycle models and MotoMatcher OEM/aftermarket fitment compatibility.",
@@ -163,6 +170,48 @@ export function buildSwiftSystemInstruction(roleScope: AiRoleScope): string {
     "- Use Philippine Peso (₱) formatting when discussing currency amounts.",
     SYSTEM_POLICY_CLOSE_TAG,
   ].join("\n");
+}
+
+async function executeGeminiToolCall(params: {
+  toolName: string;
+  toolArgs: Record<string, unknown>;
+  roleScope: AiRoleScope;
+  userId: string;
+}): Promise<Part> {
+  try {
+    const rawResult = await executeReadOnlyTool({
+      name: params.toolName,
+      args: params.toolArgs,
+      roleScope: params.roleScope,
+      userId: params.userId,
+    });
+    const capped = capToolPayload(
+      rawResult,
+      AI_CHAT_LIMITS.MAX_TOOL_PAYLOAD_BYTES
+    );
+    const boundedResult = capped.truncated
+      ? {
+          truncatedPayload: capped.serialized,
+          truncated: true,
+        }
+      : rawResult;
+
+    return {
+      functionResponse: {
+        name: params.toolName,
+        response: { result: boundedResult },
+      },
+    };
+  } catch (err) {
+    const errorMessage =
+      err instanceof Error ? err.message : "Read-only tool execution failed.";
+    return {
+      functionResponse: {
+        name: params.toolName,
+        response: { error: errorMessage },
+      },
+    };
+  }
 }
 
 export async function generateGeminiReply(params: {
@@ -196,6 +245,7 @@ export async function generateGeminiReply(params: {
     parts: [{ text: msg.content }],
   }));
 
+  registerInventoryReadOnlyTools();
   const functionDeclarations = getGeminiToolDeclarations(params.roleScope);
 
   try {
@@ -232,33 +282,14 @@ export async function generateGeminiReply(params: {
 
         const responseParts: Part[] = [];
         for (const call of functionCalls) {
-          const toolName = call.name ?? "";
-          const toolArgs = (call.args ?? {}) as Record<string, unknown>;
-          try {
-            const result = await executeReadOnlyTool({
-              name: toolName,
-              args: toolArgs,
+          responseParts.push(
+            await executeGeminiToolCall({
+              toolName: call.name ?? "",
+              toolArgs: (call.args ?? {}) as Record<string, unknown>,
               roleScope: params.roleScope,
               userId: params.userId ?? "",
-            });
-            responseParts.push({
-              functionResponse: {
-                name: toolName,
-                response: { result },
-              },
-            });
-          } catch (err) {
-            const errorMessage =
-              err instanceof Error
-                ? err.message
-                : "Read-only tool execution failed.";
-            responseParts.push({
-              functionResponse: {
-                name: toolName,
-                response: { error: errorMessage },
-              },
-            });
-          }
+            })
+          );
         }
 
         contents.push({ role: "user", parts: responseParts });
