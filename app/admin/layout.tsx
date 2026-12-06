@@ -2,7 +2,9 @@ import React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AdminLayoutShell } from "@/components/admin/admin-layout-shell";
+import { AiAssistantWidget } from "@/components/ai/ai-assistant-widget";
 import { getServerSession, evaluateRouteAccess } from "@/lib/auth/session-guards";
+import { resolveAiAssistantVisibility } from "@/lib/ai/auth-guard";
 
 export const metadata: Metadata = {
   title: "SWIFT - Admin Management Portal",
@@ -23,5 +25,17 @@ export default async function AdminRootLayout({
     redirect(decision.destination);
   }
 
-  return <AdminLayoutShell>{children}</AdminLayoutShell>;
+  const aiVisibility = resolveAiAssistantVisibility({
+    isAuthenticated: session.isAuthenticated,
+    isInactive: session.isInactive,
+    role: session.role,
+    staffRole: session.staffRole,
+  });
+
+  return (
+    <AdminLayoutShell>
+      {children}
+      {aiVisibility.visible && <AiAssistantWidget roleScope={aiVisibility.roleScope} />}
+    </AdminLayoutShell>
+  );
 }

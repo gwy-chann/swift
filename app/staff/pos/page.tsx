@@ -666,7 +666,7 @@ export default function StaffPosPage() {
   return (
     <section
       id="view-staff-pos"
-      className="flex flex-col gap-3 h-[calc(100vh-6.5rem)] animate-in fade-in duration-200"
+      className="flex flex-col gap-3 h-[calc(100vh-6.5rem)] pb-16 animate-in fade-in duration-200"
     >
       {/* High-Contrast Toast Notification Banner */}
       {toastMessage && (
