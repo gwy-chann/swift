@@ -5,24 +5,38 @@ import {
   Sparkles,
   X,
   RotateCcw,
+  RefreshCw,
   SendHorizontal,
   ShieldCheck,
   AlertCircle,
+  Clock,
   Bot,
 } from "lucide-react";
 import { ChatMarkdown } from "./chat-markdown";
 import { AiSuggestedPrompts } from "./suggested-prompts";
 import { resolvePromptSubmission } from "@/lib/ai/suggested-prompts";
-import type {
-  AiChatErrorResponse,
-  AiChatResponse,
-  AiRoleScope,
-  ClientChatMessage,
+import {
+  AI_CHAT_LIMITS,
+  type AiChatErrorCode,
+  type AiChatErrorResponse,
+  type AiChatResponse,
+  type AiRoleScope,
+  type ClientChatMessage,
 } from "@/lib/ai/types";
 
 interface AiAssistantWidgetProps {
   readonly roleScope: AiRoleScope;
 }
+
+interface ClientChatErrorState {
+  message: string;
+  code?: AiChatErrorCode;
+  retryable: boolean;
+}
+
+const MAX_USER_MESSAGE_LENGTH = AI_CHAT_LIMITS.MAX_USER_MESSAGE_LENGTH;
+const CHAR_COUNTER_SHOW_THRESHOLD = 750;
+const CHAR_COUNTER_WARN_THRESHOLD = 900;
 
 let fallbackMessageCounter = 0;
 
@@ -34,8 +48,118 @@ function createMessageId(): string {
   return `msg-${Date.now()}-${fallbackMessageCounter}`;
 }
 
+function parseRetryAfterSeconds(
+  response: Response,
+  payload: AiChatErrorResponse | null
+): number {
+  const headerVal = response.headers.get("Retry-After");
+  if (headerVal) {
+    const parsed = Number.parseInt(headerVal, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  if (
+    payload &&
+    typeof payload.retryAfterSeconds === "number" &&
+    payload.retryAfterSeconds > 0
+  ) {
+    return Math.ceil(payload.retryAfterSeconds);
+  }
+  return 0;
+}
+
+function getCharCounterClassName(
+  isOverLimit: boolean,
+  isNearLimit: boolean
+): string {
+  if (isOverLimit) return "text-danger font-semibold";
+  if (isNearLimit) return "text-warning font-medium";
+  return "text-text-muted";
+}
+
+function resolveErrorFromResponse(
+  response: Response,
+  payload: AiChatResponse | AiChatErrorResponse | null
+): { errorState: ClientChatErrorState; retryAfter: number } {
+  const errorPayload = payload && "error" in payload ? payload : null;
+  const retryAfter =
+    response.status === 429
+      ? parseRetryAfterSeconds(response, errorPayload)
+      : 0;
+  const message =
+    errorPayload?.error ||
+    "The AI assistant is temporarily unavailable. Please try again in a moment.";
+  const retryable =
+    errorPayload?.retryable ??
+    (response.status === 429 || response.status >= 500);
+
+  return {
+    errorState: { message, code: errorPayload?.code, retryable },
+    retryAfter,
+  };
+}
+
+interface AiErrorBannerProps {
+  readonly errorState: ClientChatErrorState;
+  readonly canRetry: boolean;
+  readonly cooldownSeconds: number;
+  readonly isLoading: boolean;
+  readonly onRetry: () => void;
+}
+
+function AiErrorBanner({
+  errorState,
+  canRetry,
+  cooldownSeconds,
+  isLoading,
+  onRetry,
+}: AiErrorBannerProps) {
+  const isRateLimitedError = errorState.code === "RATE_LIMITED";
+  const bannerClasses = isRateLimitedError
+    ? "bg-warning-light text-warning border-warning/30"
+    : "bg-danger-light text-danger border-danger/30";
+  const buttonClasses = isRateLimitedError
+    ? "bg-bg-surface text-warning border-warning/40 hover:bg-warning/10"
+    : "bg-bg-surface text-danger border-danger/40 hover:bg-danger/10";
+
+  return (
+    <div
+      role="alert"
+      data-testid="swift-ai-error-banner"
+      className={`flex flex-col gap-2 p-2.5 rounded-lg border text-xs ${bannerClasses}`}
+    >
+      <div className="flex items-start gap-2">
+        {isRateLimitedError ? (
+          <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        ) : (
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        )}
+        <span className="leading-snug flex-1">{errorState.message}</span>
+      </div>
+
+      {canRetry && (
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={cooldownSeconds > 0 || isLoading}
+            data-testid="swift-ai-retry-button"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${buttonClasses}`}
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            <span>
+              {cooldownSeconds > 0 ? `Retry in ${cooldownSeconds}s` : "Retry"}
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Persistent lower-right circular AI Assistant FAB & non-blocking Chat Panel (SIAA-128).
+ * Persistent lower-right circular AI Assistant FAB & non-blocking Chat Panel (SIAA-128, SIAA-135).
  * Mounted exclusively in Admin (admin) and Staff (cashier/admin) layouts.
  * Uses z-40 so SWIFT modals (z-50) always appear cleanly above it, and print:hidden
  * so thermal receipts remain completely clean.
@@ -45,28 +169,28 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
   const [messages, setMessages] = useState<ClientChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<ClientChatErrorState | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const inFlightRef = useRef(false);
 
-  // Auto-scroll to latest message or typing indicator
+  // Auto-scroll to latest message, typing indicator, or error banner
   useEffect(() => {
     if (isOpen) {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, isLoading, isOpen]);
+  }, [messages, isLoading, errorState, isOpen]);
 
   // Focus composer when panel opens
   useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => {
-        textareaRef.current?.focus();
-      }, 60);
-      return () => clearTimeout(timer);
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 60);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   // Close panel on Escape key
@@ -82,6 +206,15 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
+  // Live 1-second cooldown countdown for HTTP 429 rate-limit responses
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => {
+      setCooldownSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSeconds]);
+
   // Abort any in-flight request on unmount
   useEffect(() => {
     return () => {
@@ -95,34 +228,18 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
     inFlightRef.current = false;
     setMessages([]);
     setInput("");
-    setErrorMessage(null);
+    setErrorState(null);
+    setCooldownSeconds(0);
     setIsLoading(false);
     textareaRef.current?.focus();
   }, []);
 
-  const handleSend = useCallback(
-    async (overridePrompt?: string) => {
-      const trimmed = resolvePromptSubmission({
-        draftInput: input,
-        overridePrompt,
-        isLoading,
-        isInFlight: inFlightRef.current,
-      });
-      if (!trimmed) return;
+  const submitConversation = useCallback(
+    async (conversation: ClientChatMessage[]) => {
+      if (conversation.length === 0 || inFlightRef.current) return;
 
       inFlightRef.current = true;
-
-      const userMessage: ClientChatMessage = {
-        id: createMessageId(),
-        role: "user",
-        content: trimmed,
-        createdAt: new Date().toISOString(),
-      };
-
-      const nextMessages = [...messages, userMessage];
-      setMessages(nextMessages);
-      setInput("");
-      setErrorMessage(null);
+      setErrorState(null);
       setIsLoading(true);
 
       const controller = new AbortController();
@@ -134,7 +251,7 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            messages: nextMessages.map((msg) => ({
+            messages: conversation.map((msg) => ({
               role: msg.role,
               content: msg.content,
             })),
@@ -147,14 +264,15 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
           | null;
 
         if (!response.ok || !payload || !("reply" in payload)) {
-          const fallbackError =
-            payload && "error" in payload && payload.error
-              ? payload.error
-              : `Request failed with status ${response.status}.`;
-          setErrorMessage(fallbackError);
+          const resolved = resolveErrorFromResponse(response, payload);
+          if (resolved.retryAfter > 0) {
+            setCooldownSeconds(resolved.retryAfter);
+          }
+          setErrorState(resolved.errorState);
           return;
         }
 
+        setCooldownSeconds(0);
         const assistantMessage: ClientChatMessage = {
           id: createMessageId(),
           role: "assistant",
@@ -166,7 +284,12 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        setErrorMessage("Network error while contacting SWIFT AI Assistant. Please try again.");
+        setErrorState({
+          message:
+            "The AI assistant is temporarily busy. Please try again in a moment.",
+          code: "AI_UPSTREAM_ERROR",
+          retryable: true,
+        });
       } finally {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
@@ -175,8 +298,51 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
         setIsLoading(false);
       }
     },
-    [input, isLoading, messages]
+    []
   );
+
+  const handleSend = useCallback(
+    async (overridePrompt?: string) => {
+      if (cooldownSeconds > 0) return;
+
+      const trimmed = resolvePromptSubmission({
+        draftInput: input,
+        overridePrompt,
+        isLoading,
+        isInFlight: inFlightRef.current,
+      });
+      if (!trimmed || trimmed.length > MAX_USER_MESSAGE_LENGTH) {
+        return;
+      }
+
+      const userMessage: ClientChatMessage = {
+        id: createMessageId(),
+        role: "user",
+        content: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+
+      const nextMessages = [...messages, userMessage];
+      setMessages(nextMessages);
+      setInput("");
+      await submitConversation(nextMessages);
+    },
+    [cooldownSeconds, input, isLoading, messages, submitConversation]
+  );
+
+  const handleRetry = useCallback(async () => {
+    if (
+      isLoading ||
+      inFlightRef.current ||
+      cooldownSeconds > 0 ||
+      messages.length === 0
+    ) {
+      return;
+    }
+    const latest = messages[messages.length - 1];
+    if (latest.role !== "user") return;
+    await submitConversation(messages);
+  }, [cooldownSeconds, isLoading, messages, submitConversation]);
 
   const handleComposerKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -188,8 +354,21 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
     [handleSend]
   );
 
-  const isSendDisabled = isLoading || input.trim().length === 0;
+  const trimmedLength = input.trim().length;
+  const isOverLimit = trimmedLength > MAX_USER_MESSAGE_LENGTH;
+  const isNearLimit =
+    trimmedLength >= CHAR_COUNTER_WARN_THRESHOLD && !isOverLimit;
+  const showCharCounter =
+    input.length >= CHAR_COUNTER_SHOW_THRESHOLD || isOverLimit;
+  const isSendDisabled =
+    isLoading || trimmedLength === 0 || isOverLimit || cooldownSeconds > 0;
   const roleLabel = roleScope === "admin" ? "Admin Scope" : "Cashier Scope";
+  const canRetry =
+    Boolean(errorState?.retryable) &&
+    !isLoading &&
+    messages.length > 0 &&
+    messages[messages.length - 1]?.role === "user";
+  const charCounterClassName = getCharCounterClassName(isOverLimit, isNearLimit);
 
   return (
     <div className="print:hidden">
@@ -302,15 +481,15 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
               </div>
             )}
 
-            {/* Inline Error Banner */}
-            {errorMessage && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 p-2.5 rounded-lg bg-danger-light text-danger border border-danger/30 text-xs"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span className="leading-snug">{errorMessage}</span>
-              </div>
+            {/* Inline Error / Rate-Limit Cooldown Banner with Retry */}
+            {errorState && (
+              <AiErrorBanner
+                errorState={errorState}
+                canRetry={canRetry}
+                cooldownSeconds={cooldownSeconds}
+                isLoading={isLoading}
+                onRetry={() => void handleRetry()}
+              />
             )}
 
             <div ref={threadEndRef} />
@@ -334,7 +513,13 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 rows={1}
                 placeholder="Ask SWIFT AI... (Enter to send)"
                 aria-label="Message SWIFT AI Assistant"
-                className="flex-1 resize-none rounded-lg border border-border bg-bg-input px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-focus focus:ring-2 focus:ring-border-focus/20 disabled:opacity-60 max-h-24 overflow-y-auto"
+                aria-invalid={isOverLimit}
+                aria-describedby={showCharCounter ? "swift-ai-char-hint" : undefined}
+                className={`flex-1 resize-none rounded-lg border bg-bg-input px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 disabled:opacity-60 max-h-24 overflow-y-auto ${
+                  isOverLimit
+                    ? "border-danger focus:border-danger focus:ring-danger/20"
+                    : "border-border focus:border-border-focus focus:ring-border-focus/20"
+                }`}
               />
               <button
                 type="submit"
@@ -346,10 +531,34 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 <SendHorizontal className="w-4 h-4" />
               </button>
             </div>
-            <p className="mt-1.5 text-[10px] text-text-muted flex items-center justify-between">
+
+            {isOverLimit && (
+              <p
+                id="swift-ai-char-hint"
+                aria-live="polite"
+                data-testid="swift-ai-length-error"
+                className="mt-1 text-[10px] font-medium text-danger"
+              >
+                Message exceeds the {MAX_USER_MESSAGE_LENGTH.toLocaleString("en-US")}-character limit. Please shorten your question.
+              </p>
+            )}
+
+            <div className="mt-1.5 text-[10px] text-text-muted flex items-center justify-between gap-2">
               <span>Shift+Enter for new line</span>
-              <span>Esc to close</span>
-            </p>
+              {showCharCounter ? (
+                <span
+                  id={isOverLimit ? undefined : "swift-ai-char-hint"}
+                  aria-live="polite"
+                  data-testid="swift-ai-char-counter"
+                  className={charCounterClassName}
+                >
+                  {trimmedLength.toLocaleString("en-US")} /{" "}
+                  {MAX_USER_MESSAGE_LENGTH.toLocaleString("en-US")}
+                </span>
+              ) : (
+                <span>Esc to close</span>
+              )}
+            </div>
           </form>
         </section>
       )}
