@@ -3,7 +3,9 @@ import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { StaffLayoutShell } from "@/components/staff/staff-layout-shell";
+import { AiAssistantWidget } from "@/components/ai/ai-assistant-widget";
 import { getServerSession, evaluateRouteAccess } from "@/lib/auth/session-guards";
+import { resolveAiAssistantVisibility } from "@/lib/ai/auth-guard";
 
 export const metadata: Metadata = {
   title: "SWIFT - Staff Shop Floor & POS Portal",
@@ -36,6 +38,13 @@ export default async function StaffRootLayout({
     redirect(decision.destination);
   }
 
+  const aiVisibility = resolveAiAssistantVisibility({
+    isAuthenticated: session.isAuthenticated,
+    isInactive: session.isInactive,
+    role: session.role,
+    staffRole: session.staffRole,
+  });
+
   return (
     <StaffLayoutShell
       sessionUser={{
@@ -45,6 +54,7 @@ export default async function StaffRootLayout({
       }}
     >
       {children}
+      {aiVisibility.visible && <AiAssistantWidget roleScope={aiVisibility.roleScope} />}
     </StaffLayoutShell>
   );
 }
