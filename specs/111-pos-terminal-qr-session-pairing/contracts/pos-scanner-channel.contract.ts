@@ -14,6 +14,8 @@ export interface ScannerSessionInfo {
   createdAt: number;
   expiresAt: number;
   pairingUrl: string;
+  /** Short-lived HMAC-SHA256 pairing token minted by POST /api/pos/scanner/session (SIAA-142) */
+  pairingToken?: string;
 }
 
 export interface ClientJoinedPayload {
