@@ -28,6 +28,7 @@ USER swift
 COPY --from=builder /workspace/target/*.jar /app/app.jar
 
 ENV SERVER_PORT=8080
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC"
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
