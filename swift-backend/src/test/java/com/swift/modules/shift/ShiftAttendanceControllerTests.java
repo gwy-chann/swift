@@ -68,11 +68,14 @@ class ShiftAttendanceControllerTests {
         profileRepository.save(profile);
     }
 
+    private static final String TEST_CSRF_TOKEN = "test-csrf-token-shift-attendance-0123456789";
+
     private Cookie[] staffCookies() {
         return new Cookie[] {
             new Cookie("swift-session-role", "cashier"),
             new Cookie("swift-staff-session", testStaffId.toString()),
-            new Cookie("swift-user-name", "Mike Morales")
+            new Cookie("swift-user-name", "Mike Morales"),
+            new Cookie("XSRF-TOKEN", TEST_CSRF_TOKEN)
         };
     }
 
@@ -83,6 +86,7 @@ class ShiftAttendanceControllerTests {
 
         mockMvc.perform(post("/api/v1/shifts/clock-in")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -106,6 +110,7 @@ class ShiftAttendanceControllerTests {
         ClockInRequest request1 = new ClockInRequest(testStaffId, "Terminal #01", "First punch");
         mockMvc.perform(post("/api/v1/shifts/clock-in")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request1)))
             .andExpect(status().isOk());
@@ -114,6 +119,7 @@ class ShiftAttendanceControllerTests {
         ClockInRequest request2 = new ClockInRequest(testStaffId, "Terminal #02", "Second punch");
         mockMvc.perform(post("/api/v1/shifts/clock-in")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request2)))
             .andExpect(status().isConflict())
@@ -150,6 +156,7 @@ class ShiftAttendanceControllerTests {
         ToggleBreakRequest toggle1 = new ToggleBreakRequest(shift.getId(), testStaffId);
         mockMvc.perform(post("/api/v1/shifts/toggle-break")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(toggle1)))
             .andExpect(status().isOk())
@@ -162,6 +169,7 @@ class ShiftAttendanceControllerTests {
         // Toggle back to on_shift
         mockMvc.perform(post("/api/v1/shifts/toggle-break")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(toggle1)))
             .andExpect(status().isOk())
@@ -184,6 +192,7 @@ class ShiftAttendanceControllerTests {
         ClockOutRequest request = new ClockOutRequest(shift.getId(), testStaffId, "Closing store");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -209,6 +218,7 @@ class ShiftAttendanceControllerTests {
         ClockOutRequest request1 = new ClockOutRequest(shift.getId(), testStaffId, "Repeat clockout");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request1)))
             .andExpect(status().isBadRequest())
@@ -219,6 +229,7 @@ class ShiftAttendanceControllerTests {
         ClockOutRequest request2 = new ClockOutRequest(randomId, testStaffId, "Non existent");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
                 .cookie(staffCookies())
+                .header("X-CSRF-Token", TEST_CSRF_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request2)))
             .andExpect(status().isNotFound())
