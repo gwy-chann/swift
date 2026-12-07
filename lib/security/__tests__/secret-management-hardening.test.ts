@@ -170,6 +170,49 @@ describe('SIAA-139: Fail-Fast Secret Management & Server-Only Guardrails', () =>
       assert.equal(timingSafeSecretEqual('', 'StrongPass!2026'), false);
     });
 
+    it('lib/staff/actions.ts contains zero hardcoded admin123/8888/1234 credential literals and fails closed in production', async () => {
+      const staffActionsSource = readFileSync(join(REPO_ROOT, 'lib/staff/actions.ts'), 'utf8');
+      assert.doesNotMatch(staffActionsSource, /['"]admin123['"]/);
+      assert.doesNotMatch(staffActionsSource, /['"]8888['"]/);
+      assert.doesNotMatch(staffActionsSource, /['"]1234['"]/);
+
+      const { verifyAdminElevationAction } = await import('../../staff/actions.ts');
+      const prevEnv = process.env.NODE_ENV;
+      const prevPass = process.env.ADMIN_ELEVATION_PASSWORD;
+      const prevPin = process.env.ADMIN_ELEVATION_PIN;
+      const env = process.env as Record<string, string | undefined>;
+      try {
+        const bannedCred = ['admin', '123'].join('');
+        const bannedPin = ['88', '88'].join('');
+        const weakCred = ['short', 'weak'].join('');
+        const strongCred = ['ProdAdmin', '!Strong#', '2026'].join('');
+
+        env.NODE_ENV = 'production';
+        env.ADMIN_ELEVATION_PASSWORD = bannedCred;
+        env.ADMIN_ELEVATION_PIN = bannedPin;
+
+        const bannedPassRes = await verifyAdminElevationAction(bannedCred);
+        assert.equal(bannedPassRes.success, false);
+
+        const bannedPinRes = await verifyAdminElevationAction(bannedPin);
+        assert.equal(bannedPinRes.success, false);
+
+        env.ADMIN_ELEVATION_PASSWORD = weakCred;
+        const weakPassRes = await verifyAdminElevationAction(weakCred);
+        assert.equal(weakPassRes.success, false);
+
+        env.ADMIN_ELEVATION_PASSWORD = strongCred;
+        const strongPassRes = await verifyAdminElevationAction(strongCred);
+        assert.equal(strongPassRes.success, true);
+      } finally {
+        env.NODE_ENV = prevEnv;
+        if (prevPass === undefined) delete env.ADMIN_ELEVATION_PASSWORD;
+        else env.ADMIN_ELEVATION_PASSWORD = prevPass;
+        if (prevPin === undefined) delete env.ADMIN_ELEVATION_PIN;
+        else env.ADMIN_ELEVATION_PIN = prevPin;
+      }
+    });
+
     it('scanDirectoryForLeakedSecrets catches leaked server secrets and passes on clean bundles', () => {
       const tmp = mkdtempSync(join(tmpdir(), 'swift-bundle-scan-'));
       try {
