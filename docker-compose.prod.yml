@@ -1,0 +1,82 @@
+# ==============================================================================
+# SWIFT Hardened Production Docker Compose Override (SIAA-138 / [SEC-02])
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Network Isolation & Zero-Exfiltration Guarantees:
+#   1. Only `strangler-gateway` (Nginx) publishes external host ports (80/443).
+#   2. `swift-backend` (8080) has ZERO host port bindings (`ports: !reset []`)
+#      and is reachable ONLY over the `swift-internal` (`internal: true`) bridge.
+#   3. `swift-postgres` (5432) has ZERO host port bindings, enforces TLS 1.2+
+#      via `postgresql.prod.conf`, and rejects all `hostnossl` connections via
+#      `pg_hba.prod.conf`.
+# ==============================================================================
+
+services:
+  strangler-gateway:
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - swift-edge
+      - swift-internal
+
+  swift-backend:
+    # Remove host port 8080:8080 inherited from base docker-compose.yml
+    ports: !reset []
+    expose:
+      - "8080"
+    environment:
+      - SERVER_PORT=8080
+      - SPRING_PROFILES_ACTIVE=prod
+      - DATABASE_URL=${SPRING_DATABASE_URL:?SPRING_DATABASE_URL must use sslmode=require or verify-full}
+      - DATABASE_USER=${DATABASE_USER:?DATABASE_USER must be least-privilege swift_app}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
+      - ADMIN_ELEVATION_PASSWORD=${ADMIN_ELEVATION_PASSWORD:?ADMIN_ELEVATION_PASSWORD must be set}
+      - ADMIN_ELEVATION_PIN=${ADMIN_ELEVATION_PIN:?ADMIN_ELEVATION_PIN must be set}
+    depends_on:
+      swift-postgres:
+        condition: service_healthy
+    networks: !reset
+      - swift-internal
+
+  swift-postgres:
+    image: postgres:17-alpine
+    container_name: swift-postgres
+    restart: unless-stopped
+    # ZERO host port bindings: port 5432 is NEVER exposed outside swift-internal
+    expose:
+      - "5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD must be set}
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - swift-pg-data:/var/lib/postgresql/data
+      - ./infra/postgres/postgresql.prod.conf:/etc/postgresql/postgresql.conf:ro
+      - ./infra/postgres/pg_hba.prod.conf:/etc/postgresql/pg_hba.conf:ro
+      - ${POSTGRES_TLS_CERT_DIR:?POSTGRES_TLS_CERT_DIR must point to server.crt and server.key}:/etc/postgresql/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - swift-internal
+
+networks:
+  swift-edge:
+    driver: bridge
+  swift-internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  swift-pg-data:
+    driver: local

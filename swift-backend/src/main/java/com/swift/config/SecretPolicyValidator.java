@@ -77,19 +77,24 @@ public final class SecretPolicyValidator {
 
         List<String> violations = new ArrayList<>();
 
+        String resolvedDatabaseUrl = resolveProperty(environment, "spring.datasource.url", "DATABASE_URL");
+        String resolvedDatabaseUser = resolveProperty(environment, "spring.datasource.username", "DATABASE_USER");
+
         validateRequiredNonBlank(
                 violations,
                 "DATABASE_URL",
                 "spring.datasource.url",
-                resolveProperty(environment, "spring.datasource.url", "DATABASE_URL")
+                resolvedDatabaseUrl
         );
 
         validateRequiredNonBlank(
                 violations,
                 "DATABASE_USER",
                 "spring.datasource.username",
-                resolveProperty(environment, "spring.datasource.username", "DATABASE_USER")
+                resolvedDatabaseUser
         );
+
+        DatabaseSecurityPolicyValidator.validate(violations, resolvedDatabaseUrl, resolvedDatabaseUser);
 
         validateStrongPassword(
                 violations,

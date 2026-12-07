@@ -2,6 +2,10 @@
 import 'server-only';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import {
+  DatabaseConfigurationError,
+  assertProductionDatabaseConfig,
+} from '@/lib/security/database-guard';
 
 type PrismaClientType = any;
 
@@ -16,7 +20,10 @@ export function getPrismaClient(): PrismaClientType | null {
   if (globalForPrisma.prisma) {
     return globalForPrisma.prisma;
   }
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString =
+    process.env.NODE_ENV === 'production'
+      ? assertProductionDatabaseConfig(process.env)
+      : process.env.DATABASE_URL;
   if (!connectionString) {
     return null;
   }
@@ -25,6 +32,9 @@ export function getPrismaClient(): PrismaClientType | null {
     globalForPrisma.prisma = new PrismaClient({ adapter });
     return globalForPrisma.prisma;
   } catch (err) {
+    if (err instanceof DatabaseConfigurationError) {
+      throw err;
+    }
     console.error('[Prisma] Failed to initialize PrismaClient:', err);
     return null;
   }
