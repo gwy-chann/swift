@@ -1,3 +1,4 @@
+import type { ResolvedSession } from "../auth/session-guards.ts";
 import type { AiAuthEvaluation, AiAuthProfile, AiRoleScope } from "./types.ts";
 
 const ALLOWED_AI_ROLES = new Set<string>(["admin", "cashier"]);
@@ -120,26 +121,68 @@ async function fetchProfileViaPrisma(userId: string): Promise<AiAuthProfile | nu
   }
 }
 
+async function fetchProfile(userId: string): Promise<AiAuthProfile | null> {
+  return (
+    (await fetchProfileViaSupabase(userId)) ??
+    (await fetchProfileViaPrisma(userId))
+  );
+}
+
 /**
- * Server-side auth & profile lookup using Supabase Auth (createClient().auth.getUser())
- * and profiles table lookup (Supabase Admin Client with Prisma fallback).
+ * Evaluates a resolved SWIFT server session (Supabase Auth or cookie/PIN/demo session)
+ * against the AI Assistant RBAC and active-status policy.
+ */
+export async function resolveAiChatAuthFromSession(
+  session: ResolvedSession,
+  lookupProfile: (userId: string) => Promise<AiAuthProfile | null> = fetchProfile
+): Promise<AiAuthEvaluation> {
+  if (session.isInactive) {
+    const effectiveRole = (session.staffRole || session.role || "").trim().toLowerCase() || null;
+    return evaluateAiChatAccess(session.userId || "inactive-user", {
+      role: effectiveRole,
+      status: "Inactive",
+    });
+  }
+
+  if (!session.isAuthenticated) {
+    return evaluateAiChatAccess(null, null);
+  }
+
+  if (session.source === "supabase") {
+    if (!session.userId) {
+      return evaluateAiChatAccess(null, null);
+    }
+    const profile = await lookupProfile(session.userId);
+    return evaluateAiChatAccess(session.userId, profile);
+  }
+
+  // Cookie-backed / demo / PIN / elevated session (consistent with Admin & Staff layouts)
+  const effectiveRole = (session.staffRole || session.role || "").trim().toLowerCase() || null;
+  const resolvedUserId = session.userId || `demo-${effectiveRole || "user"}`;
+
+  if (session.userId) {
+    const dbProfile = await lookupProfile(session.userId);
+    if (dbProfile) {
+      return evaluateAiChatAccess(session.userId, dbProfile);
+    }
+  }
+
+  return evaluateAiChatAccess(resolvedUserId, {
+    role: effectiveRole,
+    status: "Active",
+  });
+}
+
+/**
+ * Server-side auth & profile lookup using SWIFT's unified server session
+ * (Supabase Auth + SWIFT session cookies) and profiles table lookup
+ * (Supabase Admin Client with Prisma fallback).
  */
 export async function resolveAiChatAuth(): Promise<AiAuthEvaluation> {
   try {
-    const { createClient } = await import("../supabase/server.ts");
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.getUser();
-
-    if (error || !data?.user?.id) {
-      return evaluateAiChatAccess(null, null);
-    }
-
-    const userId = data.user.id;
-    const profile =
-      (await fetchProfileViaSupabase(userId)) ??
-      (await fetchProfileViaPrisma(userId));
-
-    return evaluateAiChatAccess(userId, profile);
+    const { getServerSession } = await import("../auth/session-guards.ts");
+    const session = await getServerSession();
+    return await resolveAiChatAuthFromSession(session);
   } catch {
     return evaluateAiChatAccess(null, null);
   }

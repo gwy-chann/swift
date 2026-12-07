@@ -93,5 +93,6 @@ export const AI_CHAT_LIMITS = {
   RATE_LIMIT_PER_DAY: 150,
   MINUTE_WINDOW_MS: 60_000,
   DAY_WINDOW_MS: 86_400_000,
-  DEFAULT_MODEL: "gemini-2.5-flash",
+  DEFAULT_MODEL: "gemini-3.5-flash-lite",
+  FALLBACK_MODEL: "gemini-3.5-flash",
 } as const;

@@ -1,34 +1,32 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, sonarjs/redundant-type-aliases */
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+
 type PrismaClientType = any;
 
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClientType | null | undefined
+  prisma: PrismaClientType | undefined
 };
 
 export function getPrismaClient(): PrismaClientType | null {
   if (typeof window !== 'undefined') {
     return null;
   }
-  if (globalForPrisma.prisma !== undefined) {
+  if (globalForPrisma.prisma) {
     return globalForPrisma.prisma;
   }
-  if (!process.env.DATABASE_URL) {
-    globalForPrisma.prisma = null;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
     return null;
   }
   try {
-    // Lazy resolution to avoid crashing in environments without generated Prisma engine
-    const nodeRequire =
-      typeof module !== 'undefined' && module.require
-        ? module.require
-        : (eval('require') as (id: string) => any);
-    const pkg = nodeRequire('@prisma/client');
-    const PrismaClient = pkg?.PrismaClient ?? pkg;
-    globalForPrisma.prisma = new PrismaClient();
-  } catch {
-    globalForPrisma.prisma = null;
+    const adapter = new PrismaPg({ connectionString });
+    globalForPrisma.prisma = new PrismaClient({ adapter });
+    return globalForPrisma.prisma;
+  } catch (err) {
+    console.error('[Prisma] Failed to initialize PrismaClient:', err);
+    return null;
   }
-  return globalForPrisma.prisma;
 }
 
 export const prisma = new Proxy({} as PrismaClientType, {

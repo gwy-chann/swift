@@ -10,6 +10,7 @@ const ALLOWED_PROXY_ORIGINS = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   turbopack: {
     root: path.resolve(__dirname),
   },

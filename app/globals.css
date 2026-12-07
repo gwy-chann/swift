@@ -233,6 +233,45 @@ body {
   z-index: 20;
 }
 
+/* Subtle light scrollbar for SWIFT AI Assistant message thread */
+.swift-ai-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.swift-ai-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.swift-ai-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.swift-ai-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+.swift-ai-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+.swift-ai-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.dark .swift-ai-scrollbar::-webkit-scrollbar-thumb,
+[data-theme="dark"] .swift-ai-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.dark .swift-ai-scrollbar::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] .swift-ai-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
 /* ==========================================================================
    Print Media Isolation for Thermal Receipts (SIAA-22 / SIAA-23)
    Hides all application UI chrome, navigation, headers, sidebars, and POS

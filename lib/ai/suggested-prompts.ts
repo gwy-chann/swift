@@ -83,6 +83,32 @@ export function getSuggestedPrompts(
   return SUGGESTED_PROMPTS_BY_ROLE[roleScope];
 }
 
+/**
+ * Returns up to `count` follow-up suggested prompts for an active conversation,
+ * prioritizing questions not yet asked and avoiding repeating the latest prompt.
+ */
+export function getFollowUpSuggestedPrompts(
+  roleScope: AiRoleScope,
+  askedPrompts: readonly string[],
+  count = 2
+): readonly SuggestedPrompt[] {
+  const pool = SUGGESTED_PROMPTS_BY_ROLE[roleScope];
+  const askedSet = new Set(askedPrompts.map((p) => p.trim().toLowerCase()));
+  const latestAsked = askedPrompts[askedPrompts.length - 1]?.trim().toLowerCase();
+
+  const unseen = pool.filter((item) => !askedSet.has(item.prompt.trim().toLowerCase()));
+  if (unseen.length >= count) {
+    return unseen.slice(0, count);
+  }
+
+  const remaining = pool.filter(
+    (item) =>
+      !unseen.some((u) => u.id === item.id) &&
+      item.prompt.trim().toLowerCase() !== latestAsked
+  );
+  return [...unseen, ...remaining].slice(0, count);
+}
+
 export interface ResolvePromptSubmissionParams {
   readonly draftInput: string;
   readonly overridePrompt?: string;
