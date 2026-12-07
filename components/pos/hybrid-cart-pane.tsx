@@ -71,6 +71,24 @@ function getCheckoutButtonClass(isDisabled: boolean, isReady: boolean): string {
   return 'bg-primary hover:bg-primary-hover text-text-light cursor-pointer';
 }
 
+function renderCartItemPrice(item: CartItem, itemTotal: number) {
+  if (item.type === 'service' && item.price <= 0) {
+    const isFreeCustom = item.code.startsWith('CUST-LAB-');
+    return (
+      <span
+        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+          isFreeCustom
+            ? 'bg-success-light text-success border-success/30 uppercase'
+            : 'bg-primary-light text-primary border-primary/20'
+        }`}
+      >
+        {isFreeCustom ? 'Free' : 'At Checkout'}
+      </span>
+    );
+  }
+  return `₱${itemTotal.toFixed(2)}`;
+}
+
 function getCheckoutButtonLabel(isProcessing: boolean, isReady: boolean): string {
   if (isProcessing) return 'PROCESSING...';
   if (!isReady) return 'TIME-IN REQUIRED (F12)';
@@ -241,11 +259,6 @@ export function HybridCartPane({
                               {item.bay}
                             </span>
                           )}
-                          {item.duration && (
-                            <span className="text-[10px] text-text-muted font-medium">
-                              ({item.duration})
-                            </span>
-                          )}
                         </>
                       ) : (
                         <>
@@ -275,7 +288,7 @@ export function HybridCartPane({
                   </div>
 
                   <span className="text-xs font-bold font-mono text-text-primary shrink-0">
-                    ₱{itemTotal.toFixed(2)}
+                    {renderCartItemPrice(item, itemTotal)}
                   </span>
                 </div>
 
@@ -303,7 +316,9 @@ export function HybridCartPane({
 
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono text-text-muted">
-                      ₱{item.price.toFixed(2)} / ea
+                      {isService && item.price <= 0
+                        ? 'Free / Manual at checkout'
+                        : `₱${item.price.toFixed(2)} / ea`}
                     </span>
                     <button
                       type="button"

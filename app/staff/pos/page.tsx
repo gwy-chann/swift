@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, AlertTriangle, CheckCircle2, Smartphone, RefreshCw } from "lucide-react";
@@ -13,16 +13,14 @@ import { UnauthorizedRoleModal } from "@/components/pos/unauthorized-role-modal"
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
 import { ActiveShiftGuardModal } from "@/components/pos/active-shift-guard-modal";
-import { CustomerIntakeModal } from "@/components/pos/customer-intake-modal";
+import { LaborPricingModal } from "@/components/pos/labor-pricing-modal";
 import { ScannerPairingModal } from "@/components/pos/scanner-pairing-modal";
 import { CustomLaborModal } from "@/components/pos/custom-labor-modal";
 import { HybridCatalogPane } from "@/components/pos/hybrid-catalog-pane";
 import { HybridCartPane } from "@/components/pos/hybrid-cart-pane";
 import { getProductsAction } from "@/lib/admin/product-actions";
-import { getPricingRulesAction } from "@/lib/admin/pricing-actions";
 import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
-import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
 import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
@@ -34,7 +32,7 @@ import { broadcastPosScanValidation } from "@/lib/pos/companion-broadcast";
 import { calculateCartTotals } from "@/lib/pos/discount-matrix";
 import type { Product } from "@/lib/types/product";
 import type { LaborService } from "@/lib/types/service";
-import type { CustomerIntakeInput } from "@/lib/workshop/intake-dispatch-contracts";
+import type { ServiceCartItem } from "@/lib/types/cart";
 
 function getScannerButtonClass(state: string): string {
   if (state === "CONNECTED") {
@@ -77,6 +75,7 @@ export default function StaffPosPage() {
     discountType,
     addPart,
     addService,
+    updateServicePrices,
     isPaymentModalOpen,
     openPaymentModal,
     closePaymentModal,
@@ -86,17 +85,28 @@ export default function StaffPosPage() {
     checkout
   } = useCartStore();
   const [laborServices, setLaborServices] = useState<LaborService[]>([]);
-  const [hourlyLaborRate, setHourlyLaborRate] = useState<number>(450);
   const [isCustomLaborModalOpen, setIsCustomLaborModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isShiftGuardModalOpen, setIsShiftGuardModalOpen] = useState(false);
   const [isUnauthorizedRoleModalOpen, setIsUnauthorizedRoleModalOpen] = useState(false);
-  const [isIntakeModalOpen, setIsIntakeModalOpen] = useState(false);
-  const [intakeData, setIntakeData] = useState<CustomerIntakeInput | null>(null);
+  const [isLaborPricingModalOpen, setIsLaborPricingModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const serviceCartItems = useMemo(
+    () => items.filter((item): item is ServiceCartItem => item.type === "service"),
+    [items]
+  );
+
+  const nonServiceSubtotal = useMemo(
+    () =>
+      items
+        .filter((item) => item.type !== "service")
+        .reduce((acc, item) => acc + item.price * item.qty, 0),
+    [items]
+  );
 
   const showToast = useCallback((type: "success" | "error", text: string) => {
     setToastMessage({ type, text });
@@ -184,27 +194,10 @@ export default function StaffPosPage() {
       })
       .catch(() => {});
 
-    getPricingRulesAction()
-      .then((rules) => {
-        if (isMounted && rules?.hourlyLaborRate > 0) {
-          setHourlyLaborRate(rules.hourlyLaborRate);
-        }
-      })
-      .catch(() => {});
-
     return () => {
       isMounted = false;
     };
   }, [hydrateProducts]);
-
-  // SIAA-126: Realtime sync of shop base hourly labor benchmark for custom labor billing
-  usePricingRulesRealtime({
-    onUpdate: (updatedRules) => {
-      if (updatedRules.hourlyLaborRate > 0) {
-        setHourlyLaborRate(updatedRules.hourlyLaborRate);
-      }
-    }
-  });
 
   // SIAA-59: Realtime multi-terminal rate synchronization in <500ms
   useLaborServicesRealtime({
@@ -394,6 +387,39 @@ export default function StaffPosPage() {
     [currentStaff, items.length, totals.total]
   );
 
+  const handleConfirmPayment = useCallback(async (cashTendered: number) => {
+    if (items.length === 0 || isProcessing) return;
+    setIsProcessing(true);
+
+    try {
+      const cashierName = currentStaff?.trim() || "Staff Cashier";
+      const result = await checkout({
+        cashier: cashierName,
+        cashTendered,
+        paymentMethod: "Cash",
+      });
+
+      if (!result.success) {
+        const errorDetail = result.error || (result.sku ? `Insufficient stock for SKU ${result.sku}` : 'Checkout failed');
+        showToast("error", `Cannot complete checkout: ${errorDetail}`);
+        return;
+      }
+
+      showToast("success", `Sale completed successfully! Receipt #${result.receiptNumber}`);
+
+      // Refresh catalog stock counts
+      const updated = await getProductsAction();
+      if (updated.length > 0) {
+        hydrateProducts(updated);
+      }
+    } catch (err) {
+      console.error("[Staff POS] Checkout error:", err);
+      showToast("error", "Unexpected error occurred during checkout processing.");
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [items, isProcessing, currentStaff, checkout, showToast, hydrateProducts]);
+
   const handleOpenPayment = useCallback(() => {
     if (items.length === 0 || isProcessing) return;
 
@@ -427,73 +453,44 @@ export default function StaffPosPage() {
       return;
     }
 
-    const hasServiceItems = items.some((item) => item.type === "service");
-    if (hasServiceItems && !intakeData) {
-      setIsIntakeModalOpen(true);
+    if (serviceCartItems.length > 0) {
+      setIsLaborPricingModalOpen(true);
+      return;
+    }
+
+    if (totals.total <= 0) {
+      void handleConfirmPayment(0);
       return;
     }
 
     openPaymentModal();
   }, [
-    items,
+    items.length,
     isProcessing,
     isShiftActive,
     shiftStatus,
     isAdmin,
     currentStaffRole,
-    intakeData,
+    serviceCartItems.length,
+    totals.total,
     logUnauthorizedCheckoutAttempt,
+    handleConfirmPayment,
     openPaymentModal,
     showToast,
   ]);
 
-  const handleIntakeSubmit = useCallback(
-    (intake: CustomerIntakeInput) => {
-      setIntakeData(intake);
-      setIsIntakeModalOpen(false);
-      openPaymentModal();
-    },
-    [openPaymentModal]
-  );
-
-  const handleConfirmPayment = useCallback(async (cashTendered: number) => {
-    if (items.length === 0 || isProcessing) return;
-    setIsProcessing(true);
-
-    try {
-      const cashierName = currentStaff?.trim() || "Staff Cashier";
-      const result = await checkout({
-        cashier: cashierName,
-        cashTendered,
-        paymentMethod: "Cash",
-        customerName: intakeData?.customerName,
-        customerPhone: intakeData?.customerPhone,
-        vehicleModel: intakeData?.vehicleModel,
-        plateNumber: intakeData?.plateNumber,
-        notes: intakeData?.complaints,
-      });
-
-      if (!result.success) {
-        const errorDetail = result.error || (result.sku ? `Insufficient stock for SKU ${result.sku}` : 'Checkout failed');
-        showToast("error", `Cannot complete checkout: ${errorDetail}`);
+  const handleLaborPricingConfirm = useCallback(
+    async (priceMap: Record<string, number>) => {
+      const nextTotals = updateServicePrices(priceMap);
+      setIsLaborPricingModalOpen(false);
+      if (nextTotals.total <= 0) {
+        await handleConfirmPayment(0);
         return;
       }
-
-      setIntakeData(null);
-      showToast("success", `Sale completed successfully! Receipt #${result.receiptNumber}`);
-
-      // Refresh catalog stock counts
-      const updated = await getProductsAction();
-      if (updated.length > 0) {
-        hydrateProducts(updated);
-      }
-    } catch (err) {
-      console.error("[Staff POS] Checkout error:", err);
-      showToast("error", "Unexpected error occurred during checkout processing.");
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [items, isProcessing, currentStaff, checkout, intakeData, showToast, hydrateProducts]);
+      openPaymentModal();
+    },
+    [updateServicePrices, handleConfirmPayment, openPaymentModal]
+  );
 
   const handleScanNotFound = useCallback(
     async (rawCode = "") => {
@@ -560,7 +557,7 @@ export default function StaffPosPage() {
   const handleCloseModals = useCallback(() => {
     if (isPaymentModalOpen) closePaymentModal();
     if (isReceiptModalOpen) closeReceiptModal();
-    if (isIntakeModalOpen) setIsIntakeModalOpen(false);
+    if (isLaborPricingModalOpen) setIsLaborPricingModalOpen(false);
     if (isShiftGuardModalOpen) setIsShiftGuardModalOpen(false);
     if (isUnauthorizedRoleModalOpen) setIsUnauthorizedRoleModalOpen(false);
     if (isPairingModalOpen) setIsPairingModalOpen(false);
@@ -571,7 +568,7 @@ export default function StaffPosPage() {
   }, [
     isPaymentModalOpen,
     isReceiptModalOpen,
-    isIntakeModalOpen,
+    isLaborPricingModalOpen,
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
     isPairingModalOpen,
@@ -586,7 +583,7 @@ export default function StaffPosPage() {
       const isAnyModalOpen =
         isPaymentModalOpen ||
         isReceiptModalOpen ||
-        isIntakeModalOpen ||
+        isLaborPricingModalOpen ||
         isOverrideModalOpen ||
         isShiftGuardModalOpen ||
         isUnauthorizedRoleModalOpen ||
@@ -634,7 +631,7 @@ export default function StaffPosPage() {
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
     isPairingModalOpen,
-    isIntakeModalOpen,
+    isLaborPricingModalOpen,
     isTimedIn,
     currentStaffRole,
     logUnauthorizedCheckoutAttempt,
@@ -774,7 +771,6 @@ export default function StaffPosPage() {
           onSelectProduct={handleSelectProduct}
           onSelectService={handleSelectService}
           onOpenCustomLabor={() => setIsCustomLaborModalOpen(true)}
-          hourlyLaborRate={hourlyLaborRate}
           onScanNotFound={handleScanNotFound}
           showTitle={false}
         />
@@ -792,10 +788,9 @@ export default function StaffPosPage() {
         />
       </div>
 
-      {/* Custom / Diagnostic Pro-Rated Labor Modal (SIAA-126) */}
+      {/* Custom Labor Modal (Free or Manual Price) */}
       <CustomLaborModal
         isOpen={isCustomLaborModalOpen}
-        hourlyLaborRate={hourlyLaborRate}
         onClose={() => setIsCustomLaborModalOpen(false)}
         onAddService={handleSelectService}
       />
@@ -827,12 +822,15 @@ export default function StaffPosPage() {
         onAuthorize={handleAuthorizedOverride}
       />
 
-      {/* Customer & Vehicle Intake Modal for Labor Services (SIAA-101) */}
-      <CustomerIntakeModal
-        isOpen={isIntakeModalOpen}
-        onClose={() => setIsIntakeModalOpen(false)}
-        onSubmit={handleIntakeSubmit}
-        initialValues={intakeData || undefined}
+      {/* Labor Service Pricing Modal (Free or Manual Price) */}
+      <LaborPricingModal
+        isOpen={isLaborPricingModalOpen}
+        serviceItems={serviceCartItems}
+        nonServiceSubtotal={nonServiceSubtotal}
+        discountRate={discountRate}
+        isProcessing={isProcessing}
+        onClose={() => setIsLaborPricingModalOpen(false)}
+        onConfirm={handleLaborPricingConfirm}
       />
 
       {/* Cash Tender & Change Calculation Modal (SIAA-21) */}

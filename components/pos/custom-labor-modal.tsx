@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
-import { calculateProRatedLaborCharge } from "@/lib/admin/pricing-utils";
 import {
   CUSTOM_LABOR_BAYS,
-  CUSTOM_LABOR_PRESETS,
   buildCustomLaborService
 } from "@/lib/pos/custom-labor";
 import { sanitizeDescriptionInput } from "@/lib/utils/input-sanitization";
@@ -13,21 +11,19 @@ import type { LaborService } from "@/lib/types/service";
 
 export interface CustomLaborModalProps {
   isOpen: boolean;
-  hourlyLaborRate: number;
   onClose: () => void;
   onAddService: (service: LaborService) => void;
 }
 
 export function CustomLaborModal({
   isOpen,
-  hourlyLaborRate,
   onClose,
   onAddService
 }: Readonly<CustomLaborModalProps>) {
   const [description, setDescription] = useState("");
   const [bay, setBay] = useState<string>(CUSTOM_LABOR_BAYS[2]);
-  const [selectedMinutes, setSelectedMinutes] = useState<number>(60);
-  const [customMinutes, setCustomMinutes] = useState<string>("60");
+  const [isFree, setIsFree] = useState<boolean>(false);
+  const [priceInput, setPriceInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,46 +37,27 @@ export function CustomLaborModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  const parsedMinutes = useMemo(() => {
-    const val = Number.parseInt(customMinutes, 10);
-    return Number.isNaN(val) ? 0 : val;
-  }, [customMinutes]);
-
-  const estimatedCharge = useMemo(() => {
-    return calculateProRatedLaborCharge(parsedMinutes, hourlyLaborRate);
-  }, [parsedMinutes, hourlyLaborRate]);
-
   if (!isOpen) return null;
 
-  const handleSelectPreset = (minutes: number) => {
-    setSelectedMinutes(minutes);
-    setCustomMinutes(minutes.toString());
-    setError(null);
-  };
-
-  const handleCustomMinutesChange = (val: string) => {
-    setCustomMinutes(val);
-    const parsed = Number.parseInt(val, 10);
-    if (!Number.isNaN(parsed) && parsed > 0) {
-      setSelectedMinutes(parsed);
-    } else {
-      setSelectedMinutes(0);
-    }
-    setError(null);
-  };
+  const parsedPrice = priceInput.trim() === "" ? NaN : Number.parseFloat(priceInput);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const result = buildCustomLaborService(
-      {
-        description,
-        durationMinutes: parsedMinutes,
-        bay
-      },
-      hourlyLaborRate
-    );
+    let manualPrice: number | undefined;
+    if (isFree) {
+      manualPrice = 0;
+    } else if (!Number.isNaN(parsedPrice)) {
+      manualPrice = parsedPrice;
+    }
+
+    const result = buildCustomLaborService({
+      description,
+      bay,
+      isFree,
+      price: manualPrice
+    });
 
     if (!result.success || !result.service) {
       setError(result.error || "Please complete all required fields.");
@@ -89,8 +66,8 @@ export function CustomLaborModal({
 
     onAddService(result.service);
     setDescription("");
-    setSelectedMinutes(60);
-    setCustomMinutes("60");
+    setIsFree(false);
+    setPriceInput("");
     setError(null);
     onClose();
   };
@@ -103,19 +80,16 @@ export function CustomLaborModal({
       aria-labelledby="custom-labor-modal-title"
     >
       <div className="w-full max-w-lg bg-bg-surface border border-border rounded-xl shadow-xl overflow-hidden">
-        {/* Clean Header (SIAA-119) */}
+        {/* Header */}
         <div className="p-4 border-b border-border bg-bg-surface flex items-center justify-between gap-3">
           <div>
             <h3 id="custom-labor-modal-title" className="text-sm font-bold text-text-primary">
-              Add Custom / Diagnostic Labor
+              Add Custom Labor Service
             </h3>
             <p className="text-[11px] text-text-secondary mt-0.5">
-              Pro-rated automatically using the active shop hourly benchmark
+              Mark the labor as Free or enter a manual price decided at the counter
             </p>
           </div>
-          <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-md bg-primary-light text-primary border border-primary/20 shrink-0">
-            ₱{hourlyLaborRate.toFixed(2)}/hr
-          </span>
         </div>
 
         {/* Form Body */}
@@ -133,7 +107,7 @@ export function CustomLaborModal({
               htmlFor="custom-labor-description"
               className="block text-xs font-semibold text-text-secondary mb-1"
             >
-              Job / Diagnostic Description
+              Job / Labor Description
             </label>
             <input
               id="custom-labor-description"
@@ -180,79 +154,83 @@ export function CustomLaborModal({
             </select>
           </div>
 
-          {/* Duration Presets */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-text-secondary">
-                Technician Bay Duration
-              </span>
-              <span className="text-[11px] font-mono text-text-muted">
-                {parsedMinutes > 0
-                  ? `${parsedMinutes} mins (${(parsedMinutes / 60).toFixed(2)} hrs)`
-                  : "Enter duration"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {CUSTOM_LABOR_PRESETS.map((preset) => {
-                const isSelected = selectedMinutes === preset.minutes;
-                return (
-                  <button
-                    key={preset.minutes}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.minutes)}
-                    className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-primary-light border-primary text-primary shadow-xs ring-1 ring-primary/30"
-                        : "bg-bg-card border-border hover:bg-bg-hover text-text-secondary"
-                    }`}
-                  >
-                    <span className="text-xs font-bold font-mono block">{preset.label}</span>
-                    <span className="text-[10px] text-text-muted block truncate">
-                      {preset.desc}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Custom Minutes & Live Quote */}
-          <div className="p-3.5 bg-bg-card border border-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="custom-labor-minutes"
-                className="text-xs font-semibold text-text-secondary whitespace-nowrap"
+          {/* Free vs Paid Selection */}
+          <div className="space-y-2.5">
+            <span className="block text-xs font-semibold text-text-secondary">
+              Labor Pricing
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFree(false);
+                  setError(null);
+                }}
+                className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                  !isFree
+                    ? "bg-primary-light border-primary text-primary ring-1 ring-primary/30"
+                    : "bg-bg-card border-border text-text-secondary hover:bg-bg-hover"
+                }`}
               >
-                Custom Minutes:
-              </label>
-              <div className="relative w-28">
-                <input
-                  id="custom-labor-minutes"
-                  type="number"
-                  min={1}
-                  max={1440}
-                  value={customMinutes}
-                  onChange={(e) => handleCustomMinutesChange(e.target.value)}
-                  className="w-full px-2.5 py-1.5 pr-9 text-xs font-mono font-bold bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-text-muted pointer-events-none">
-                  min
-                </span>
-              </div>
+                Paid (Manual Price)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFree(true);
+                  setError(null);
+                }}
+                className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                  isFree
+                    ? "bg-success-light border-success text-success ring-1 ring-success/30"
+                    : "bg-bg-card border-border text-text-secondary hover:bg-bg-hover"
+                }`}
+              >
+                Free of Charge (₱0.00)
+              </button>
             </div>
 
-            <div className="text-right">
-              <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider block">
-                Pro-Rated Labor Fee
-              </span>
-              <span className="text-lg font-mono font-black text-primary">
-                ₱{estimatedCharge.toFixed(2)}
-              </span>
-            </div>
+            {isFree ? (
+              <div className="p-3.5 bg-success-light/60 border border-success/30 rounded-xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold text-success block">Complimentary Service</span>
+                  <span className="text-[11px] text-text-secondary">
+                    No labor charge will be added to the ticket.
+                  </span>
+                </div>
+                <span className="text-lg font-mono font-black text-success">₱0.00</span>
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="custom-labor-price"
+                  className="block text-xs font-semibold text-text-secondary mb-1"
+                >
+                  Labor Price (PHP ₱)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold font-mono text-text-muted">
+                    ₱
+                  </span>
+                  <input
+                    id="custom-labor-price"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={priceInput}
+                    onChange={(e) => {
+                      setPriceInput(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="0.00"
+                    className="w-full pl-7 pr-3 py-2 text-xs font-mono font-bold bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Equal-Width Action Buttons (SIAA-119) */}
+          {/* Equal-Width Action Buttons */}
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
             <button
               type="button"

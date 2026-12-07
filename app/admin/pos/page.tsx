@@ -1,22 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { CheckCircle2, AlertCircle, Smartphone, RefreshCw } from "lucide-react";
 import { useInventoryStore } from "@/lib/store/inventory-store";
 import { useCartStore } from "@/lib/store/cart-store";
 import { ManagerOverrideModal } from "@/components/staff/pos/manager-override-modal";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
-import { CustomerIntakeModal } from "@/components/pos/customer-intake-modal";
+import { LaborPricingModal } from "@/components/pos/labor-pricing-modal";
 import { ScannerPairingModal } from "@/components/pos/scanner-pairing-modal";
 import { CustomLaborModal } from "@/components/pos/custom-labor-modal";
 import { HybridCatalogPane } from "@/components/pos/hybrid-catalog-pane";
 import { HybridCartPane } from "@/components/pos/hybrid-cart-pane";
 import { getProductsAction } from "@/lib/admin/product-actions";
-import { getPricingRulesAction } from "@/lib/admin/pricing-actions";
 import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
-import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
 import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
@@ -26,7 +24,7 @@ import { broadcastPosScanValidation } from "@/lib/pos/companion-broadcast";
 import { calculateCartTotals } from "@/lib/pos/discount-matrix";
 import type { Product } from "@/lib/types/product";
 import type { LaborService } from "@/lib/types/service";
-import type { CustomerIntakeInput } from "@/lib/workshop/intake-dispatch-contracts";
+import type { ServiceCartItem } from "@/lib/types/cart";
 
 function getScannerButtonClass(state: string): string {
   if (state === "CONNECTED") {
@@ -61,6 +59,7 @@ export default function AdminPosPage() {
     discountType,
     addPart,
     addService,
+    updateServicePrices,
     isPaymentModalOpen,
     openPaymentModal,
     closePaymentModal,
@@ -70,15 +69,26 @@ export default function AdminPosPage() {
     checkout
   } = useCartStore();
   const [laborServices, setLaborServices] = useState<LaborService[]>([]);
-  const [hourlyLaborRate, setHourlyLaborRate] = useState<number>(450);
   const [isCustomLaborModalOpen, setIsCustomLaborModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isIntakeModalOpen, setIsIntakeModalOpen] = useState(false);
-  const [intakeData, setIntakeData] = useState<CustomerIntakeInput | null>(null);
+  const [isLaborPricingModalOpen, setIsLaborPricingModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const serviceCartItems = useMemo(
+    () => items.filter((item): item is ServiceCartItem => item.type === "service"),
+    [items]
+  );
+
+  const nonServiceSubtotal = useMemo(
+    () =>
+      items
+        .filter((item) => item.type !== "service")
+        .reduce((acc, item) => acc + item.price * item.qty, 0),
+    [items]
+  );
 
   // SIAA-111: Scanner session & pairing state
   const [isPairingModalOpen, setIsPairingModalOpen] = useState(false);
@@ -126,27 +136,10 @@ export default function AdminPosPage() {
       })
       .catch(() => {});
 
-    getPricingRulesAction()
-      .then((rules) => {
-        if (isMounted && rules?.hourlyLaborRate > 0) {
-          setHourlyLaborRate(rules.hourlyLaborRate);
-        }
-      })
-      .catch(() => {});
-
     return () => {
       isMounted = false;
     };
   }, [hydrateProducts]);
-
-  // SIAA-126: Realtime sync of shop base hourly labor benchmark for custom labor billing
-  usePricingRulesRealtime({
-    onUpdate: (updatedRules) => {
-      if (updatedRules.hourlyLaborRate > 0) {
-        setHourlyLaborRate(updatedRules.hourlyLaborRate);
-      }
-    }
-  });
 
   // Realtime multi-terminal labor rate updates
   useLaborServicesRealtime({
@@ -370,25 +363,6 @@ export default function AdminPosPage() {
     }
   });
 
-  const handleOpenPayment = useCallback(() => {
-    if (items.length === 0 || isProcessing) return;
-    const hasServiceItems = items.some((item) => item.type === "service");
-    if (hasServiceItems && !intakeData) {
-      setIsIntakeModalOpen(true);
-      return;
-    }
-    openPaymentModal();
-  }, [items, isProcessing, intakeData, openPaymentModal]);
-
-  const handleIntakeSubmit = useCallback(
-    (intake: CustomerIntakeInput) => {
-      setIntakeData(intake);
-      setIsIntakeModalOpen(false);
-      openPaymentModal();
-    },
-    [openPaymentModal]
-  );
-
   const handleConfirmPayment = useCallback(async (cashTendered: number) => {
     if (items.length === 0 || isProcessing) return;
     setIsProcessing(true);
@@ -398,11 +372,6 @@ export default function AdminPosPage() {
         cashier: "Carlos Rodriguez (Admin)",
         cashTendered,
         paymentMethod: "Cash",
-        customerName: intakeData?.customerName,
-        customerPhone: intakeData?.customerPhone,
-        vehicleModel: intakeData?.vehicleModel,
-        plateNumber: intakeData?.plateNumber,
-        notes: intakeData?.complaints,
       });
 
       if (!result.success) {
@@ -411,7 +380,6 @@ export default function AdminPosPage() {
         return;
       }
 
-      setIntakeData(null);
       showToast("success", `Sale completed successfully! Receipt #${result.receiptNumber}`);
 
       const updated = await getProductsAction();
@@ -424,7 +392,33 @@ export default function AdminPosPage() {
     } finally {
       setIsProcessing(false);
     }
-  }, [items, isProcessing, checkout, intakeData, showToast, hydrateProducts]);
+  }, [items, isProcessing, checkout, showToast, hydrateProducts]);
+
+  const handleOpenPayment = useCallback(() => {
+    if (items.length === 0 || isProcessing) return;
+    if (serviceCartItems.length > 0) {
+      setIsLaborPricingModalOpen(true);
+      return;
+    }
+    if (totals.total <= 0) {
+      void handleConfirmPayment(0);
+      return;
+    }
+    openPaymentModal();
+  }, [items.length, isProcessing, serviceCartItems.length, totals.total, handleConfirmPayment, openPaymentModal]);
+
+  const handleLaborPricingConfirm = useCallback(
+    async (priceMap: Record<string, number>) => {
+      const nextTotals = updateServicePrices(priceMap);
+      setIsLaborPricingModalOpen(false);
+      if (nextTotals.total <= 0) {
+        await handleConfirmPayment(0);
+        return;
+      }
+      openPaymentModal();
+    },
+    [updateServicePrices, handleConfirmPayment, openPaymentModal]
+  );
 
   // Keyboard shortcut F12 checkout: if modal is not open, open payment modal
   useEffect(() => {
@@ -432,7 +426,7 @@ export default function AdminPosPage() {
       if (
         e.key === "F12" &&
         !isPaymentModalOpen &&
-        !isIntakeModalOpen &&
+        !isLaborPricingModalOpen &&
         !isReceiptModalOpen &&
         !isOverrideModalOpen &&
         !isPairingModalOpen
@@ -443,7 +437,7 @@ export default function AdminPosPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isPaymentModalOpen, isIntakeModalOpen, isReceiptModalOpen, isOverrideModalOpen, isPairingModalOpen, handleOpenPayment]);
+  }, [isPaymentModalOpen, isLaborPricingModalOpen, isReceiptModalOpen, isOverrideModalOpen, isPairingModalOpen, handleOpenPayment]);
 
   return (
     <div className="flex flex-col gap-3 h-[calc(100vh-8.5rem)] animate-in fade-in duration-200">
@@ -534,7 +528,6 @@ export default function AdminPosPage() {
           onSelectProduct={handleSelectProduct}
           onSelectService={handleSelectService}
           onOpenCustomLabor={() => setIsCustomLaborModalOpen(true)}
-          hourlyLaborRate={hourlyLaborRate}
           onScanNotFound={handleScanNotFound}
           showTitle={false}
         />
@@ -550,10 +543,9 @@ export default function AdminPosPage() {
         />
       </div>
 
-      {/* Custom / Diagnostic Pro-Rated Labor Modal (SIAA-126) */}
+      {/* Custom Labor Modal (Free or Manual Price) */}
       <CustomLaborModal
         isOpen={isCustomLaborModalOpen}
-        hourlyLaborRate={hourlyLaborRate}
         onClose={() => setIsCustomLaborModalOpen(false)}
         onAddService={handleSelectService}
       />
@@ -569,12 +561,15 @@ export default function AdminPosPage() {
         onAuthorize={handleAuthorizedOverride}
       />
 
-      {/* Customer & Vehicle Intake Modal for Labor Services (SIAA-101) */}
-      <CustomerIntakeModal
-        isOpen={isIntakeModalOpen}
-        onClose={() => setIsIntakeModalOpen(false)}
-        onSubmit={handleIntakeSubmit}
-        initialValues={intakeData || undefined}
+      {/* Labor Service Pricing Modal (Free or Manual Price) */}
+      <LaborPricingModal
+        isOpen={isLaborPricingModalOpen}
+        serviceItems={serviceCartItems}
+        nonServiceSubtotal={nonServiceSubtotal}
+        discountRate={discountRate}
+        isProcessing={isProcessing}
+        onClose={() => setIsLaborPricingModalOpen(false)}
+        onConfirm={handleLaborPricingConfirm}
       />
 
       {/* Cash Tender & Change Calculation Modal (SIAA-21) */}

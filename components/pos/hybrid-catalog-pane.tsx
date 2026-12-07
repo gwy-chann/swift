@@ -13,7 +13,6 @@ export interface HybridCatalogPaneProps {
   onSelectProduct: (product: Product) => void;
   onSelectService: (service: LaborService) => void;
   onOpenCustomLabor?: () => void;
-  hourlyLaborRate?: number;
   onScanNotFound?: (query: string) => void;
   title?: string;
   showTitle?: boolean;
@@ -25,7 +24,6 @@ export function HybridCatalogPane({
   onSelectProduct,
   onSelectService,
   onOpenCustomLabor,
-  hourlyLaborRate,
   onScanNotFound,
   title = 'Fast-Lane Checkout',
   showTitle = true
@@ -110,14 +108,18 @@ export function HybridCatalogPane({
     if (item.category === 'SERVICES') {
       const srv = laborServices.find((s) => s.code === item.sku);
       if (srv) {
-        onSelectService(srv);
+        onSelectService({
+          ...srv,
+          rate: 0,
+          duration: ''
+        });
       } else {
         onSelectService({
           code: item.sku,
           name: item.name,
           bay: item.location ?? 'Bay 1',
-          rate: item.retail,
-          duration: item.model ?? '30 mins',
+          rate: 0,
+          duration: '',
           description: item.description
         });
       }
@@ -200,14 +202,9 @@ export function HybridCatalogPane({
               type="button"
               onClick={onOpenCustomLabor}
               className="px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-primary-light text-primary border border-primary/30 hover:bg-primary hover:text-text-light transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
-              title="Bill an unlisted diagnostic or custom fabrication job by bay duration"
+              title="Add a custom labor service as Free or with a manually entered price"
             >
               <span>Custom Labor</span>
-              {typeof hourlyLaborRate === 'number' && hourlyLaborRate > 0 && (
-                <span className="text-[10px] font-mono opacity-80">
-                  (₱{hourlyLaborRate.toFixed(0)}/hr)
-                </span>
-              )}
             </button>
           )}
         </div>
@@ -308,11 +305,6 @@ export function HybridCatalogPane({
                             <Wrench className="w-2.5 h-2.5" />
                             <span>Workshop Service</span>
                           </span>
-                          {item.model && (
-                            <span className="text-[10px] text-text-muted font-medium">
-                              Est: {item.model}
-                            </span>
-                          )}
                         </div>
                       )}
                     </div>
@@ -320,9 +312,15 @@ export function HybridCatalogPane({
 
                   <div className="flex items-center justify-between pt-2 border-t border-border/50">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-sm font-extrabold font-mono text-primary">
-                        ₱{price.toFixed(2)}
-                      </span>
+                      {isService ? (
+                        <span className="text-[11px] font-bold text-text-secondary">
+                          Set at Checkout
+                        </span>
+                      ) : (
+                        <span className="text-sm font-extrabold font-mono text-primary">
+                          ₱{price.toFixed(2)}
+                        </span>
+                      )}
                       {pricingMode === 'wholesale' && !isService && (
                         <span className="text-[9px] font-black uppercase tracking-wider text-accent bg-accent/15 border border-accent/30 px-1 py-0.5 rounded">
                           Wholesale
