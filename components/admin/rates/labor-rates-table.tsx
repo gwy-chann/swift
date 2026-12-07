@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Edit2, Power, Trash2, Clock, MapPin, CheckCircle, XCircle } from "lucide-react";
+import { Edit2, Power, Trash2, MapPin, CheckCircle, XCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
 import { TablePagination, usePagination } from "@/components/common/table-pagination";
 
@@ -39,8 +39,6 @@ export function LaborRatesTable({
               <th className="py-3 px-4">Service Code</th>
               <th className="py-3 px-4">Service Title & Scope</th>
               <th className="py-3 px-4">Repair Bay</th>
-              <th className="py-3 px-4">Duration</th>
-              <th className="py-3 px-4 text-right">Flat Rate</th>
               <th className="py-3 px-4 text-center">Status</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
@@ -78,21 +76,6 @@ export function LaborRatesTable({
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-light text-primary text-[11px] font-medium border border-primary/20">
                       <MapPin className="w-3 h-3" />
                       <span>{service.bay}</span>
-                    </span>
-                  </td>
-
-                  {/* Duration */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-text-secondary font-mono">
-                      <Clock className="w-3 h-3 text-text-muted" />
-                      <span>{service.duration.replace(" mins", "m").replace(" min", "m")}</span>
-                    </span>
-                  </td>
-
-                  {/* Flat Rate */}
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <span className="text-sm font-mono font-extrabold text-primary">
-                      ₱{service.rate.toFixed(2)}
                     </span>
                   </td>
 

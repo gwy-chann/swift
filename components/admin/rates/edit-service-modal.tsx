@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
-import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
 import {
   sanitizeDescriptionInput,
   hasDisallowedDescriptionChars,
@@ -12,15 +11,12 @@ import {
 interface EditServiceModalProps {
   isOpen: boolean;
   service: LaborService | null;
-  hourlyRate?: number;
   onClose: () => void;
   onSave: (
     serviceId: string,
     updates: {
       name?: string;
       bay?: string;
-      rate: number;
-      duration: string;
       description?: string;
       reason: string;
     }
@@ -36,12 +32,10 @@ const STANDARD_BAYS = [
 
 function EditServiceModalContent({
   service,
-  hourlyRate,
   onClose,
   onSave
 }: Readonly<{
   service: LaborService;
-  hourlyRate: number;
   onClose: () => void;
   onSave: EditServiceModalProps["onSave"];
 }>) {
@@ -50,35 +44,23 @@ function EditServiceModalContent({
   const [bay, setBay] = useState(isStandardBay ? service.bay : "CUSTOM");
   const [isCustomBay, setIsCustomBay] = useState(!isStandardBay);
   const [customBayText, setCustomBayText] = useState(isStandardBay ? "" : service.bay);
-  const [rate, setRate] = useState(service.rate.toString());
-  const [duration, setDuration] = useState(service.duration);
   const [description, setDescription] = useState(service.description || "");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const benchmarkSuggestion = useMemo(() => {
-    return computeBenchmarkSuggestion(duration, hourlyRate);
-  }, [duration, hourlyRate]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const parsedRate = Number.parseFloat(rate);
-    if (Number.isNaN(parsedRate) || parsedRate <= 0) {
-      setError("Please specify a valid flat labor rate greater than ₱0.00.");
+    if (!name.trim()) {
+      setError("Please specify a service title.");
       return;
     }
 
     const selectedBay = isCustomBay ? customBayText.trim() : bay;
     if (!selectedBay) {
       setError("Please specify a repair bay allocation.");
-      return;
-    }
-
-    if (!duration.trim()) {
-      setError("Please provide an estimated service duration.");
       return;
     }
 
@@ -95,10 +77,8 @@ function EditServiceModalContent({
       const success = await onSave(service.id || service.code, {
         name: name.trim(),
         bay: selectedBay,
-        rate: parsedRate,
-        duration: duration.trim(),
         description: description.trim() || undefined,
-        reason: reason.trim() || "Flat rate schedule adjustment"
+        reason: reason.trim() || "Workshop service details update"
       });
 
       if (success) {
@@ -117,7 +97,7 @@ function EditServiceModalContent({
       <div className="p-4 border-b border-border bg-bg-surface flex items-center justify-between">
         <div>
           <h3 className="text-sm font-bold text-text-primary">
-            Edit Workshop Service Rate
+            Edit Workshop Service
           </h3>
           <p className="text-[11px] font-mono text-text-muted mt-0.5">{service.code}</p>
         </div>
@@ -144,67 +124,6 @@ function EditServiceModalContent({
             className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
           />
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-text-secondary mb-1">
-              Flat Rate (PHP ₱)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-text-muted">
-                ₱
-              </span>
-              <input
-                type="number"
-                step="0.01"
-                min="1"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                required
-                placeholder="0.00"
-                className="w-full pl-7 pr-3 py-2 text-xs font-mono font-bold bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-              />
-            </div>
-            <p className="text-[10px] text-text-muted mt-1">
-              Current rate: ₱{service.rate.toFixed(2)}
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-text-secondary mb-1">
-              Estimated Duration
-            </label>
-            <input
-              type="text"
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-              required
-              placeholder="e.g. 45 mins"
-              className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-            />
-          </div>
-        </div>
-
-        {benchmarkSuggestion && (
-          <div className="px-3 py-2 rounded-lg bg-primary-light/60 border border-primary/20 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-text-secondary">
-              Benchmark suggestion:{" "}
-              <strong className="font-mono text-primary">
-                ₱{benchmarkSuggestion.suggestedFee.toFixed(2)}
-              </strong>{" "}
-              <span className="text-text-muted font-mono">
-                ({benchmarkSuggestion.formattedDuration} @ ₱{benchmarkSuggestion.hourlyRate.toFixed(2)}/hr)
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setRate(benchmarkSuggestion.suggestedFee.toFixed(2))}
-              className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors cursor-pointer shrink-0"
-            >
-              Apply
-            </button>
-          </div>
-        )}
 
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">
@@ -240,7 +159,7 @@ function EditServiceModalContent({
 
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">
-            Adjustment Reason (Audit Ledger)
+            Adjustment Reason (Optional)
           </label>
           <input
             type="text"
@@ -255,7 +174,7 @@ function EditServiceModalContent({
                 setError(null);
               }
             }}
-            placeholder="e.g. Consumables price adjustment, new tooling"
+            placeholder="e.g. Updated repair bay allocation or service scope"
             className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
           />
         </div>
@@ -300,7 +219,7 @@ function EditServiceModalContent({
             disabled={isSaving}
             className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors shadow-xs text-center cursor-pointer disabled:opacity-50"
           >
-            <span>{isSaving ? "Saving..." : "Save Rate Changes"}</span>
+            <span>{isSaving ? "Saving..." : "Save Changes"}</span>
           </button>
         </div>
       </form>
@@ -311,7 +230,6 @@ function EditServiceModalContent({
 export function EditServiceModal({
   isOpen,
   service,
-  hourlyRate = 450,
   onClose,
   onSave
 }: Readonly<EditServiceModalProps>) {
@@ -333,7 +251,6 @@ export function EditServiceModal({
       <EditServiceModalContent
         key={service.id || service.code}
         service={service}
-        hourlyRate={hourlyRate}
         onClose={onClose}
         onSave={onSave}
       />

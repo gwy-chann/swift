@@ -1,11 +1,10 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getAdminViewTitle } from "@/lib/admin/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Menu, HelpCircle } from "lucide-react";
+import { Menu } from "lucide-react";
 
 interface AdminTopbarProps {
   onOpenMobileMenu?: () => void;
@@ -40,16 +39,6 @@ export function AdminTopbar({ onOpenMobileMenu }: AdminTopbarProps) {
           <span className="font-bold text-success text-[11px]">[ONLINE]</span>
           <span className="text-text-secondary text-[11px] font-medium">Terminal #01</span>
         </div>
-
-        {/* User Manual Help Link */}
-        <Link
-          href="/admin/manual"
-          className="p-2 rounded-md hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border transition-colors cursor-pointer"
-          title="User Manual & Staff Directory"
-          aria-label="Open User Manual"
-        >
-          <HelpCircle className="w-5 h-5" />
-        </Link>
 
         <ThemeToggle />
       </div>

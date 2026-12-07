@@ -1,16 +1,6 @@
 import { z } from 'zod';
-import { calculateProRatedLaborCharge } from '../admin/pricing-utils.ts';
 import { SAFE_DESCRIPTION_REGEX } from '../utils/input-sanitization.ts';
 import type { LaborService } from '../types/service.ts';
-
-export const CUSTOM_LABOR_PRESETS = [
-  { label: '15m', minutes: 15, desc: 'Quick Diagnostic' },
-  { label: '30m', minutes: 30, desc: 'Standard Inspection' },
-  { label: '45m', minutes: 45, desc: 'Intermediate Bay' },
-  { label: '60m (1h)', minutes: 60, desc: 'Full Work Unit' },
-  { label: '90m (1.5h)', minutes: 90, desc: 'Extended Overhaul' },
-  { label: '120m (2h)', minutes: 120, desc: 'Major Fabrication' }
-] as const;
 
 export const CUSTOM_LABOR_BAYS = [
   'Bay 1 / Quick Bay',
@@ -19,23 +9,36 @@ export const CUSTOM_LABOR_BAYS = [
   'Bay 4 / Heavy Repair'
 ] as const;
 
-export const customLaborInputSchema = z.object({
-  description: z
-    .string()
-    .trim()
-    .min(2, 'Please enter a job description (at least 2 characters).')
-    .max(120, 'Job description must be 120 characters or fewer.')
-    .regex(
-      SAFE_DESCRIPTION_REGEX,
-      'Job description must not contain special characters.'
-    ),
-  durationMinutes: z
-    .number()
-    .int('Duration must be a whole number of minutes.')
-    .min(1, 'Duration must be at least 1 minute.')
-    .max(1440, 'Duration cannot exceed 1440 minutes (24 hours).'),
-  bay: z.string().trim().min(1, 'Please select a repair bay.')
-});
+export const customLaborInputSchema = z
+  .object({
+    description: z
+      .string()
+      .trim()
+      .min(2, 'Please enter a job description (at least 2 characters).')
+      .max(120, 'Job description must be 120 characters or fewer.')
+      .regex(
+        SAFE_DESCRIPTION_REGEX,
+        'Job description must not contain special characters.'
+      ),
+    bay: z.string().trim().min(1, 'Please select a repair bay.'),
+    isFree: z.boolean(),
+    price: z.number().min(0, 'Price must be ₱0.00 or greater.').optional()
+  })
+  .superRefine((data, ctx) => {
+    if (!data.isFree) {
+      if (
+        typeof data.price !== 'number' ||
+        !Number.isFinite(data.price) ||
+        data.price <= 0
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['price'],
+          message: 'Please enter a valid labor price greater than ₱0.00, or mark the service as Free.'
+        });
+      }
+    }
+  });
 
 export type CustomLaborInput = z.infer<typeof customLaborInputSchema>;
 
@@ -55,20 +58,12 @@ function generateCustomLaborCode(): string {
 }
 
 /**
- * Validates custom/diagnostic labor billing inputs and builds a pro-rated LaborService
- * line item using the shop's active Standard Hourly Labor Rate Benchmark.
+ * Validates custom labor inputs and builds a client-priced LaborService
+ * line item (either Free at ₱0.00 or a manually entered price).
  */
 export function buildCustomLaborService(
-  input: CustomLaborInput,
-  hourlyRate: number
+  input: CustomLaborInput
 ): BuildCustomLaborResult {
-  if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) {
-    return {
-      success: false,
-      error: 'Active shop hourly labor rate must be greater than ₱0.00.'
-    };
-  }
-
   const parsed = customLaborInputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -77,17 +72,18 @@ export function buildCustomLaborService(
     };
   }
 
-  const { description, durationMinutes, bay } = parsed.data;
-  const proRatedFee = calculateProRatedLaborCharge(durationMinutes, hourlyRate);
-  const durationLabel = `${durationMinutes}m`;
+  const { description, bay, isFree, price } = parsed.data;
+  const finalRate = isFree ? 0 : Math.round((price ?? 0) * 100) / 100;
 
   const service: LaborService = {
     code: generateCustomLaborCode(),
-    name: `${description} (${durationLabel} @ ₱${hourlyRate.toFixed(2)}/hr)`,
+    name: description,
     bay,
-    rate: proRatedFee,
-    duration: durationLabel,
-    description: `Custom / Diagnostic Labor — ${durationLabel} pro-rated at ₱${hourlyRate.toFixed(2)}/hr`,
+    rate: finalRate,
+    duration: 'Custom',
+    description: isFree
+      ? 'Custom Labor — Free of Charge'
+      : `Custom Labor — Manual Price (₱${finalRate.toFixed(2)})`,
     active: true
   };
 

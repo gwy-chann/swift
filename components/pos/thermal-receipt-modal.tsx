@@ -162,7 +162,8 @@ export function ThermalReceiptModal({
                                 {item.bay ? ` • ${item.bay}` : ''}
                               </div>
                               <div>
-                                <span className="font-semibold">Rate:</span> ₱{item.unitPrice.toFixed(2)}
+                                <span className="font-semibold">Rate:</span>{' '}
+                                {item.unitPrice <= 0 ? 'FREE (₱0.00)' : `₱${item.unitPrice.toFixed(2)}`}
                                 {item.duration ? ` • ${item.duration}` : ''}
                               </div>
                             </div>
@@ -172,7 +173,9 @@ export function ThermalReceiptModal({
                           {item.quantity}
                         </td>
                         <td className="py-1.5 pl-1 text-right font-semibold whitespace-nowrap">
-                          ₱{item.subtotal.toFixed(2)}
+                          {item.itemType === 'service' && item.subtotal <= 0
+                            ? 'FREE'
+                            : `₱${item.subtotal.toFixed(2)}`}
                         </td>
                       </tr>
                     ))}

@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import { AlertCircle, Lock } from "lucide-react";
 import type { CreateLaborServicePayload } from "@/lib/types/service";
 import { generateServiceCode } from "@/lib/admin/service-utils";
-import { computeBenchmarkSuggestion } from "@/lib/admin/pricing-utils";
 import {
   sanitizeDescriptionInput,
   hasDisallowedDescriptionChars,
@@ -15,7 +14,6 @@ interface NewServiceModalProps {
   onClose: () => void;
   onCreate: (payload: CreateLaborServicePayload) => Promise<boolean>;
   existingCodes?: string[];
-  hourlyRate?: number;
 }
 
 const STANDARD_BAYS = [
@@ -29,15 +27,12 @@ export function NewServiceModal({
   isOpen,
   onClose,
   onCreate,
-  existingCodes = [],
-  hourlyRate = 450
-}: NewServiceModalProps) {
+  existingCodes = []
+}: Readonly<NewServiceModalProps>) {
   const [name, setName] = useState("");
   const [bay, setBay] = useState(STANDARD_BAYS[0]);
   const [isCustomBay, setIsCustomBay] = useState(false);
   const [customBayText, setCustomBayText] = useState("");
-  const [rate, setRate] = useState<string>("");
-  const [duration, setDuration] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,11 +41,6 @@ export function NewServiceModal({
   const autoCode = useMemo(() => {
     return generateServiceCode(name, existingCodes);
   }, [name, existingCodes]);
-
-  // Live benchmark suggestion from shop hourly rate + entered duration (SIAA-126)
-  const benchmarkSuggestion = useMemo(() => {
-    return computeBenchmarkSuggestion(duration, hourlyRate);
-  }, [duration, hourlyRate]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,20 +64,9 @@ export function NewServiceModal({
       return;
     }
 
-    const parsedRate = parseFloat(rate);
-    if (isNaN(parsedRate) || parsedRate <= 0) {
-      setError("Please specify a valid flat rate greater than ₱0.00.");
-      return;
-    }
-
     const selectedBay = isCustomBay ? customBayText.trim() : bay;
     if (!selectedBay) {
       setError("Please specify a repair bay assignment.");
-      return;
-    }
-
-    if (!duration.trim()) {
-      setError("Please provide an estimated duration.");
       return;
     }
 
@@ -102,16 +81,14 @@ export function NewServiceModal({
         code: autoCode,
         name: name.trim(),
         bay: selectedBay,
-        rate: parsedRate,
-        duration: duration.trim(),
+        rate: 0,
+        duration: "",
         description: description.trim() || undefined,
         active: true
       });
 
       if (success) {
         setName("");
-        setRate("");
-        setDuration("");
         setDescription("");
         onClose();
       }
@@ -132,7 +109,7 @@ export function NewServiceModal({
               Register New Workshop Service
             </h3>
             <p className="text-[11px] text-text-muted mt-0.5">
-              Add standard flat-rate workshop labor service
+              Pricing (Free or manual amount) is decided at POS checkout
             </p>
           </div>
         </div>
@@ -187,29 +164,6 @@ export function NewServiceModal({
 
             <div>
               <label className="block text-xs font-semibold text-text-secondary mb-1">
-                Flat Rate (PHP ₱)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-text-muted">
-                  ₱
-                </span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1"
-                  value={rate}
-                  onChange={(e) => setRate(e.target.value)}
-                  required
-                  placeholder="0.00"
-                  className="w-full pl-7 pr-3 py-2 text-xs font-mono font-bold bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
                 Repair Bay Allocation
               </label>
               <select
@@ -243,42 +197,7 @@ export function NewServiceModal({
                 />
               )}
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                Estimated Duration
-              </label>
-              <input
-                type="text"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                required
-                placeholder="e.g. 20 mins"
-                className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-              />
-            </div>
           </div>
-
-          {benchmarkSuggestion && (
-            <div className="px-3 py-2 rounded-lg bg-primary-light/60 border border-primary/20 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-text-secondary">
-                Benchmark suggestion:{" "}
-                <strong className="font-mono text-primary">
-                  ₱{benchmarkSuggestion.suggestedFee.toFixed(2)}
-                </strong>{" "}
-                <span className="text-text-muted font-mono">
-                  ({benchmarkSuggestion.formattedDuration} @ ₱{benchmarkSuggestion.hourlyRate.toFixed(2)}/hr)
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setRate(benchmarkSuggestion.suggestedFee.toFixed(2))}
-                className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-primary hover:bg-primary-hover text-text-light transition-colors cursor-pointer shrink-0"
-              >
-                Apply
-              </button>
-            </div>
-          )}
 
           <div>
             <label className="block text-xs font-semibold text-text-secondary mb-1">
