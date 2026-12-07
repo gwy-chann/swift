@@ -5,9 +5,7 @@ import {
   Search,
   Activity,
   Layers,
-  Sparkles,
-  CheckCircle2,
-  Clock
+  CheckCircle2
 } from "lucide-react";
 import {
   getAdminLaborServicesAction,
@@ -23,7 +21,6 @@ import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtim
 import { LaborRatesTable } from "@/components/admin/rates/labor-rates-table";
 import { EditServiceModal } from "@/components/admin/rates/edit-service-modal";
 import { NewServiceModal } from "@/components/admin/rates/new-service-modal";
-import { HourlyBenchmarkCard } from "@/components/admin/rates/hourly-benchmark-card";
 import { GlobalMarkupCard } from "@/components/admin/rates/global-markup-card";
 import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import type { LaborService, CreateLaborServicePayload } from "@/lib/types/service";
@@ -32,7 +29,6 @@ import type { PricingRules } from "@/lib/types/pricing";
 export default function AdminRatesPage() {
   const [services, setServices] = useState<LaborService[]>([]);
   const [pricingRules, setPricingRules] = useState<PricingRules | null>(null);
-  const [hourlyRate, setHourlyRate] = useState<number>(450);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBayFilter, setSelectedBayFilter] = useState("ALL");
   const [editingService, setEditingService] = useState<LaborService | null>(null);
@@ -53,14 +49,11 @@ export default function AdminRatesPage() {
         console.error("[AdminRatesPage] Failed to load services:", err);
       });
 
-    // Fetch pricing benchmark rules
+    // Fetch pricing markup rules
     getPricingRulesAction()
       .then((rules) => {
         if (isMounted) {
           setPricingRules(rules);
-          if (rules.hourlyLaborRate) {
-            setHourlyRate(rules.hourlyLaborRate);
-          }
         }
       })
       .catch((err) => {
@@ -96,9 +89,6 @@ export default function AdminRatesPage() {
   usePricingRulesRealtime({
     onUpdate: (updatedRules) => {
       setPricingRules(updatedRules);
-      if (updatedRules.hourlyLaborRate) {
-        setHourlyRate(updatedRules.hourlyLaborRate);
-      }
       showNotification("Global pricing rules updated in realtime via Supabase broadcast");
     }
   });
@@ -111,11 +101,6 @@ export default function AdminRatesPage() {
   // Metrics calculation
   const totalCount = services.length;
   const activeCount = services.filter((s) => s.active !== false).length;
-  const avgRate = useMemo(() => {
-    if (services.length === 0) return 0;
-    const sum = services.reduce((acc, s) => acc + s.rate, 0);
-    return sum / services.length;
-  }, [services]);
 
   // Filtering
   const filteredServices = useMemo(() => {
@@ -136,13 +121,11 @@ export default function AdminRatesPage() {
   }, [services, selectedBayFilter, searchQuery]);
 
   // Handlers
-  const handleSaveRateUpdate = async (
+  const handleSaveServiceUpdate = async (
     serviceId: string,
     updates: {
       name?: string;
       bay?: string;
-      rate: number;
-      duration: string;
       description?: string;
       reason: string;
     }
@@ -156,7 +139,7 @@ export default function AdminRatesPage() {
       setServices((prev) =>
         prev.map((s) => (s.id === serviceId || s.code === serviceId ? res.data! : s))
       );
-      showNotification(`Updated rate for ${res.data.name} to ₱${res.data.rate.toFixed(2)}`);
+      showNotification(`Updated workshop service: ${res.data.name}`);
       return true;
     }
     return false;
@@ -239,7 +222,7 @@ export default function AdminRatesPage() {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
           <div className="flex items-center justify-between text-text-muted mb-1">
             <span className="text-xs font-semibold">Total Services</span>
@@ -265,32 +248,6 @@ export default function AdminRatesPage() {
             Available on Fast-Lane POS
           </p>
         </div>
-
-        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
-          <div className="flex items-center justify-between text-text-muted mb-1">
-            <span className="text-xs font-semibold">Average Flat Rate</span>
-            <Sparkles className="w-4 h-4 text-primary" />
-          </div>
-          <div className="text-2xl font-black font-mono text-primary">
-            ₱{avgRate.toFixed(2)}
-          </div>
-          <p className="text-[11px] text-text-secondary mt-1">
-            Standard labor charge per ticket
-          </p>
-        </div>
-
-        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
-          <div className="flex items-center justify-between text-text-muted mb-1">
-            <span className="text-xs font-semibold">Benchmark Hourly Rate</span>
-            <Clock className="w-4 h-4 text-secondary" />
-          </div>
-          <div className="text-2xl font-black font-mono text-text-primary">
-            ₱{hourlyRate.toFixed(2)}/hr
-          </div>
-          <p className="text-[11px] text-text-secondary mt-1">
-            Shop baseline for dynamic bay jobs
-          </p>
-        </div>
       </div>
 
       {/* Global Parts Markup Rules Card */}
@@ -298,31 +255,19 @@ export default function AdminRatesPage() {
         initialRules={pricingRules ?? undefined}
         onRulesUpdated={(updated) => {
           setPricingRules(updated);
-          if (updated.hourlyLaborRate) {
-            setHourlyRate(updated.hourlyLaborRate);
-          }
           showNotification("Global pricing rules saved!");
         }}
       />
 
-      {/* Hourly Labor Rate Benchmark & Dynamic Estimator */}
-      <HourlyBenchmarkCard
-        initialHourlyRate={hourlyRate}
-        onRateUpdated={(newRate) => {
-          setHourlyRate(newRate);
-          showNotification(`Updated shop base hourly labor benchmark to ₱${newRate.toFixed(2)}/hr`);
-        }}
-      />
-
-      {/* Flat-Rate Labor Schedule Matrix Panel */}
+      {/* Workshop Labor Services Catalog Panel */}
       <div className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-text-primary">
-              Flat-Rate Labor Schedule Matrix
+              Workshop Labor Services Catalog
             </h3>
             <p className="text-xs text-text-secondary">
-              Standardized repair bay schedule with assigned completion durations and flat fees.
+              Available repair bay services. Final labor pricing (Free or manual input) is set at POS checkout.
             </p>
           </div>
 
@@ -387,15 +332,13 @@ export default function AdminRatesPage() {
       <EditServiceModal
         isOpen={Boolean(editingService)}
         service={editingService}
-        hourlyRate={hourlyRate}
         onClose={() => setEditingService(null)}
-        onSave={handleSaveRateUpdate}
+        onSave={handleSaveServiceUpdate}
       />
 
       {/* New Service Modal */}
       <NewServiceModal
         isOpen={isNewModalOpen}
-        hourlyRate={hourlyRate}
         onClose={() => setIsNewModalOpen(false)}
         onCreate={handleCreateService}
         existingCodes={services.map((s) => s.code)}
