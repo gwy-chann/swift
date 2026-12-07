@@ -2,15 +2,17 @@ import React from 'react';
 import { getStockAdjustmentLogsAction } from '@/lib/admin/stock-audit-actions';
 import { getPricingRulesAuditLogsAction } from '@/lib/admin/pricing-actions';
 import { getServiceRateAuditLogsAction } from '@/lib/admin/service-actions';
+import { getSecurityAuditLogsAction } from '@/lib/admin/audit-actions';
 import { AuditLogsTabView } from '@/components/admin/logs/audit-logs-tab-view';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLogsPage() {
-  const [stockResponse, pricingLogs, serviceRateLogs] = await Promise.all([
+  const [stockResponse, pricingLogs, serviceRateLogs, securityResponse] = await Promise.all([
     getStockAdjustmentLogsAction({ limit: 50 }),
     getPricingRulesAuditLogsAction(50),
-    getServiceRateAuditLogsAction()
+    getServiceRateAuditLogsAction(),
+    getSecurityAuditLogsAction({ limit: 100 }),
   ]);
 
   const stockLogs = stockResponse.success ? stockResponse.logs : [];
@@ -24,6 +26,9 @@ export default async function AdminLogsPage() {
       };
   const stockTotal = stockResponse.success ? stockResponse.total : 0;
 
+  const securityLogs = securityResponse.success && securityResponse.data ? securityResponse.data : [];
+  const securityTotal = securityResponse.success ? (securityResponse.totalCount ?? securityLogs.length) : 0;
+
   return (
     <div id="view-settings" className="space-y-6 animate-fadeIn">
       <AuditLogsTabView
@@ -32,6 +37,8 @@ export default async function AdminLogsPage() {
         stockTotal={stockTotal}
         pricingLogs={pricingLogs}
         serviceRateLogs={serviceRateLogs}
+        securityLogs={securityLogs}
+        securityTotal={securityTotal}
       />
     </div>
   );
