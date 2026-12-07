@@ -3,6 +3,7 @@ package com.swift.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swift.common.dto.ErrorDetails;
 import com.swift.modules.auth.security.CookieAuthenticationFilter;
+import com.swift.modules.auth.security.CookieCsrfProtectionFilter;
 import com.swift.modules.auth.security.SupabaseJwtAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -51,6 +52,7 @@ public class SecurityConfig {
 
     private final SupabaseJwtAuthFilter jwtAuthFilter;
     private final CookieAuthenticationFilter cookieAuthFilter;
+    private final CookieCsrfProtectionFilter cookieCsrfProtectionFilter;
     private final ObjectMapper objectMapper;
     private final String allowedOriginsRaw;
     private final boolean apiDocsEnabled;
@@ -59,12 +61,14 @@ public class SecurityConfig {
     public SecurityConfig(
             SupabaseJwtAuthFilter jwtAuthFilter,
             CookieAuthenticationFilter cookieAuthFilter,
+            CookieCsrfProtectionFilter cookieCsrfProtectionFilter,
             ObjectMapper objectMapper,
             @Value("${swift.cors.allowed-origins:}") String allowedOriginsRaw,
             @Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled,
             @Value("${springdoc.swagger-ui.enabled:true}") boolean swaggerUiEnabled) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.cookieAuthFilter = cookieAuthFilter;
+        this.cookieCsrfProtectionFilter = cookieCsrfProtectionFilter;
         this.objectMapper = objectMapper;
         this.allowedOriginsRaw = allowedOriginsRaw;
         this.apiDocsEnabled = apiDocsEnabled;
@@ -163,7 +167,8 @@ public class SecurityConfig {
                 auth.anyRequest().authenticated();
             })
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterAfter(cookieAuthFilter, SupabaseJwtAuthFilter.class);
+            .addFilterAfter(cookieAuthFilter, SupabaseJwtAuthFilter.class)
+            .addFilterAfter(cookieCsrfProtectionFilter, CookieAuthenticationFilter.class);
 
         return http.build();
     }
@@ -184,7 +189,7 @@ public class SecurityConfig {
         return source;
     }
 
-    static List<String> parseAllowedOrigins(String rawOrigins) {
+    public static List<String> parseAllowedOrigins(String rawOrigins) {
         if (rawOrigins == null || rawOrigins.isBlank()) {
             return List.of();
         }
