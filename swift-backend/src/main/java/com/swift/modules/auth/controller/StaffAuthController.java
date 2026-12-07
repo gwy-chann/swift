@@ -4,6 +4,7 @@ import com.swift.modules.auth.dto.ElevationRequest;
 import com.swift.modules.auth.dto.ElevationResponse;
 import com.swift.modules.auth.dto.KioskAuthRequest;
 import com.swift.modules.auth.dto.KioskAuthResponse;
+import com.swift.modules.auth.service.AuthRateLimitService;
 import com.swift.modules.auth.service.StaffAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,8 +29,10 @@ public class StaffAuthController {
     @PostMapping("/kiosk-auth")
     @Operation(summary = "Authenticate staff member via 4-digit numeric PIN at shared kiosk")
     public ResponseEntity<KioskAuthResponse> kioskAuth(@Valid @RequestBody KioskAuthRequest request,
+                                                       HttpServletRequest servletRequest,
                                                        HttpServletResponse response) {
-        KioskAuthResponse result = staffAuthService.verifyKioskPin(request, response);
+        String clientIp = AuthRateLimitService.extractClientIp(servletRequest);
+        KioskAuthResponse result = staffAuthService.verifyKioskPin(request, clientIp, response);
         if (result.success()) {
             return ResponseEntity.ok(result);
         } else {
@@ -42,11 +45,7 @@ public class StaffAuthController {
     public ResponseEntity<ElevationResponse> adminElevation(@RequestBody(required = false) ElevationRequest request,
                                                            HttpServletRequest servletRequest,
                                                            HttpServletResponse servletResponse) {
-        String clientIp = servletRequest.getHeader("X-Forwarded-For");
-        if (clientIp == null || clientIp.isBlank()) {
-            clientIp = servletRequest.getRemoteAddr();
-        }
-
+        String clientIp = AuthRateLimitService.extractClientIp(servletRequest);
         ElevationResponse result = staffAuthService.verifyAdminElevation(request, clientIp, servletResponse);
         if (result.success()) {
             return ResponseEntity.ok(result);

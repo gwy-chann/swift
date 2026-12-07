@@ -4,9 +4,11 @@ import com.swift.common.dto.ErrorDetails;
 import com.swift.modules.admin.exception.DuplicateEmailException;
 import com.swift.modules.admin.exception.SelfLockoutException;
 import com.swift.modules.admin.exception.UserNotFoundException;
+import com.swift.modules.auth.exception.RateLimitExceededException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -151,6 +153,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public void handleAuthenticationException(AuthenticationException ex) {
         throw ex;
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ErrorDetails> handleRateLimitExceeded(RateLimitExceededException ex, HttpServletRequest request) {
+        log.warn("[RATE_LIMIT_EXCEEDED] endpoint={} uri={} retryAfterSeconds={}",
+            ex.getEndpoint(), request.getRequestURI(), ex.getRetryAfterSeconds());
+        ErrorDetails error = new ErrorDetails(
+            Instant.now(),
+            HttpStatus.TOO_MANY_REQUESTS.value(),
+            HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+            ex.getMessage(),
+            request.getRequestURI(),
+            null
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+            .body(error);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

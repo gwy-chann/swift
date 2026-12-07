@@ -67,6 +67,12 @@ swift:
     jwks-url: ${SUPABASE_JWKS_URL:${NEXT_PUBLIC_SUPABASE_URL:}/auth/v1/.well-known/jwks.json}
     admin-elevation-password: ${ADMIN_ELEVATION_PASSWORD:}
     admin-elevation-pin: ${ADMIN_ELEVATION_PIN:}
+    cookie-secure: ${SWIFT_COOKIE_SECURE:false}
+    cookie-same-site: ${SWIFT_COOKIE_SAME_SITE:Lax}
+    rate-limit:
+      max-attempts: ${SWIFT_AUTH_MAX_ATTEMPTS:5}
+      window-seconds: ${SWIFT_AUTH_WINDOW_SECONDS:900}
+      base-lockout-seconds: ${SWIFT_AUTH_LOCKOUT_SECONDS:900}
 
 ---
 # ==============================================================================
@@ -94,4 +100,7 @@ management:
 swift:
   cors:
     allowed-origins: ${SWIFT_CORS_ALLOWED_ORIGINS:}
+  auth:
+    cookie-secure: ${SWIFT_COOKIE_SECURE:true}
+    cookie-same-site: ${SWIFT_COOKIE_SAME_SITE:Lax}
 

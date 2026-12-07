@@ -78,15 +78,18 @@ function setSessionCookies(
   staffRole?: string
 ) {
   const maxAge = rememberTerminal ? 60 * 60 * 24 * 30 : 60 * 60 * 24;
+  const isProd = process.env.NODE_ENV === "production";
   cookieStore.set("swift-session-role", role, {
     path: "/",
     httpOnly: true,
+    secure: isProd,
     sameSite: "lax",
     maxAge,
   });
   cookieStore.set("swift-user-name", name, {
     path: "/",
     httpOnly: false,
+    secure: isProd,
     sameSite: "lax",
     maxAge,
   });
@@ -94,6 +97,7 @@ function setSessionCookies(
     cookieStore.set("swift-session-user-id", userId, {
       path: "/",
       httpOnly: true,
+      secure: isProd,
       sameSite: "lax",
       maxAge,
     });
@@ -102,6 +106,7 @@ function setSessionCookies(
     cookieStore.set("swift-session-staff-role", staffRole, {
       path: "/",
       httpOnly: false,
+      secure: isProd,
       sameSite: "lax",
       maxAge,
     });

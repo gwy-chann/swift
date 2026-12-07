@@ -155,9 +155,12 @@ class SecretManagementValidatorTests {
     @DisplayName("StaffAuthService rejects hardcoded admin123 and 8888 in prod profile and accepts configured strong secret")
     void staffAuthServiceRejectsHardcodedDefaultsInProd() {
         MockEnvironment prodEnv = createValidProdEnv();
+        SecurityAuditLogRepository auditRepo = mock(SecurityAuditLogRepository.class);
         StaffAuthService service = new StaffAuthService(
                 mock(StaffProfileRepository.class),
-                mock(SecurityAuditLogRepository.class),
+                auditRepo,
+                new com.swift.modules.auth.service.AuthRateLimitService(auditRepo, 5, 900, 900),
+                new com.swift.modules.auth.security.CookieSecurityHelper(true, "Lax"),
                 new BCryptPasswordEncoder(),
                 prodEnv
         );
