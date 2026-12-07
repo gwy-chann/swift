@@ -153,43 +153,34 @@ function sortStaffSummaries(list: StaffUserSummary[]): StaffUserSummary[] {
 }
 
 /**
- * Returns caller role and user ID by inspecting cookies or optional overrides
+ * Returns caller role and user ID by inspecting the verified server session.
+ * Role/ID overrides are strictly restricted to NODE_ENV === 'test' (SIAA-142).
  */
 async function resolveCallerContext(
   roleOverride?: string,
   idOverride?: string
 ): Promise<{ role: string; userId: string }> {
-  if (roleOverride) {
+  const isTestEnv = process.env.NODE_ENV === 'test';
+  if (isTestEnv && roleOverride) {
     return {
       role: roleOverride.toLowerCase(),
       userId: idOverride || '00000000-0000-0000-0000-000000000001',
     };
   }
 
-  try {
-    const { cookies } = await import('next/headers');
-    const cookieStore = await cookies();
-    const isElevated = cookieStore.get('swift_admin_elevated')?.value === 'true';
-    const cookieRole = cookieStore.get('swift-session-role')?.value?.toLowerCase();
-
-    if (isElevated) {
-      return {
-        role: 'admin',
-        userId: cookieStore.get('swift-session-user-id')?.value || '00000000-0000-0000-0000-000000000001',
-      };
-    }
-
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+  if (!auth.authorized) {
     return {
-      role: cookieRole || 'admin',
-      userId: cookieStore.get('swift-session-user-id')?.value || '00000000-0000-0000-0000-000000000001',
-    };
-  } catch {
-    // Outside Next.js request context (e.g., node test runners)
-    return {
-      role: 'admin',
-      userId: '00000000-0000-0000-0000-000000000001',
+      role: 'anonymous',
+      userId: '',
     };
   }
+
+  return {
+    role: auth.session.role === 'admin' ? 'admin' : (auth.session.staffRole || auth.session.role || 'staff').toLowerCase(),
+    userId: auth.session.userId || (isTestEnv ? '00000000-0000-0000-0000-000000000001' : ''),
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

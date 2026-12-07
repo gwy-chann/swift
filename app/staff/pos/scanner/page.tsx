@@ -18,23 +18,36 @@ interface ScannedHistoryItem {
 function MobileScannerContent() {
   const searchParams = useSearchParams();
   const sessionKey = searchParams.get('session');
+  const pairingToken = searchParams.get('token');
 
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [recentScans, setRecentScans] = useState<ScannedHistoryItem[]>([]);
-  const [broadcastStatus, setBroadcastStatus] = useState<'IDLE' | 'CONNECTED' | 'STREAMING'>('IDLE');
+  const [broadcastStatus, setBroadcastStatus] = useState<'IDLE' | 'CONNECTED' | 'STREAMING' | 'UNAUTHORIZED'>('IDLE');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Helper to reliably broadcast companion events via server API route and local Supabase client
+  // Helper to reliably broadcast companion events via authenticated server API route
   const dispatchEvent = useCallback(async (event: string, payload: unknown) => {
     if (!sessionKey) return;
+    if (!pairingToken) {
+      await Promise.resolve();
+      setBroadcastStatus('UNAUTHORIZED');
+      return;
+    }
     let deliveredViaApi = false;
-    // 1. Post to Next.js server API endpoint (relays to local SSE hub and Supabase broadcast)
+    // 1. Post to Next.js server API endpoint with HMAC-signed pairing token (SIAA-142)
     try {
       const res = await fetch('/api/pos/scanner/event', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionKey, event, payload })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-scanner-token': pairingToken,
+        },
+        body: JSON.stringify({ sessionKey, token: pairingToken, event, payload })
       });
+      if (res.status === 401) {
+        setBroadcastStatus('UNAUTHORIZED');
+        return;
+      }
       if (res.ok) {
         deliveredViaApi = true;
       }
@@ -59,21 +72,21 @@ function MobileScannerContent() {
         // Ignored on mobile when Supabase local host is unreachable directly
       }
     }
-  }, [sessionKey]);
+  }, [sessionKey, pairingToken]);
 
   // Maintain pairing lifecycle & keepalive heartbeat with desktop terminal
   useEffect(() => {
     if (!sessionKey) return;
 
     void Promise.resolve().then(() => {
-      setBroadcastStatus('CONNECTED');
-    });
-
-    // Notify desktop that companion mobile scanner joined
-    void dispatchEvent('CLIENT_JOINED', {
-      device: 'Mobile Companion',
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Mobile',
-      timestamp: Date.now()
+      setBroadcastStatus(pairingToken ? 'CONNECTED' : 'UNAUTHORIZED');
+      if (pairingToken) {
+        void dispatchEvent('CLIENT_JOINED', {
+          device: 'Mobile Companion',
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Mobile',
+          timestamp: Date.now()
+        });
+      }
     });
 
     // Send keepalive heartbeat every 3 seconds
@@ -89,7 +102,7 @@ function MobileScannerContent() {
         timestamp: Date.now()
       });
     };
-  }, [sessionKey, dispatchEvent]);
+  }, [sessionKey, pairingToken, dispatchEvent]);
 
   // Handle barcode captured from camera or manual entry
   const handleScan = useCallback(
@@ -137,7 +150,9 @@ function MobileScannerContent() {
 
   // Get indicator status dot styling
   let statusDotClass = 'bg-warning';
-  if (broadcastStatus === 'STREAMING') {
+  if (broadcastStatus === 'UNAUTHORIZED') {
+    statusDotClass = 'bg-danger';
+  } else if (broadcastStatus === 'STREAMING') {
     statusDotClass = 'bg-primary animate-ping';
   } else if (broadcastStatus === 'CONNECTED') {
     statusDotClass = 'bg-success';
@@ -145,7 +160,10 @@ function MobileScannerContent() {
 
   let statusPillText = 'Paired';
   let statusPillClass = 'bg-success-light text-success border-success/30';
-  if (broadcastStatus === 'STREAMING') {
+  if (broadcastStatus === 'UNAUTHORIZED') {
+    statusPillText = 'Re-pair Required';
+    statusPillClass = 'bg-danger-light text-danger border-danger/30';
+  } else if (broadcastStatus === 'STREAMING') {
     statusPillText = 'Streaming...';
     statusPillClass = 'bg-primary/20 text-primary border-primary/40';
   }

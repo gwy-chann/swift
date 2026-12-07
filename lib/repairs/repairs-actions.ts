@@ -16,6 +16,7 @@ import {
 } from '../workshop/workshop-actions.ts';
 import { logSecurityEventAction } from '../admin/audit-actions.ts';
 import { mapToAdminMotorRepairItem, computeRepairsKpiSummary } from './repairs-utils.ts';
+import { requireActionSession, sanitizeActionError } from '../security/api-guard.ts';
 
 async function safeRevalidatePaths(): Promise<void> {
   try {
@@ -34,6 +35,14 @@ async function safeRevalidatePaths(): Promise<void> {
 export async function fetchAdminRepairsAction(): Promise<
   RepairsActionResult<{ items: AdminMotorRepairItem[]; summary: RepairsDashboardKpiSummary }>
 > {
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+    };
+  }
+
   try {
     const [ordersResult, baysResult] = await Promise.all([
       fetchWorkshopOrdersAction(),
@@ -57,6 +66,11 @@ export async function fetchAdminRepairsAction(): Promise<
       },
     };
   } catch (error) {
+    const sanitized = sanitizeActionError(error, {
+      action: 'fetchAdminRepairsAction',
+      code: 'REPAIRS_FETCH_FAILED',
+      userMessage: 'Fallback to memory store',
+    });
     const fallbackItems = getInMemoryWorkOrders().map(mapToAdminMotorRepairItem);
     return {
       success: true,
@@ -64,7 +78,7 @@ export async function fetchAdminRepairsAction(): Promise<
         items: fallbackItems,
         summary: computeRepairsKpiSummary(fallbackItems),
       },
-      error: error instanceof Error ? error.message : 'Fallback to memory store',
+      error: sanitized.error,
     };
   }
 }
@@ -75,6 +89,14 @@ export async function fetchAdminRepairsAction(): Promise<
 export async function reassignMotorRepairMechanicAction(
   rawInput: AdminReassignMechanicInput
 ): Promise<RepairsActionResult<AdminMotorRepairItem>> {
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+    };
+  }
+
   const parsed = AdminReassignMechanicSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -167,9 +189,14 @@ export async function reassignMotorRepairMechanicAction(
       data: updated,
     };
   } catch (error) {
+    const sanitized = sanitizeActionError(error, {
+      action: 'reassignMotorRepairMechanicAction',
+      code: 'REPAIR_REASSIGN_FAILED',
+      userMessage: 'Failed to reassign mechanic.',
+    });
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Failed to reassign mechanic',
+      error: sanitized.error,
     };
   }
 }

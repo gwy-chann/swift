@@ -82,8 +82,13 @@ export function validateScannerSessionKey(sessionKey: string | null | undefined)
 
 /**
  * Builds the fully qualified mobile companion URL for QR code encoding.
+ * Optionally appends the HMAC-signed pairing token (SIAA-142).
  */
-export function buildCompanionPairingUrl(sessionKey: string, origin?: string): string {
+export function buildCompanionPairingUrl(
+  sessionKey: string,
+  origin?: string,
+  pairingToken?: string
+): string {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL;
   let baseOrigin = origin?.trim();
   if (!baseOrigin || baseOrigin.includes("localhost") || baseOrigin.includes("127.0.0.1")) {
@@ -96,7 +101,10 @@ export function buildCompanionPairingUrl(sessionKey: string, origin?: string): s
   }
   
   const path = "/staff/pos/scanner";
-  const params = `?session=${encodeURIComponent(sessionKey.trim())}`;
+  const tokenQuery = pairingToken?.trim()
+    ? `&token=${encodeURIComponent(pairingToken.trim())}`
+    : "";
+  const params = `?session=${encodeURIComponent(sessionKey.trim())}${tokenQuery}`;
   
   return baseOrigin ? `${baseOrigin}${path}${params}` : `${path}${params}`;
 }
@@ -107,19 +115,51 @@ export function buildCompanionPairingUrl(sessionKey: string, origin?: string): s
 export function createScannerSessionInfo(
   terminalId: string = "T1",
   origin?: string,
-  ttlMs: number = DEFAULT_SESSION_TTL_MS
+  ttlMs: number = DEFAULT_SESSION_TTL_MS,
+  pairingToken?: string
 ): ScannerSessionInfo {
   const now = Date.now();
   const sessionKey = generateScannerSessionKey(terminalId);
-  const pairingUrl = buildCompanionPairingUrl(sessionKey, origin);
+  const pairingUrl = buildCompanionPairingUrl(sessionKey, origin, pairingToken);
 
   return {
     sessionKey,
     terminalId,
     createdAt: now,
     expiresAt: now + ttlMs,
-    pairingUrl
+    pairingUrl,
+    ...(pairingToken ? { pairingToken } : {})
   };
+}
+
+/**
+ * Requests a server-minted, HMAC-signed scanner pairing session from
+ * POST /api/pos/scanner/session (SIAA-142).
+ */
+export async function requestSignedScannerSession(
+  terminalId: string = "T1"
+): Promise<ScannerSessionInfo | null> {
+  try {
+    const origin =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : undefined;
+    const response = await fetch("/api/pos/scanner/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ terminalId, origin }),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const data = (await response.json()) as ScannerSessionInfo;
+    if (!data?.sessionKey || !data?.pairingToken) {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /**

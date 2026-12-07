@@ -462,6 +462,19 @@ async function executeMockCheckout(
 export async function processCheckoutAction(
   payload: unknown
 ): Promise<CheckoutActionResult> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({
+    allowedRoles: ['admin', 'staff'],
+    allowedStaffRoles: ['admin', 'cashier'],
+  });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error: auth.error,
+    };
+  }
+
   const { validateCheckoutPayload } = await import('./contracts.ts');
   const validation = validateCheckoutPayload(payload);
 

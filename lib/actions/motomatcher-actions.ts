@@ -2,6 +2,8 @@
 
 import type { MotorcycleModelRecord } from '../types/product.ts';
 import { MOCK_MOTORCYCLE_MODEL_RECORDS } from '../mock-data/motorcycles.ts';
+import { requireActionSession } from '../security/api-guard.ts';
+import { fitmentMatrixQuerySchema } from '../../specs/142-harden-api-routes-server-actions-scanner/contracts/api-hardening.ts';
 
 /**
  * Server action to retrieve all motorcycle models from Supabase PostgreSQL,
@@ -11,6 +13,11 @@ import { MOCK_MOTORCYCLE_MODEL_RECORDS } from '../mock-data/motorcycles.ts';
  * @returns {Promise<MotorcycleModelRecord[]>} Array of motorcycle model records
  */
 export async function getMotorcycleModelsAction(): Promise<MotorcycleModelRecord[]> {
+  const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+  if (!auth.authorized) {
+    throw new Error(auth.code);
+  }
+
   try {
     const { createClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
@@ -46,6 +53,20 @@ export async function getFitmentMatrixAction(
   category?: string | null,
   search?: string | null
 ) {
+  const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+  if (!auth.authorized) {
+    throw new Error(auth.code);
+  }
+
+  const parsed = fitmentMatrixQuerySchema.safeParse({
+    modelId,
+    category,
+    search,
+  });
+  if (!parsed.success) {
+    throw new Error('VALIDATION_ERROR');
+  }
+
   const { getFitmentMatrixAction: action } = await import('../motomatcher/actions.ts');
-  return action(modelId, category, search);
+  return action(parsed.data.modelId, parsed.data.category, parsed.data.search);
 }

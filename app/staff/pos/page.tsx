@@ -23,7 +23,7 @@ import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
-import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
+import { requestSignedScannerSession, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
 import { evaluatePosHotkey, resolveBarcodeScanQuery } from "@/lib/pos/barcode-scanner";
 import { evaluatePosCheckoutAuthorization } from "@/lib/contracts/checkout-guard";
 import { logSecurityEventAction } from "@/lib/admin/audit-actions";
@@ -129,15 +129,24 @@ export default function StaffPosPage() {
   }, [isTimedIn, showToast]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      setScannerSession((prev) => prev || createScannerSessionInfo("T1"));
+    let active = true;
+    void requestSignedScannerSession("T1").then((session) => {
+      if (active && session) {
+        setScannerSession((prev) => prev || session);
+      }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleRegenerateSession = useCallback(() => {
-    const newSession = createScannerSessionInfo("T1");
-    setScannerSession(newSession);
-    setHasScannerDisconnected(false);
+    void requestSignedScannerSession("T1").then((newSession) => {
+      if (newSession) {
+        setScannerSession(newSession);
+        setHasScannerDisconnected(false);
+      }
+    });
   }, []);
 
   // Display redirect toast if routed from unauthorized workspace
@@ -540,6 +549,7 @@ export default function StaffPosPage() {
     telemetry: scannerTelemetry
   } = usePosScannerChannel({
     sessionKey: scannerSession?.sessionKey,
+    pairingToken: scannerSession?.pairingToken,
     terminalId: "T1",
     onBarcodeScanned: async (code) => {
       await handleCompanionBarcodeScan(code);

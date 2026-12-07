@@ -3,6 +3,7 @@
 import type { PricingRules, PricingRulesAuditLog } from '../types/pricing.ts';
 import { MOCK_PRICING_RULES } from '../mock-data/pricing.ts';
 import { SWIFT_SEED_DATABASE } from '../mock-data/index.ts';
+import { requireActionSession } from '../security/api-guard.ts';
 
 // In-memory store for pricing rules, initialized from baseline mock data
 let memoryPricingRules: PricingRules = {
@@ -246,6 +247,15 @@ async function persistPricingRulesToSupabase(
 export async function updatePricingRulesAction(
   updates: Partial<PricingRules> & { userName?: string; reason?: string }
 ): Promise<PricingActionResult<PricingRules>> {
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+      code: 'UNAUTHORIZED',
+    };
+  }
+
   const validationError = validatePricingRuleUpdates(updates);
   if (validationError) {
     return {
@@ -328,6 +338,12 @@ export async function updatePricingRulesAction(
 export async function getPricingRulesAuditLogsAction(
   limit = 50
 ): Promise<PricingRulesAuditLog[]> {
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return [];
+  }
+
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
   try {
     const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
@@ -335,7 +351,7 @@ export async function getPricingRulesAuditLogsAction(
       .from('pricing_rules_audit_logs')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .limit(safeLimit);
 
     if (error || !data || data.length === 0) {
       const adminClient = createAdminClient();
@@ -343,7 +359,7 @@ export async function getPricingRulesAuditLogsAction(
         .from('pricing_rules_audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(limit);
+        .limit(safeLimit);
       if (!res.error && res.data) {
         data = res.data;
         error = null;

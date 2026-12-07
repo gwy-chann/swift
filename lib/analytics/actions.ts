@@ -21,6 +21,11 @@ import {
 import {
   DETERMINISTIC_FALLBACK_SERVICE_BAYS,
 } from './actions-mock.ts';
+import {
+  requireActionSession,
+  sanitizeActionError,
+} from '../security/api-guard.ts';
+import { workOrderIdSchema } from '../../specs/142-harden-api-routes-server-actions-scanner/contracts/api-hardening.ts';
 
 export type WorkOrderStatus =
   | 'QUEUED'
@@ -249,13 +254,38 @@ export async function updateWorkOrderStatusAction(
 ): Promise<UpdateWorkOrderResult> {
   const now = new Date().toISOString();
 
+  const auth = await requireActionSession({
+    allowedRoles: ['admin', 'staff'],
+    allowedStaffRoles: ['admin', 'mechanic'],
+  });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      orderId,
+      status,
+      updatedAt: now,
+      error: auth.error,
+    };
+  }
+
+  const parsedId = workOrderIdSchema.safeParse(orderId);
+  if (!parsedId.success) {
+    return {
+      success: false,
+      orderId,
+      status,
+      updatedAt: now,
+      error: 'Valid work order ID is required',
+    };
+  }
+
   if (!VALID_WORK_ORDER_STATUSES.has(status)) {
     return {
       success: false,
       orderId,
       status,
       updatedAt: now,
-      error: `Invalid work order status: ${status}`,
+      error: 'Invalid work order status',
     };
   }
 
@@ -299,13 +329,17 @@ export async function updateWorkOrderStatusAction(
       updatedAt: now,
     };
   } catch (err) {
-    console.error('[Analytics Action] Exception in updateWorkOrderStatusAction:', err);
+    const sanitized = sanitizeActionError(err, {
+      action: 'updateWorkOrderStatusAction',
+      code: 'WORK_ORDER_STATUS_UPDATE_FAILED',
+      userMessage: 'Failed to update work order status.',
+    });
     return {
       success: false,
       orderId,
       status,
       updatedAt: now,
-      error: err instanceof Error ? err.message : 'Unknown exception',
+      error: sanitized.error,
     };
   }
 }

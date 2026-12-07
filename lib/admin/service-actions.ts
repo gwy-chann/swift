@@ -215,6 +215,16 @@ async function executePrismaCreateService(
 export async function createLaborServiceAction(
   payload: CreateLaborServicePayload
 ): Promise<ServiceActionResult<LaborService>> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+      code: 'DATABASE_ERROR',
+    };
+  }
+
   let codeToUse = payload.code?.trim();
   if (!codeToUse && payload.name?.trim()) {
     const existing = await getAdminLaborServicesAction();
@@ -420,6 +430,16 @@ export async function updateLaborServiceAction(
   serviceId: string,
   payload: UpdateLaborServicePayload
 ): Promise<ServiceActionResult<LaborService>> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+      code: 'DATABASE_ERROR',
+    };
+  }
+
   if (payload.rate !== undefined && (Number.isNaN(payload.rate) || payload.rate < 0)) {
     return {
       success: false,
@@ -497,6 +517,16 @@ export async function toggleServiceStatusAction(
 export async function deleteLaborServiceAction(
   serviceId: string
 ): Promise<ServiceActionResult<{ id: string }>> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+      code: 'DATABASE_ERROR',
+    };
+  }
+
   try {
     const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();

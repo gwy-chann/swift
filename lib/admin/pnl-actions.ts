@@ -1,13 +1,20 @@
 'use server';
 
+import { z } from 'zod';
 import type { CategoryPnlData } from '../types/analytics.ts';
 import {
   getPeriodTimestampRange,
   type AnalyticsPeriod,
 } from './pnl-cogs-utils.ts';
 import { getEmptyCategoryPnl } from '../analytics/mapper.ts';
+import {
+  requireActionSession,
+  sanitizeActionError,
+} from '../security/api-guard.ts';
 
 export type { AnalyticsPeriod };
+
+const analyticsPeriodSchema = z.enum(['daily', 'weekly', 'monthly']);
 
 export interface CategoryPnlActionResult {
   success: boolean;
@@ -25,7 +32,21 @@ export interface CategoryPnlActionResult {
 export async function getCategoryPnlBreakdownAction(
   period: AnalyticsPeriod = 'daily'
 ): Promise<CategoryPnlActionResult> {
-  const { startDate, endDate } = getPeriodTimestampRange(period);
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      data: getEmptyCategoryPnl(),
+      source: 'database',
+      period,
+      invoiceCount: 0,
+      error: auth.error,
+    };
+  }
+
+  const parsedPeriod = analyticsPeriodSchema.safeParse(period);
+  const safePeriod: AnalyticsPeriod = parsedPeriod.success ? parsedPeriod.data : 'daily';
+  const { startDate, endDate } = getPeriodTimestampRange(safePeriod);
 
   try {
     const { createClient } = await import('../supabase/server.ts');
@@ -46,13 +67,20 @@ export async function getCategoryPnlBreakdownAction(
     });
 
     if (error || !data || !Array.isArray(data.categories) || data.categories.length === 0) {
+      const sanitized = error
+        ? sanitizeActionError(error, {
+            action: 'getCategoryPnlBreakdownAction',
+            code: 'PNL_FETCH_FAILED',
+            userMessage: 'Unable to load category P&L breakdown.',
+          })
+        : undefined;
       return {
         success: true,
         data: getEmptyCategoryPnl(),
         source: 'database',
-        period,
+        period: safePeriod,
         invoiceCount,
-        error: error ? error.message : undefined,
+        error: sanitized?.error,
       };
     }
 
@@ -63,18 +91,22 @@ export async function getCategoryPnlBreakdownAction(
         summary: data.summary,
       },
       source: 'database',
-      period,
+      period: safePeriod,
       invoiceCount,
     };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    const sanitized = sanitizeActionError(err, {
+      action: 'getCategoryPnlBreakdownAction',
+      code: 'PNL_FETCH_FAILED',
+      userMessage: 'Unable to load category P&L breakdown.',
+    });
     return {
       success: true,
       data: getEmptyCategoryPnl(),
       source: 'database',
-      period,
+      period: safePeriod,
       invoiceCount: 0,
-      error: message,
+      error: sanitized.error,
     };
   }
 }
