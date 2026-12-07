@@ -1,5 +1,6 @@
 package com.swift.modules.analytics.service.impl;
 
+import com.swift.common.security.CsvFormulaSanitizer;
 import com.swift.modules.analytics.dto.CategoryPnlDto;
 import com.swift.modules.analytics.dto.CategoryPnlItemDto;
 import com.swift.modules.analytics.dto.CategoryPnlSummaryDto;
@@ -9,12 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.BufferedWriter;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 
 @Service
 public class CsvExportServiceImpl implements CsvExportService {
@@ -31,12 +34,36 @@ public class CsvExportServiceImpl implements CsvExportService {
         return outputStream -> {
             try {
                 writeCsvToStream(period, startDate, endDate, outputStream);
-            } catch (java.io.IOException ioe) {
+            } catch (IOException ioe) {
                 throw ioe;
             } catch (Exception ex) {
-                throw new java.io.IOException("Failed to write CSV stream: " + ex.getMessage(), ex);
+                throw new IOException("Failed to write CSV stream: " + ex.getMessage(), ex);
             }
         };
+    }
+
+    @Override
+    public PreparedCsvExport prepareAccountingCsv(String period, LocalDate startDate, LocalDate endDate, int maxRows) {
+        CategoryPnlDto pnlData = analyticsService.getCategoryPnl(period, startDate, endDate);
+        List<CategoryPnlItemDto> allCategories = pnlData.categories() != null ? pnlData.categories() : List.of();
+        int effectiveLimit = Math.max(0, maxRows);
+        boolean truncated = allCategories.size() > effectiveLimit;
+        List<CategoryPnlItemDto> boundedCategories = truncated
+                ? allCategories.subList(0, effectiveLimit)
+                : allCategories;
+        CategoryPnlSummaryDto summary = pnlData.summary() != null ? pnlData.summary() : CategoryPnlSummaryDto.empty();
+
+        StreamingResponseBody body = outputStream -> {
+            try {
+                writeBoundedCsv(boundedCategories, summary, outputStream);
+            } catch (IOException ioe) {
+                throw ioe;
+            } catch (Exception ex) {
+                throw new IOException("Failed to write CSV stream: " + ex.getMessage(), ex);
+            }
+        };
+
+        return new PreparedCsvExport(body, boundedCategories.size(), truncated);
     }
 
     @Override
@@ -69,34 +96,40 @@ public class CsvExportServiceImpl implements CsvExportService {
     }
 
     @Override
-    public void writeCsvToStream(String period, LocalDate startDate, LocalDate endDate, OutputStream outputStream) throws java.io.IOException {
+    public void writeCsvToStream(String period, LocalDate startDate, LocalDate endDate, OutputStream outputStream) throws IOException {
         CategoryPnlDto pnlData = analyticsService.getCategoryPnl(period, startDate, endDate);
+        List<CategoryPnlItemDto> categories = pnlData.categories() != null ? pnlData.categories() : List.of();
+        CategoryPnlSummaryDto summary = pnlData.summary() != null ? pnlData.summary() : CategoryPnlSummaryDto.empty();
+        writeBoundedCsv(categories, summary, outputStream);
+    }
 
+    private void writeBoundedCsv(
+            List<CategoryPnlItemDto> categories,
+            CategoryPnlSummaryDto summary,
+            OutputStream outputStream
+    ) throws IOException {
         try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(outputStream, StandardCharsets.UTF_8), 8192)) {
             // Header row
             writer.write("Category,Units Sold,Gross Revenue,COGS,Net Profit,Margin %");
             writer.write(CRLF);
 
-            if (pnlData.categories() != null) {
-                for (CategoryPnlItemDto item : pnlData.categories()) {
-                    String marginStr = item.marginPct() != null ? String.format("%.1f%%", item.marginPct()) : "0.0%";
-                    writer.write(sanitizeCsvCell(item.category()));
-                    writer.write(",");
-                    writer.write(String.valueOf(item.unitsSold() != null ? item.unitsSold() : 0));
-                    writer.write(",");
-                    writer.write(sanitizeNumber(item.grossRevenue()));
-                    writer.write(",");
-                    writer.write(sanitizeNumber(item.cogs()));
-                    writer.write(",");
-                    writer.write(sanitizeNumber(item.netProfit()));
-                    writer.write(",");
-                    writer.write(marginStr);
-                    writer.write(CRLF);
-                }
+            for (CategoryPnlItemDto item : categories) {
+                String marginStr = item.marginPct() != null ? String.format("%.1f%%", item.marginPct()) : "0.0%";
+                writer.write(CsvFormulaSanitizer.sanitizeCell(item.category()));
+                writer.write(",");
+                writer.write(String.valueOf(item.unitsSold() != null ? item.unitsSold() : 0));
+                writer.write(",");
+                writer.write(sanitizeNumber(item.grossRevenue()));
+                writer.write(",");
+                writer.write(sanitizeNumber(item.cogs()));
+                writer.write(",");
+                writer.write(sanitizeNumber(item.netProfit()));
+                writer.write(",");
+                writer.write(marginStr);
+                writer.write(CRLF);
             }
 
             // Summary footer row
-            CategoryPnlSummaryDto summary = pnlData.summary() != null ? pnlData.summary() : CategoryPnlSummaryDto.empty();
             String overallMarginStr = summary.overallMarginPct() != null ? String.format("%.1f%%", summary.overallMarginPct()) : "0.0%";
 
             writer.write("Total,");
@@ -120,15 +153,5 @@ public class CsvExportServiceImpl implements CsvExportService {
             return "0.00";
         }
         return amount.setScale(2, java.math.RoundingMode.HALF_UP).toString();
-    }
-
-    private String sanitizeCsvCell(String value) {
-        if (value == null) {
-            return "";
-        }
-        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
-        }
-        return value;
     }
 }

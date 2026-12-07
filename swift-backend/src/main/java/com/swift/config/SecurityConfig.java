@@ -2,12 +2,14 @@ package com.swift.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swift.common.dto.ErrorDetails;
+import com.swift.common.security.ExportGovernanceService;
 import com.swift.modules.auth.security.CookieAuthenticationFilter;
 import com.swift.modules.auth.security.CookieCsrfProtectionFilter;
 import com.swift.modules.auth.security.SupabaseJwtAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +56,7 @@ public class SecurityConfig {
     private final CookieAuthenticationFilter cookieAuthFilter;
     private final CookieCsrfProtectionFilter cookieCsrfProtectionFilter;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<ExportGovernanceService> exportGovernanceServiceProvider;
     private final String allowedOriginsRaw;
     private final boolean apiDocsEnabled;
     private final boolean swaggerUiEnabled;
@@ -63,6 +66,7 @@ public class SecurityConfig {
             CookieAuthenticationFilter cookieAuthFilter,
             CookieCsrfProtectionFilter cookieCsrfProtectionFilter,
             ObjectMapper objectMapper,
+            ObjectProvider<ExportGovernanceService> exportGovernanceServiceProvider,
             @Value("${swift.cors.allowed-origins:}") String allowedOriginsRaw,
             @Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled,
             @Value("${springdoc.swagger-ui.enabled:true}") boolean swaggerUiEnabled) {
@@ -70,6 +74,7 @@ public class SecurityConfig {
         this.cookieAuthFilter = cookieAuthFilter;
         this.cookieCsrfProtectionFilter = cookieCsrfProtectionFilter;
         this.objectMapper = objectMapper;
+        this.exportGovernanceServiceProvider = exportGovernanceServiceProvider;
         this.allowedOriginsRaw = allowedOriginsRaw;
         this.apiDocsEnabled = apiDocsEnabled;
         this.swaggerUiEnabled = swaggerUiEnabled;
@@ -90,6 +95,11 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, authException) -> {
+                    ExportGovernanceService governance = exportGovernanceServiceProvider.getIfAvailable();
+                    if (governance != null && governance.isExportUri(request.getRequestURI())) {
+                        governance.recordHttpExportDenied(request, null, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHENTICATED");
+                    }
+
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     ErrorDetails error = new ErrorDetails(
@@ -119,6 +129,11 @@ public class SecurityConfig {
                         request.getRemoteAddr(),
                         accessDeniedException.getMessage()
                     );
+
+                    ExportGovernanceService governance = exportGovernanceServiceProvider.getIfAvailable();
+                    if (governance != null && governance.isExportUri(request.getRequestURI())) {
+                        governance.recordHttpExportDenied(request, auth, HttpServletResponse.SC_FORBIDDEN, "INSUFFICIENT_ROLE");
+                    }
 
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);

@@ -1,6 +1,8 @@
 package com.swift.common.exception;
 
 import com.swift.common.dto.ErrorDetails;
+import com.swift.common.security.ExportQuotaExceededException;
+import com.swift.common.security.ExportValidationException;
 import com.swift.modules.admin.exception.DuplicateEmailException;
 import com.swift.modules.admin.exception.SelfLockoutException;
 import com.swift.modules.admin.exception.UserNotFoundException;
@@ -141,6 +143,36 @@ public class GlobalExceptionHandler {
             "Validation failed for argument",
             request.getRequestURI(),
             errors
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(ExportQuotaExceededException.class)
+    public ResponseEntity<ErrorDetails> handleExportQuotaExceeded(ExportQuotaExceededException ex, HttpServletRequest request) {
+        log.warn("Export rate quota exceeded at {}: {}", request.getRequestURI(), ex.getMessage());
+        ErrorDetails error = new ErrorDetails(
+            Instant.now(),
+            HttpStatus.TOO_MANY_REQUESTS.value(),
+            "EXPORT_QUOTA_EXCEEDED",
+            ex.getMessage(),
+            request.getRequestURI(),
+            null
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+            .body(error);
+    }
+
+    @ExceptionHandler(ExportValidationException.class)
+    public ResponseEntity<ErrorDetails> handleExportValidation(ExportValidationException ex, HttpServletRequest request) {
+        log.warn("Export governance validation failed at {}: {}", request.getRequestURI(), ex.getMessage());
+        ErrorDetails error = new ErrorDetails(
+            Instant.now(),
+            HttpStatus.BAD_REQUEST.value(),
+            ex.getErrorCode(),
+            ex.getMessage(),
+            request.getRequestURI(),
+            null
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }

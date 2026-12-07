@@ -1,9 +1,11 @@
 package com.swift.modules.admin.controller;
 
+import com.swift.common.security.ExportGovernanceService;
 import com.swift.modules.admin.dto.LogSecurityEventRequest;
 import com.swift.modules.admin.dto.SecurityAuditLogResponse;
 import com.swift.modules.admin.service.SecurityAuditService;
 import com.swift.modules.auth.security.SwiftUserPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -15,7 +17,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -24,9 +29,14 @@ import java.util.UUID;
 public class SecurityAuditController {
 
     private final SecurityAuditService securityAuditService;
+    private final ExportGovernanceService exportGovernanceService;
 
-    public SecurityAuditController(SecurityAuditService securityAuditService) {
+    public SecurityAuditController(
+            SecurityAuditService securityAuditService,
+            ExportGovernanceService exportGovernanceService
+    ) {
         this.securityAuditService = securityAuditService;
+        this.exportGovernanceService = exportGovernanceService;
     }
 
     @GetMapping
@@ -66,32 +76,78 @@ public class SecurityAuditController {
     }
 
     @GetMapping("/export")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> exportSecurityAuditLogs(
             @RequestParam(defaultValue = "csv") String format,
             @RequestParam(required = false) String severity,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime endDate
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime endDate,
+            Authentication authentication,
+            HttpServletRequest request
     ) {
-        String data = securityAuditService.exportSecurityAuditLogs(
-                format,
+        LocalDate startLocal = startDate != null ? startDate.toLocalDate() : null;
+        LocalDate endLocal = endDate != null ? endDate.toLocalDate() : null;
+        String normalizedFormat = "json".equalsIgnoreCase(format) ? "json" : "csv";
+        String exportType = "json".equals(normalizedFormat) ? "security_audit_json" : "security_audit_csv";
+
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("format", normalizedFormat);
+        if (severity != null) filters.put("severity", severity);
+        if (search != null) filters.put("search", search);
+
+        exportGovernanceService.validateAndConsumeQuota(
+                exportType,
+                authentication,
+                request,
+                startLocal,
+                endLocal,
+                null,
+                filters
+        );
+
+        int maxRows = exportGovernanceService.getMaxRows();
+        SecurityAuditService.AuditExportPayload payload = securityAuditService.exportSecurityAuditLogsBounded(
+                normalizedFormat,
                 severity,
                 search,
                 startDate,
-                endDate
+                endDate,
+                maxRows
         );
 
-        if ("json".equalsIgnoreCase(format)) {
+        Map<String, Object> dateRange = new LinkedHashMap<>();
+        dateRange.put("start_date", startDate != null ? startDate.toString() : null);
+        dateRange.put("end_date", endDate != null ? endDate.toString() : null);
+
+        exportGovernanceService.recordExportCompleted(
+                exportType,
+                normalizedFormat,
+                authentication,
+                request,
+                dateRange,
+                filters,
+                payload.rowCount(),
+                payload.truncated()
+        );
+
+        if ("json".equals(normalizedFormat)) {
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_JSON)
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"security-audit-logs.json\"")
-                    .body(data);
+                    .header("X-Export-Row-Count", String.valueOf(payload.rowCount()))
+                    .header("X-Export-Row-Cap", String.valueOf(maxRows))
+                    .header("X-Export-Truncated", String.valueOf(payload.truncated()))
+                    .body(payload.data());
         }
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"security-audit-logs.csv\"")
-                .body(data);
+                .header("X-Export-Row-Count", String.valueOf(payload.rowCount()))
+                .header("X-Export-Row-Cap", String.valueOf(maxRows))
+                .header("X-Export-Truncated", String.valueOf(payload.truncated()))
+                .body(payload.data());
     }
 
     private UUID extractUserId(Authentication authentication) {

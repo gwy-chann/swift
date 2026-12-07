@@ -1,6 +1,7 @@
 package com.swift.modules.admin.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.swift.common.security.CsvFormulaSanitizer;
 import com.swift.modules.admin.dto.LogSecurityEventRequest;
 import com.swift.modules.admin.dto.SecurityAuditLogResponse;
 import com.swift.modules.admin.service.SecurityAuditService;
@@ -127,6 +128,19 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
             OffsetDateTime startDate,
             OffsetDateTime endDate
     ) {
+        return exportSecurityAuditLogsBounded(format, severity, search, startDate, endDate, 10_000).data();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AuditExportPayload exportSecurityAuditLogsBounded(
+            String format,
+            String severity,
+            String search,
+            OffsetDateTime startDate,
+            OffsetDateTime endDate,
+            int maxRows
+    ) {
         String filterSeverity = (severity == null || severity.isBlank() || "all".equalsIgnoreCase(severity)) ? null : severity.trim();
         String filterSearch = (search == null || search.isBlank()) ? null : search.trim();
 
@@ -141,10 +155,15 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
             logs = logs.stream().filter(l -> !l.getCreatedAt().isAfter(endDate)).toList();
         }
 
+        int effectiveMax = Math.max(0, maxRows);
+        boolean truncated = logs.size() > effectiveMax;
+        List<SecurityAuditLog> boundedLogs = truncated ? logs.subList(0, effectiveMax) : logs;
+
         if ("json".equalsIgnoreCase(format)) {
             try {
-                List<SecurityAuditLogResponse> responses = logs.stream().map(this::mapToResponse).toList();
-                return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(responses);
+                List<SecurityAuditLogResponse> responses = boundedLogs.stream().map(this::mapToResponse).toList();
+                String json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(responses);
+                return new AuditExportPayload(json, boundedLogs.size(), truncated);
             } catch (Exception e) {
                 throw new RuntimeException("Failed to serialize audit logs to JSON", e);
             }
@@ -152,7 +171,7 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
 
         StringBuilder csv = new StringBuilder();
         csv.append("ID,Timestamp,User Email,Action,Severity,Terminal IP,Metadata\n");
-        for (SecurityAuditLog logEntry : logs) {
+        for (SecurityAuditLog logEntry : boundedLogs) {
             csv.append(escapeCsv(logEntry.getId()))
                .append(",")
                .append(escapeCsv(logEntry.getTimestamp()))
@@ -168,7 +187,7 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
                .append(escapeCsv(logEntry.getMetadata()))
                .append("\n");
         }
-        return csv.toString();
+        return new AuditExportPayload(csv.toString(), boundedLogs.size(), truncated);
     }
 
     private String escapeCsv(Object value) {
@@ -183,10 +202,7 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
         } else {
             str = value.toString();
         }
-        if (str.contains(",") || str.contains("\"") || str.contains("\n") || str.contains("\r")) {
-            return "\"" + str.replace("\"", "\"\"") + "\"";
-        }
-        return str;
+        return CsvFormulaSanitizer.sanitizeCell(str);
     }
 
     private String normalizeSeverity(String raw) {

@@ -20,11 +20,22 @@ public interface SecurityAuditService {
             int size
     );
 
+    record AuditExportPayload(String data, int rowCount, boolean truncated) {}
+
     String exportSecurityAuditLogs(
             String format,
             String severity,
             String search,
             OffsetDateTime startDate,
             OffsetDateTime endDate
+    );
+
+    AuditExportPayload exportSecurityAuditLogsBounded(
+            String format,
+            String severity,
+            String search,
+            OffsetDateTime startDate,
+            OffsetDateTime endDate,
+            int maxRows
     );
 }
