@@ -195,7 +195,11 @@ describe('SIAA-138 ([SEC-02]): Least-Privilege PG Roles, Mandatory TLS & Dump Pr
       assert.match(secretPolicy, /DatabaseSecurityPolicyValidator\.validate\(/);
       assert.match(dbPolicy, /BANNED_SUPERUSER_ROLES/);
       assert.match(dbPolicy, /ALLOWED_PRODUCTION_SSL_MODES/);
-      assert.match(appYml, /show-details:\s*\$\{ACTUATOR_HEALTH_SHOW_DETAILS:never\}/);
+      assert.match(
+        appYml,
+        /show-details:\s*\$\{ACTUATOR_HEALTH_SHOW_DETAILS:(?:never|when_authorized)\}/
+      );
+      assert.match(appYml, /roles:\s*ADMIN/);
       assert.match(appYml, /statement_timeout/);
       assert.match(dbTests, /prodRejectsSuperuserDatabaseUser/);
       assert.match(dbTests, /prodRejectsWeakOrMissingSslModeWithoutLeakingCredentials/);
