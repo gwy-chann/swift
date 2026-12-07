@@ -17,7 +17,7 @@ import { getLaborServicesAction } from "@/lib/pos/actions";
 import { useLaborServicesRealtime } from "@/lib/hooks/use-labor-services-realtime";
 import { useInventoryRealtime } from "@/lib/hooks/use-inventory-realtime";
 import { usePosScannerChannel } from "@/lib/hooks/use-pos-scanner-channel";
-import { createScannerSessionInfo, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
+import { requestSignedScannerSession, type ScannerSessionInfo } from "@/lib/pos/scanner-session";
 import { resolveBarcodeScanQuery } from "@/lib/pos/barcode-scanner";
 import { buildPosScanValidationResponse } from "@/lib/pos/availability-validator";
 import { broadcastPosScanValidation } from "@/lib/pos/companion-broadcast";
@@ -96,15 +96,24 @@ export default function AdminPosPage() {
   const [hasScannerDisconnected, setHasScannerDisconnected] = useState(false);
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      setScannerSession((prev) => prev || createScannerSessionInfo("ADMIN-01"));
+    let active = true;
+    void requestSignedScannerSession("ADMIN-01").then((session) => {
+      if (active && session) {
+        setScannerSession((prev) => prev || session);
+      }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleRegenerateSession = useCallback(() => {
-    const newSession = createScannerSessionInfo("ADMIN-01");
-    setScannerSession(newSession);
-    setHasScannerDisconnected(false);
+    void requestSignedScannerSession("ADMIN-01").then((newSession) => {
+      if (newSession) {
+        setScannerSession(newSession);
+        setHasScannerDisconnected(false);
+      }
+    });
   }, []);
 
   const showToast = useCallback((type: "success" | "error", text: string) => {
@@ -349,6 +358,7 @@ export default function AdminPosPage() {
     telemetry: scannerTelemetry
   } = usePosScannerChannel({
     sessionKey: scannerSession?.sessionKey,
+    pairingToken: scannerSession?.pairingToken,
     terminalId: "ADMIN-01",
     onBarcodeScanned: (code) => {
       handleCompanionBarcodeScan(code);

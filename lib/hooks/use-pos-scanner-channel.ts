@@ -15,6 +15,7 @@ import type { PosScanValidationResponse } from "@/specs/112-pos-realtime-availab
 
 export interface UsePosScannerChannelOptions {
   sessionKey?: string | null;
+  pairingToken?: string | null;
   terminalId?: string;
   onBarcodeScanned?: (code: string, rawPayload: BarcodeScannedPayload) => void;
   onDeviceConnected?: (payload: ClientJoinedPayload) => void;
@@ -39,6 +40,7 @@ const HEARTBEAT_TIMEOUT_MS = 10000;
  */
 export function usePosScannerChannel({
   sessionKey,
+  pairingToken,
   terminalId = "T1",
   onBarcodeScanned,
   onDeviceConnected,
@@ -156,9 +158,12 @@ export function usePosScannerChannel({
       }));
     });
 
-    // 1. Establish resilient Server-Sent Events bridge
-    const streamUrl = `/api/pos/scanner/stream?sessionKey=${encodeURIComponent(sessionKey)}`;
-    const eventSource = typeof EventSource !== "undefined" ? new EventSource(streamUrl) : null;
+    // 1. Establish resilient Server-Sent Events bridge (requires signed pairing token - SIAA-142)
+    const streamUrl = pairingToken
+      ? `/api/pos/scanner/stream?sessionKey=${encodeURIComponent(sessionKey)}&token=${encodeURIComponent(pairingToken)}`
+      : null;
+    const eventSource =
+      streamUrl && typeof EventSource !== "undefined" ? new EventSource(streamUrl) : null;
 
     if (eventSource) {
       eventSource.addEventListener("READY", () => {
@@ -353,7 +358,7 @@ export function usePosScannerChannel({
       setConnectionState("DISCONNECTED");
       setTelemetry({ state: "DISCONNECTED" });
     };
-  }, [sessionKey, terminalId, reconnectCounter, handleIncomingBarcode]);
+  }, [sessionKey, pairingToken, terminalId, reconnectCounter, handleIncomingBarcode]);
 
   return {
     connectionState,
