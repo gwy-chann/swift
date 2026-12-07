@@ -1,6 +1,7 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { verifyAdminElevationAction } from '../actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
 import {
   AdminElevationInputSchema,
   AdminElevationResultSchema,
@@ -8,6 +9,9 @@ import {
 } from '../../../specs/032-secure-master-admin-elevation-modal/contracts/elevation.ts';
 
 describe('Secure Master Admin Elevation Modal & Shop Floor Session Guard (SIAA-32)', () => {
+  afterEach(() => {
+    __clearTestCookies();
+  });
   describe('Contracts & Zod Schema Validation', () => {
     it('validates compliant elevation input payload', () => {
       const parsed = AdminElevationInputSchema.safeParse({
@@ -82,6 +86,7 @@ describe('Secure Master Admin Elevation Modal & Shop Floor Session Guard (SIAA-3
       const res = await verifyAdminElevationAction('wrongpassword');
       assert.equal(res.success, false);
 
+      __setTestCookie('swift-session-role', 'admin');
       const auditRes = await getSecurityAuditLogsAction({ severity: 'security_alert' });
       assert.equal(auditRes.success, true);
       const failedEntry = auditRes.data?.find((l) =>
@@ -97,6 +102,7 @@ describe('Secure Master Admin Elevation Modal & Shop Floor Session Guard (SIAA-3
       const res = await verifyAdminElevationAction('admin123');
       assert.equal(res.success, true);
 
+      __setTestCookie('swift-session-role', 'admin');
       const auditRes = await getSecurityAuditLogsAction({ severity: 'warning' });
       assert.equal(auditRes.success, true);
       const successEntry = auditRes.data?.find((l) =>

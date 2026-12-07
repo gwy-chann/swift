@@ -1,11 +1,18 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { updatePricingRulesAction } from '../pricing-actions.ts';
 import { getSecurityAuditLogsAction, resetMemoryAuditLogs } from '../audit-actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
 
 describe('Global Pricing & Markup Rule Update Audit Logging (SIAA-42 / STORY-7.5)', () => {
   beforeEach(() => {
+    __clearTestCookies();
+    __setTestCookie('swift-session-role', 'admin');
     resetMemoryAuditLogs();
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   it('records an audit log with severity warning when global markup rules are modified', async () => {

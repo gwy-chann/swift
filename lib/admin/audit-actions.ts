@@ -8,6 +8,7 @@ import type {
   AuditActionResult,
   DbSecurityAuditLog,
   AuditLogSeverity,
+  SecurityEventTypeCode,
 } from '../types/audit.ts';
 import {
   LogSecurityEventInputSchema,
@@ -15,6 +16,15 @@ import {
 } from '../contracts/audit.ts';
 import { mapDbSecurityAuditLog } from '../types/audit.ts';
 import { sanitizeCsvTextCell } from '../security/csv-sanitizer.ts';
+import {
+  detectSecurityAnomalies,
+  isHighSeverityAnomalyEvent,
+  resolveSecurityEventType,
+  resolveTargetResource,
+  type SecurityAnomalyAlert,
+} from '../security/audit-taxonomy.ts';
+import { getServerSession } from '../auth/session-guards.ts';
+import { memoryCookieJar } from '../auth/test-cookie-jar.ts';
 
 const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
   {
@@ -23,9 +33,11 @@ const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
     userId: null,
     userEmail: 'carlos.rodriguez@swift.ph',
     action: 'Modified Global Retail Markup rule from 30% to 35%',
+    eventType: 'GENERAL',
+    targetResource: '/admin/pricing',
     severity: 'warning',
     terminalIp: '192.168.1.100 (Admin PC)',
-    metadata: { previousMarkup: 30, newMarkup: 35 },
+    metadata: { previousMarkup: 30, newMarkup: 35, target_resource: '/admin/pricing' },
     createdAt: new Date('2026-09-28T16:30:00Z').toISOString(),
   },
   {
@@ -34,6 +46,8 @@ const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
     userId: null,
     userEmail: 'mike.morales@swift.ph',
     action: 'Applied 20% Senior Citizen Discount on TX-1041',
+    eventType: 'GENERAL',
+    targetResource: 'TX-1041',
     severity: 'info',
     terminalIp: '192.168.1.102 (Terminal 1)',
     metadata: { invoice: 'TX-1041', discountRate: 0.2 },
@@ -45,6 +59,8 @@ const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
     userId: null,
     userEmail: 'carlos.rodriguez@swift.ph',
     action: 'Executed Stock Adjustment ADJ-8821 on SKU YAM-NMAX-BL01',
+    eventType: 'GENERAL',
+    targetResource: 'YAM-NMAX-BL01',
     severity: 'info',
     terminalIp: '192.168.1.100 (Admin PC)',
     metadata: { adjustmentId: 'ADJ-8821', sku: 'YAM-NMAX-BL01' },
@@ -56,6 +72,8 @@ const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
     userId: null,
     userEmail: 'mike.morales@swift.ph',
     action: 'Staff Shift Time-In (Shift #492)',
+    eventType: 'GENERAL',
+    targetResource: 'Shift #492',
     severity: 'info',
     terminalIp: '192.168.1.102 (Terminal 1)',
     metadata: { shiftNumber: 492 },
@@ -67,9 +85,11 @@ const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
     userId: null,
     userEmail: 'security@swift.ph',
     action: 'Failed Master Admin PIN Elevation (3 Consecutive Attempts)',
+    eventType: 'ADMIN_ELEVATION',
+    targetResource: 'Service Bay',
     severity: 'security_alert',
     terminalIp: '192.168.1.109 (Service Bay)',
-    metadata: { failedAttempts: 3, terminal: 'Service Bay' },
+    metadata: { failedAttempts: 3, terminal: 'Service Bay', event_type: 'ADMIN_ELEVATION' },
     createdAt: new Date('2026-09-28T07:45:00Z').toISOString(),
   },
 ];
@@ -97,19 +117,173 @@ async function safeRevalidatePaths(): Promise<void> {
   }
 }
 
+interface AuditReaderActor {
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  roleLabel: string;
+  userEmail: string;
+  terminalIp: string;
+}
+
+async function extractTerminalIp(): Promise<string> {
+  try {
+    const { headers } = await import('next/headers');
+    const hdrs = await headers();
+    const forwarded = hdrs.get('x-forwarded-for');
+    const realIp = hdrs.get('x-real-ip');
+    if (forwarded) {
+      return forwarded.split(',')[0].trim();
+    }
+    return realIp?.trim() || '127.0.0.1';
+  } catch {
+    return '127.0.0.1';
+  }
+}
+
+function resolveActorFromTestCookie(terminalIp: string): AuditReaderActor | null {
+  if (memoryCookieJar.size === 0) {
+    return null;
+  }
+  const rawRole = memoryCookieJar.get('swift-session-role')?.toLowerCase();
+  const rawStaffRole = memoryCookieJar.get('swift-session-staff-role')?.toUpperCase();
+  const isElevated = memoryCookieJar.get('swift_admin_elevated') === 'true';
+
+  if (!rawRole && !isElevated) {
+    return null;
+  }
+
+  const isAdmin = isElevated || rawRole === 'admin';
+  const roleLabel = isAdmin ? 'ADMIN' : rawStaffRole || rawRole?.toUpperCase() || 'STAFF';
+  const fallbackEmail = isAdmin ? 'admin@swift.ph' : `${roleLabel.toLowerCase()}@swift.ph`;
+  return {
+    isAuthenticated: true,
+    isAdmin,
+    roleLabel,
+    userEmail: memoryCookieJar.get('swift-session-user-email') || fallbackEmail,
+    terminalIp,
+  };
+}
+
+async function resolveAuditReaderActor(): Promise<AuditReaderActor> {
+  const terminalIp = await extractTerminalIp();
+  const session = await getServerSession();
+
+  if (session.isAuthenticated && !session.isInactive) {
+    const isAdmin = session.role === 'admin';
+    const defaultEmail = isAdmin ? 'admin@swift.ph' : 'staff@swift.ph';
+    const userEmail = session.userName
+      ? `${session.userName.toLowerCase().replace(/\s+/g, '.')}@swift.ph`
+      : defaultEmail;
+    return {
+      isAuthenticated: true,
+      isAdmin,
+      roleLabel: (session.staffRole || session.role || 'STAFF').toUpperCase(),
+      userEmail,
+      terminalIp,
+    };
+  }
+
+  const testActor = resolveActorFromTestCookie(terminalIp);
+  if (testActor) {
+    return testActor;
+  }
+
+  return {
+    isAuthenticated: false,
+    isAdmin: false,
+    roleLabel: 'ANONYMOUS',
+    userEmail: 'anonymous',
+    terminalIp,
+  };
+}
+
+async function enforceAdminAuditReadAccess(
+  targetResource = '/admin/logs'
+): Promise<{ allowed: true; actor: AuditReaderActor } | { allowed: false; statusCode: 401 | 403; error: string }> {
+  const actor = await resolveAuditReaderActor();
+
+  if (!actor.isAuthenticated) {
+    await logSecurityEventAction({
+      action: 'RBAC_DENIED',
+      eventType: 'RBAC_DENIED',
+      targetResource,
+      severity: 'security_alert',
+      terminalIp: actor.terminalIp,
+      userEmail: actor.userEmail,
+      metadata: {
+        event_type: 'RBAC_DENIED',
+        target_resource: targetResource,
+        reason: 'UNAUTHENTICATED',
+        actor_role: actor.roleLabel,
+        status_code: 401,
+      },
+    });
+    return {
+      allowed: false,
+      statusCode: 401,
+      error: 'Authentication required to access security audit logs.',
+    };
+  }
+
+  if (!actor.isAdmin) {
+    await logSecurityEventAction({
+      action: 'RBAC_DENIED',
+      eventType: 'RBAC_DENIED',
+      targetResource,
+      severity: 'security_alert',
+      terminalIp: actor.terminalIp,
+      userEmail: actor.userEmail,
+      metadata: {
+        event_type: 'RBAC_DENIED',
+        target_resource: targetResource,
+        reason: 'INSUFFICIENT_ROLE',
+        actor_role: actor.roleLabel,
+        status_code: 403,
+      },
+    });
+    return {
+      allowed: false,
+      statusCode: 403,
+      error: 'Forbidden: Only authenticated ADMIN accounts may access security audit logs.',
+    };
+  }
+
+  return { allowed: true, actor };
+}
+
+function enrichAuditLog(log: SecurityAuditLog): SecurityAuditLog {
+  const eventType = resolveSecurityEventType(log);
+  const resolvedTarget = resolveTargetResource(log);
+  return {
+    ...log,
+    eventType,
+    targetResource: resolvedTarget === '—' ? (log.targetResource ?? null) : resolvedTarget,
+  };
+}
+
 function filterInMemoryAuditLogs(
   logs: SecurityAuditLog[],
   filter: {
     severity?: AuditLogSeverity | 'all';
+    eventType?: SecurityEventTypeCode | 'all';
+    anomaliesOnly?: boolean;
     searchQuery?: string;
     startDate?: string;
     endDate?: string;
   }
 ): SecurityAuditLog[] {
-  let result = [...logs];
+  let result = logs.map(enrichAuditLog);
 
   if (filter.severity && filter.severity !== 'all') {
     result = result.filter((log) => log.severity === filter.severity);
+  }
+
+  if (filter.eventType && filter.eventType !== 'all') {
+    result = result.filter((log) => resolveSecurityEventType(log) === filter.eventType);
+  }
+
+  if (filter.anomaliesOnly) {
+    result = result.filter((log) => isHighSeverityAnomalyEvent(log));
   }
 
   if (filter.searchQuery && filter.searchQuery.trim().length > 0) {
@@ -118,6 +292,8 @@ function filterInMemoryAuditLogs(
       (log) =>
         (log.action || '').toLowerCase().includes(q) ||
         (log.userEmail || '').toLowerCase().includes(q) ||
+        (log.eventType || '').toLowerCase().includes(q) ||
+        (log.targetResource || '').toLowerCase().includes(q) ||
         log.terminalIp?.toLowerCase().includes(q)
     );
   }
@@ -137,14 +313,32 @@ function filterInMemoryAuditLogs(
 }
 
 /**
- * Retrieves security audit logs with optional severity filter, search keywords, and pagination.
- * Attempts Supabase query first; gracefully falls back to memory store on connection or configuration errors.
+ * Retrieves security audit logs with optional severity/eventType/anomaly filter,
+ * search keywords, and pagination. Strictly restricted to authenticated ADMIN users
+ * (SIAA-145 / [SEC-09]); fails closed with zero rows on unauthorized access.
  */
 export async function getSecurityAuditLogsAction(
   options?: GetAuditLogsOptions
 ): Promise<AuditActionResult<SecurityAuditLog[]>> {
+  const authz = await enforceAdminAuditReadAccess('/admin/logs');
+  if (!authz.allowed) {
+    return {
+      success: false,
+      statusCode: authz.statusCode,
+      error: authz.error,
+    };
+  }
+
   const validated = GetAuditLogsFilterSchema.safeParse(options ?? {});
-  const filter = validated.success ? validated.data : { limit: 50, offset: 0, severity: 'all' as const };
+  const filter = validated.success
+    ? validated.data
+    : {
+        limit: 50,
+        offset: 0,
+        severity: 'all' as const,
+        eventType: 'all' as const,
+        anomaliesOnly: false,
+      };
 
   try {
     const { createClient } = await import('../supabase/server.ts');
@@ -158,9 +352,15 @@ export async function getSecurityAuditLogsAction(
       query = query.eq('severity', filter.severity);
     }
 
+    if (filter.eventType && filter.eventType !== 'all') {
+      query = query.eq('event_type', filter.eventType);
+    }
+
     if (filter.searchQuery && filter.searchQuery.trim().length > 0) {
       const q = filter.searchQuery.trim();
-      query = query.or(`action.ilike.%${q}%,user_email.ilike.%${q}%,terminal_ip.ilike.%${q}%`);
+      query = query.or(
+        `action.ilike.%${q}%,user_email.ilike.%${q}%,terminal_ip.ilike.%${q}%,target_resource.ilike.%${q}%`
+      );
     }
 
     if (filter.startDate) {
@@ -179,7 +379,7 @@ export async function getSecurityAuditLogsAction(
       .range(from, to);
 
     if (!error && data && data.length > 0) {
-      const mapped = (data as DbSecurityAuditLog[]).map(mapDbSecurityAuditLog);
+      const mapped = (data as DbSecurityAuditLog[]).map(mapDbSecurityAuditLog).map(enrichAuditLog);
       const combined = [...memoryAuditLogs.filter((m) => !mapped.some((d) => d.id === m.id)), ...mapped];
       const filtered = filterInMemoryAuditLogs(combined, filter);
       return {
@@ -189,7 +389,7 @@ export async function getSecurityAuditLogsAction(
       };
     }
   } catch {
-    // Fall back to in-memory store
+    // Fall back to in-memory store for authorized ADMIN callers in offline/test mode
   }
 
   const filtered = filterInMemoryAuditLogs(memoryAuditLogs, filter);
@@ -205,10 +405,37 @@ export async function getSecurityAuditLogsAction(
   };
 }
 
+/**
+ * Aggregates repeated high-severity security anomalies (`BRUTE_FORCE_LOCKOUT`,
+ * `RBAC_DENIED`, `DATA_EXPORT_DENIED`) for the Admin Security Audit view.
+ * Strictly restricted to authenticated ADMIN accounts.
+ */
+export async function getSecurityAuditAnomaliesAction(options?: {
+  repeatThreshold?: number;
+}): Promise<AuditActionResult<SecurityAnomalyAlert[]>> {
+  const logsResult = await getSecurityAuditLogsAction({ limit: 500, offset: 0 });
+  if (!logsResult.success || !logsResult.data) {
+    return {
+      success: false,
+      statusCode: logsResult.statusCode ?? 403,
+      error: logsResult.error ?? 'Unable to evaluate security anomalies.',
+    };
+  }
+
+  const alerts = detectSecurityAnomalies(logsResult.data, {
+    repeatThreshold: options?.repeatThreshold ?? 2,
+  });
+
+  return {
+    success: true,
+    data: alerts,
+    totalCount: alerts.length,
+  };
+}
 
 /**
  * Appends a security audit event to the ledger using the atomic stored procedure RPC.
- * Falls back to in-memory store if offline or running in mock environment.
+ * Automatically normalizes canonical event taxonomy and target resource metadata.
  */
 export async function logSecurityEventAction(
   params: LogSecurityEventParams
@@ -222,15 +449,28 @@ export async function logSecurityEventAction(
     };
   }
 
-  const { action, severity, terminalIp, metadata, userEmail } = validation.data;
+  const { action, eventType, targetResource, severity, terminalIp, metadata, userEmail } =
+    validation.data;
+
+  const resolvedEventType = resolveSecurityEventType({
+    action,
+    eventType,
+    metadata: metadata ?? {},
+  });
+  const resolvedTarget = resolveTargetResource({
+    targetResource: targetResource ?? null,
+    metadata: metadata ?? {},
+  });
+  const normalizedTarget = resolvedTarget === '—' ? null : resolvedTarget;
 
   try {
     const { createClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
 
-    // Call stored procedure RPC public.log_security_event
     const rpcMetadata = {
       ...metadata,
+      ...(resolvedEventType !== 'GENERAL' ? { event_type: resolvedEventType } : {}),
+      ...(targetResource ? { target_resource: targetResource } : {}),
       ...(userEmail ? { user_email: userEmail } : {}),
     };
     const { data: rpcId, error: rpcError } = await supabase.rpc('log_security_event', {
@@ -248,7 +488,7 @@ export async function logSecurityEventAction(
         .single();
 
       if (row) {
-        const created = mapDbSecurityAuditLog(row as DbSecurityAuditLog);
+        const created = enrichAuditLog(mapDbSecurityAuditLog(row as DbSecurityAuditLog));
         if (userEmail && (!created.userEmail || created.userEmail === 'system@swift.local')) {
           created.userEmail = userEmail;
         }
@@ -268,6 +508,8 @@ export async function logSecurityEventAction(
     userId: null,
     userEmail: userEmail ?? 'admin@swift.ph',
     action,
+    eventType: resolvedEventType,
+    targetResource: normalizedTarget,
     severity,
     terminalIp: terminalIp ?? '192.168.1.100 (Admin PC)',
     metadata: metadata ?? {},
@@ -309,6 +551,7 @@ export async function exportSecurityAuditLogsAction(
     filters: {
       format,
       ...(options?.severity ? { severity: options.severity } : {}),
+      ...(options?.eventType ? { eventType: options.eventType } : {}),
       ...(options?.searchQuery ? { search: options.searchQuery } : {}),
     },
   });
@@ -336,6 +579,7 @@ export async function exportSecurityAuditLogsAction(
     },
     filters: {
       severity: options?.severity ?? 'all',
+      eventType: options?.eventType ?? 'all',
       search: options?.searchQuery ?? null,
     },
     rowCount: logs.length,
