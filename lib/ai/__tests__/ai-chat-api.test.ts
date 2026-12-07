@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   evaluateAiChatAccess,
   resolveAiAssistantVisibility,
+  resolveAiChatAuthFromSession,
 } from "../auth-guard.ts";
 import { validateAiChatRequest } from "../validation.ts";
 import { handleAiChatPost } from "../chat-service.ts";
@@ -248,6 +249,134 @@ describe("SIAA-128: POST /api/ai/chat Route Handler", () => {
     assert.deepEqual(await cashierRes.json(), {
       reply: "Cashier reply for cashier",
       roleScope: "cashier",
+    });
+  });
+});
+
+describe("Unified Session Resolution (resolveAiChatAuthFromSession)", () => {
+  it("allows cookie/demo admin and cashier sessions when no Supabase JWT is present", async () => {
+    const adminAuth = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "admin",
+        userId: "demo-admin-1",
+        source: "demo",
+      },
+      async () => null
+    );
+    assert.deepEqual(adminAuth, {
+      allowed: true,
+      userId: "demo-admin-1",
+      roleScope: "admin",
+    });
+
+    const cashierAuth = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "staff",
+        staffRole: "cashier",
+        userId: "demo-cashier-1",
+        source: "demo",
+      },
+      async () => null
+    );
+    assert.deepEqual(cashierAuth, {
+      allowed: true,
+      userId: "demo-cashier-1",
+      roleScope: "cashier",
+    });
+  });
+
+  it("rejects cookie/demo non-allowed roles (mechanic, inventory_clerk) with 403", async () => {
+    const mechanicAuth = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "staff",
+        staffRole: "mechanic",
+        userId: "demo-mech-1",
+        source: "demo",
+      },
+      async () => null
+    );
+    assert.equal(mechanicAuth.allowed, false);
+    if (!mechanicAuth.allowed) {
+      assert.equal(mechanicAuth.status, 403);
+      assert.equal(mechanicAuth.code, "FORBIDDEN_ROLE");
+    }
+  });
+
+  it("enforces DB profile status when a DB profile exists for a cookie/demo userId", async () => {
+    const suspendedAuth = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "admin",
+        userId: "user-suspended-1",
+        source: "demo",
+      },
+      async () => ({ role: "admin", status: "Suspended" })
+    );
+    assert.equal(suspendedAuth.allowed, false);
+    if (!suspendedAuth.allowed) {
+      assert.equal(suspendedAuth.status, 403);
+      assert.equal(suspendedAuth.code, "INACTIVE_ACCOUNT");
+    }
+  });
+
+  it("returns 403 for inactive sessions and 401 for unauthenticated sessions", async () => {
+    const inactiveAuth = await resolveAiChatAuthFromSession({
+      isAuthenticated: false,
+      role: null,
+      userId: "user-inactive-1",
+      source: "none",
+      isInactive: true,
+    });
+    assert.equal(inactiveAuth.allowed, false);
+    if (!inactiveAuth.allowed) {
+      assert.equal(inactiveAuth.status, 403);
+      assert.equal(inactiveAuth.code, "INACTIVE_ACCOUNT");
+    }
+
+    const unauth = await resolveAiChatAuthFromSession({
+      isAuthenticated: false,
+      role: null,
+      source: "none",
+    });
+    assert.equal(unauth.allowed, false);
+    if (!unauth.allowed) {
+      assert.equal(unauth.status, 401);
+      assert.equal(unauth.code, "UNAUTHENTICATED");
+    }
+  });
+
+  it("requires an active DB profile for Supabase-authenticated sessions", async () => {
+    const missingProfile = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "admin",
+        userId: "sb-user-1",
+        source: "supabase",
+      },
+      async () => null
+    );
+    assert.equal(missingProfile.allowed, false);
+    if (!missingProfile.allowed) {
+      assert.equal(missingProfile.status, 403);
+      assert.equal(missingProfile.code, "FORBIDDEN_ROLE");
+    }
+
+    const validProfile = await resolveAiChatAuthFromSession(
+      {
+        isAuthenticated: true,
+        role: "admin",
+        userId: "sb-user-2",
+        source: "supabase",
+      },
+      async () => ({ role: "admin", status: "Active" })
+    );
+    assert.deepEqual(validProfile, {
+      allowed: true,
+      userId: "sb-user-2",
+      roleScope: "admin",
     });
   });
 });
