@@ -278,6 +278,15 @@ export async function resetMemoryAdminShifts(mode: 'complete_active' | 'clear_al
 export async function resetStaffAttendanceAction(
   mode: 'complete_active' | 'clear_all' = 'complete_active'
 ): Promise<{ success: boolean; message: string }> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      message: auth.error,
+    };
+  }
+
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
       const { createAdminClient } = await import('../supabase/server.ts');
@@ -327,6 +336,18 @@ export async function resetStaffAttendanceAction(
 export async function getAdminStaffAttendanceAction(
   params?: GetAdminStaffAttendanceParams
 ): Promise<GetAdminStaffAttendanceResult> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      shifts: [],
+      metrics: computeAttendanceMetrics([]),
+      totalCount: 0,
+      error: auth.error,
+    };
+  }
+
   const limit = params?.limit ?? 100;
   const offset = params?.offset ?? 0;
   const filterState = buildAttendanceFilterState(params);

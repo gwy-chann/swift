@@ -82,6 +82,13 @@ export async function getTransactionsAction(
   limit = 250,
   options?: { filterTestRecords?: boolean }
 ): Promise<DbTransaction[]> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+  if (!auth.authorized) {
+    return [];
+  }
+
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 250)));
   const shouldFilterTests = options?.filterTestRecords ?? true;
   try {
     const { createClient } = await import('../supabase/server.ts');
@@ -102,7 +109,7 @@ export async function getTransactionsAction(
         .not('receipt_number', 'like', 'TX-DEFAULTS%');
     }
 
-    const { data, error } = await query.limit(limit);
+    const { data, error } = await query.limit(safeLimit);
 
     if (!error && data) {
       const rows = data as unknown as SupabaseTransactionRow[];

@@ -275,6 +275,20 @@ async function executePrismaAdjustment(
 export async function adjustProductStockAction(
   payload: StockAdjustmentPayload
 ): Promise<StockAdjustmentResult> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({
+    allowedRoles: ['admin', 'staff'],
+    allowedStaffRoles: ['admin', 'inventory_clerk'],
+  });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      sku: payload?.sku ?? '',
+      error: auth.error,
+      code: 'DATABASE_ERROR',
+    };
+  }
+
   if (payload.delta === 0) {
     return {
       success: false,
@@ -685,6 +699,19 @@ async function executePrismaCreateProduct(
 export async function createProductAction(
   payload: CreateProductPayload
 ): Promise<CreateProductResult> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({
+    allowedRoles: ['admin', 'staff'],
+    allowedStaffRoles: ['admin', 'inventory_clerk'],
+  });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: auth.error,
+      code: 'DATABASE_ERROR',
+    };
+  }
+
   const fieldErrors = validateNewProductInput(payload);
   if (Object.keys(fieldErrors).length > 0) {
     return {
@@ -1023,6 +1050,16 @@ async function executePrismaUpdateProduct(
 export async function updateProductAction(
   payload: UpdateProductPayload
 ): Promise<UpdateProductResult> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      error: 'Administrative privileges required to edit product details.',
+      code: 'UNAUTHORIZED'
+    };
+  }
+
   if (payload.userRole && payload.userRole !== 'admin') {
     return {
       success: false,

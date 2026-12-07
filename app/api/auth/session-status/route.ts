@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth/session-guards";
 import { logoutAction } from "@/lib/auth/actions";
+import { createSanitizedErrorResponse } from "@/lib/security/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -17,42 +18,50 @@ const NO_STORE_HEADERS = {
  * session server-side and signals the client to redirect to the login page.
  */
 export async function GET() {
-  const session = await getServerSession();
+  try {
+    const session = await getServerSession();
 
-  if (session.isInactive) {
-    try {
-      await logoutAction();
-    } catch {
-      // Non-blocking cleanup
+    if (session.isInactive) {
+      try {
+        await logoutAction();
+      } catch {
+        // Non-blocking cleanup
+      }
+
+      return NextResponse.json(
+        {
+          active: false,
+          status: "Inactive",
+          reason: "inactive",
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (!session.isAuthenticated) {
+      return NextResponse.json(
+        {
+          active: false,
+          status: "Unauthenticated",
+          reason: "unauthenticated",
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
     }
 
     return NextResponse.json(
       {
-        active: false,
-        status: "Inactive",
-        reason: "inactive",
+        active: true,
+        status: "Active",
+        userId: session.userId ?? null,
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );
+  } catch (err) {
+    return createSanitizedErrorResponse(err, {
+      route: "GET /api/auth/session-status",
+      code: "SESSION_STATUS_CHECK_FAILED",
+      userMessage: "Unable to verify session status.",
+    });
   }
-
-  if (!session.isAuthenticated) {
-    return NextResponse.json(
-      {
-        active: false,
-        status: "Unauthenticated",
-        reason: "unauthenticated",
-      },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
-  }
-
-  return NextResponse.json(
-    {
-      active: true,
-      status: "Active",
-      userId: session.userId ?? null,
-    },
-    { status: 200, headers: NO_STORE_HEADERS }
-  );
 }

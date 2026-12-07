@@ -1,5 +1,6 @@
 'use server';
 
+import { z } from 'zod';
 import type { CategoryPnlData } from '../types/analytics.ts';
 import { getMockPnlByPeriod, type AnalyticsPeriod } from '../admin/pnl-cogs-utils.ts';
 import { fetchCategoryPnl } from './rpc.ts';
@@ -7,8 +8,18 @@ import {
   generateAccountingCsvString,
   computePeriodDateRange,
 } from './export-utils.ts';
+import {
+  requireActionSession,
+  sanitizeActionError,
+} from '../security/api-guard.ts';
 
 export type { AnalyticsPeriod };
+
+const accountingCsvExportParamsSchema = z.object({
+  period: z.enum(['daily', 'weekly', 'monthly']).optional(),
+  startDate: z.string().max(64).optional(),
+  endDate: z.string().max(64).optional(),
+});
 
 export interface AccountingCsvExportParams {
   period?: AnalyticsPeriod;
@@ -33,10 +44,26 @@ export interface AccountingCsvExportResult {
 export async function exportAccountingCsvAction(
   params: AccountingCsvExportParams = {}
 ): Promise<AccountingCsvExportResult> {
-  const period: AnalyticsPeriod = params.period || 'daily';
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10);
   const filename = `swift_revenue_report_${dateStr}.csv`;
+
+  const auth = await requireActionSession({ allowedRoles: ['admin'] });
+  if (!auth.authorized) {
+    return {
+      success: false,
+      filename,
+      csvContent: '',
+      rowCount: 0,
+      period: params.period || 'daily',
+      generatedAt: now.toISOString(),
+      error: auth.error,
+    };
+  }
+
+  const parsedParams = accountingCsvExportParamsSchema.safeParse(params);
+  const period: AnalyticsPeriod =
+    parsedParams.success && parsedParams.data.period ? parsedParams.data.period : 'daily';
 
   try {
     let pnlData: CategoryPnlData | null = null;
@@ -73,7 +100,11 @@ export async function exportAccountingCsvAction(
       generatedAt: now.toISOString(),
     };
   } catch (error) {
-    console.error('[Analytics Export] Failed to export CSV:', error);
+    const sanitized = sanitizeActionError(error, {
+      action: 'exportAccountingCsvAction',
+      code: 'ANALYTICS_CSV_EXPORT_FAILED',
+      userMessage: 'Failed to export accounting CSV.',
+    });
     const fallback = getMockPnlByPeriod(period);
     const csvContent = generateAccountingCsvString(fallback);
 
@@ -84,7 +115,7 @@ export async function exportAccountingCsvAction(
       rowCount: fallback.categories.length,
       period,
       generatedAt: now.toISOString(),
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: sanitized.error,
     };
   }
 }
