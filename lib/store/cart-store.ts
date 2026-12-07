@@ -445,6 +445,22 @@ export class CartStore {
     this.updateState({ items: updatedItems });
   };
 
+  public updateServicePrices = (priceMap: Record<string, number>): CartTotals => {
+    const updatedItems = this.state.items.map((item) => {
+      if (item.type === 'service' && Object.prototype.hasOwnProperty.call(priceMap, item.id)) {
+        const raw = priceMap[item.id];
+        const safePrice = Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : 0;
+        return {
+          ...item,
+          price: safePrice
+        };
+      }
+      return item;
+    });
+    this.updateState({ items: updatedItems });
+    return this.state.totals;
+  };
+
   public clearCart = (): void => {
     this.updateState({
       items: [],
@@ -722,6 +738,7 @@ export type UseCartStoreState = CartStoreState & {
   addPart: typeof cartStore.addPart;
   addService: typeof cartStore.addService;
   updateQuantity: typeof cartStore.updateQuantity;
+  updateServicePrices: typeof cartStore.updateServicePrices;
   removeItem: typeof cartStore.removeItem;
   clearCart: typeof cartStore.clearCart;
   setPricingMode: typeof cartStore.setPricingMode;
@@ -747,6 +764,7 @@ function getCachedUseCartStoreState(state: CartStoreState): UseCartStoreState {
       addPart: cartStore.addPart,
       addService: cartStore.addService,
       updateQuantity: cartStore.updateQuantity,
+      updateServicePrices: cartStore.updateServicePrices,
       removeItem: cartStore.removeItem,
       clearCart: cartStore.clearCart,
       setPricingMode: cartStore.setPricingMode,

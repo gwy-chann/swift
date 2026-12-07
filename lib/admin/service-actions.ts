@@ -99,12 +99,11 @@ function validateCreateServiceInput(payload: CreateLaborServicePayload): Record<
     errors.bay = 'Repair bay allocation is required.';
   }
 
-  if (typeof payload.rate !== 'number' || Number.isNaN(payload.rate) || payload.rate <= 0) {
-    errors.rate = 'Flat labor rate must be greater than ₱0.00.';
-  }
-
-  if (!payload.duration?.trim()) {
-    errors.duration = 'Estimated duration is required.';
+  if (
+    payload.rate !== undefined &&
+    (typeof payload.rate !== 'number' || Number.isNaN(payload.rate) || payload.rate < 0)
+  ) {
+    errors.rate = 'Labor rate must be ₱0.00 or greater.';
   }
 
   return errors;
@@ -136,8 +135,8 @@ async function executeSupabaseCreateService(
       code: normalizedCode,
       name: payload.name.trim(),
       bay: payload.bay.trim(),
-      rate: Number(payload.rate.toFixed(2)),
-      duration: payload.duration.trim(),
+      rate: Number((payload.rate ?? 0).toFixed(2)),
+      duration: payload.duration?.trim() ?? '',
       description: payload.description?.trim() || null,
       active: payload.active ?? true
     };
@@ -198,8 +197,8 @@ async function executePrismaCreateService(
           code: normalizedCode,
           name: payload.name.trim(),
           bay: payload.bay.trim(),
-          rate: Number(payload.rate.toFixed(2)),
-          duration: payload.duration.trim(),
+          rate: Number((payload.rate ?? 0).toFixed(2)),
+          duration: payload.duration?.trim() ?? '',
           description: payload.description?.trim() || null,
           active: payload.active ?? true
         }
@@ -267,8 +266,8 @@ export async function createLaborServiceAction(
     code: normalizedCode,
     name: payload.name.trim(),
     bay: payload.bay.trim(),
-    rate: Number(payload.rate.toFixed(2)),
-    duration: payload.duration.trim(),
+    rate: Number((payload.rate ?? 0).toFixed(2)),
+    duration: payload.duration?.trim() ?? '',
     description: payload.description?.trim(),
     active: payload.active ?? true,
     createdAt: new Date(),
@@ -421,12 +420,12 @@ export async function updateLaborServiceAction(
   serviceId: string,
   payload: UpdateLaborServicePayload
 ): Promise<ServiceActionResult<LaborService>> {
-  if (payload.rate !== undefined && (Number.isNaN(payload.rate) || payload.rate <= 0)) {
+  if (payload.rate !== undefined && (Number.isNaN(payload.rate) || payload.rate < 0)) {
     return {
       success: false,
-      error: 'Flat labor rate must be greater than ₱0.00.',
+      error: 'Labor rate must be ₱0.00 or greater.',
       code: 'VALIDATION_ERROR',
-      fieldErrors: { rate: 'Flat labor rate must be greater than ₱0.00.' }
+      fieldErrors: { rate: 'Labor rate must be ₱0.00 or greater.' }
     };
   }
 

@@ -26,8 +26,8 @@ export interface CreateLaborServicePayload {
   code?: string;
   name: string;
   bay: string;
-  rate: number;
-  duration: string;
+  rate?: number;
+  duration?: string;
   description?: string;
   active?: boolean;
 }
