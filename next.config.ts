@@ -4,11 +4,13 @@ import {
   resolveAllowedDevOrigins,
   resolveServerActionAllowedOrigins,
 } from "./lib/security/origin-config";
+import { buildNextRouteHeaders } from "./lib/security/security-headers";
 
 const allowedDevOrigins = resolveAllowedDevOrigins(process.env);
 const serverActionAllowedOrigins = resolveServerActionAllowedOrigins(process.env);
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   turbopack: {
     root: path.resolve(__dirname),
@@ -18,6 +20,9 @@ const nextConfig: NextConfig = {
     serverActions: {
       allowedOrigins: serverActionAllowedOrigins,
     },
+  },
+  async headers() {
+    return buildNextRouteHeaders(process.env);
   },
 };
 
