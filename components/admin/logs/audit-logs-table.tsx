@@ -33,6 +33,7 @@ export function AuditLogsTable({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isPending, startTransition] = useTransition();
   const [exportingFormat, setExportingFormat] = useState<'csv' | 'json' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const pagination = usePagination(logs, 10);
 
@@ -57,6 +58,7 @@ export function AuditLogsTable({
 
   const handleExport = async (format: 'csv' | 'json') => {
     setExportingFormat(format);
+    setExportError(null);
     try {
       const data = await exportSecurityAuditLogsAction({
         severity: selectedSeverity,
@@ -75,8 +77,10 @@ export function AuditLogsTable({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-    } catch {
-      // Graceful error suppression on export
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Export denied. Please verify administrator permissions and quota.'
+      );
     } finally {
       setExportingFormat(null);
     }
@@ -201,6 +205,23 @@ export function AuditLogsTable({
           </button>
         </div>
       </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="px-4 py-3 bg-danger-light text-danger border-b border-danger/30 text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="underline hover:opacity-80 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Responsive Table */}
       <div className="overflow-x-auto">

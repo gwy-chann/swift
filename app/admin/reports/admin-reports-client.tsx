@@ -45,6 +45,7 @@ export function AdminReportsClient({
   const [period, setPeriod] = useState<AnalyticsPeriod>(initialPeriod);
   const [pnlData, setPnlData] = useState<CategoryPnlData>(initialPnlData);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const pagination = usePagination(pnlData.categories, 10);
@@ -64,6 +65,7 @@ export function AdminReportsClient({
 
   const handleExportCsv = async () => {
     setIsExporting(true);
+    setExportError(null);
     try {
       const result = await exportAccountingCsvAction({ period });
       if (result.success && result.csvContent) {
@@ -78,9 +80,12 @@ export function AdminReportsClient({
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
+      } else {
+        setExportError(result.error || 'Export denied. Please verify your administrator session and quota.');
       }
     } catch (err) {
       console.error('[Reports UI] CSV export failed:', err);
+      setExportError(err instanceof Error ? err.message : 'CSV export failed.');
     } finally {
       setIsExporting(false);
     }
@@ -192,6 +197,23 @@ export function AdminReportsClient({
             <span>Export CSV</span>
           </button>
         </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="px-4 py-3 rounded-lg bg-danger-light text-danger border border-danger/30 text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="underline hover:opacity-80 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Time Period Filter Pills */}
       <div className="flex items-center justify-between flex-wrap gap-3 border-b border-border pb-4">

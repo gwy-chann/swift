@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   generateAccountingCsvString,
@@ -7,6 +7,18 @@ import {
   exportAccountingCsvAction,
 } from '../export.ts';
 import type { CategoryPnlData } from '../../types/analytics.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
+import { resetExportQuotaState } from '../../security/export-governance.ts';
+
+beforeEach(async () => {
+  __clearTestCookies();
+  await resetExportQuotaState();
+  __setTestCookie('swift-session-role', 'admin');
+});
+
+afterEach(() => {
+  __clearTestCookies();
+});
 
 const SAMPLE_PNL_DATA: CategoryPnlData = {
   categories: [

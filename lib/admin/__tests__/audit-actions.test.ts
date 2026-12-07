@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getSecurityAuditLogsAction,
@@ -7,10 +7,19 @@ import {
   resetMemoryAuditLogs,
 } from '../audit-actions.ts';
 import type { SecurityAuditLog } from '../../types/audit.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
+import { resetExportQuotaState } from '../../security/export-governance.ts';
 
 describe('Supabase Forensic Security Audit Logs Actions (SIAA-62)', () => {
-  beforeEach(() => {
-    resetMemoryAuditLogs();
+  beforeEach(async () => {
+    __clearTestCookies();
+    await resetExportQuotaState();
+    __setTestCookie('swift-session-role', 'admin');
+    await resetMemoryAuditLogs();
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   describe('Scenario 1: Default Query & Chronological Sorting', () => {
