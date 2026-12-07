@@ -33,8 +33,8 @@ public class StaffProfile {
     @Column(name = "status", nullable = false)
     private String status = "Active";
 
-    @Column(name = "pin_code", length = 100)
-    private String pinCode = "1234";
+    @Column(name = "pin_hash")
+    private String pinCode;
 
     @jakarta.persistence.Convert(converter = StaffPermissionsConverter.class)
     @Column(name = "permissions", columnDefinition = "jsonb")
