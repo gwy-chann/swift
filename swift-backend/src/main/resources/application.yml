@@ -18,6 +18,7 @@ spring:
       connection-timeout: 20000
       max-lifetime: 1200000
       leak-detection-threshold: 60000
+      connection-init-sql: "SET statement_timeout = '15s'"
 
   jpa:
     open-in-view: false
@@ -47,7 +48,7 @@ management:
     prometheus:
       enabled: true
     health:
-      show-details: always
+      show-details: ${ACTUATOR_HEALTH_SHOW_DETAILS:never}
       probes:
         enabled: true
 
