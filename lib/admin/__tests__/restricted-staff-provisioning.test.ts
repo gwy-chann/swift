@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   provisionStaffUserAction,
@@ -6,10 +6,17 @@ import {
   resetInMemoryStaffUsers,
 } from '../user-actions.ts';
 import { getSecurityAuditLogsAction } from '../audit-actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
 
 describe('Restrict Staff Provisioning Strictly to Cashier', () => {
   beforeEach(async () => {
+    __clearTestCookies();
+    __setTestCookie('swift-session-role', 'admin');
     await resetInMemoryStaffUsers();
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   describe('Scenario 1: Provisioning a staff member with Cashier role', () => {

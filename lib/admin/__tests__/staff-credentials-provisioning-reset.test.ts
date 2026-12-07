@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   provisionStaffUserAction,
@@ -8,6 +8,7 @@ import {
   getInMemoryStaffUserPin,
 } from '../user-actions.ts';
 import { getSecurityAuditLogsAction } from '../audit-actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
 import {
   StaffPinSchema,
   StaffPasswordSchema,
@@ -17,7 +18,13 @@ import { isHashedPin, verifyPin } from '../../auth/pin-hash.ts';
 
 describe('SIAA-104: Admin Provision Email, Password, and PIN for Staff with Credential Reset Capability', () => {
   beforeEach(async () => {
+    __clearTestCookies();
+    __setTestCookie('swift-session-role', 'admin');
     await resetInMemoryStaffUsers();
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   describe('Scenario 1: PIN and Password Validation Formatting', () => {

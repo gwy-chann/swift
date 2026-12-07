@@ -1,11 +1,18 @@
-import { describe, it, beforeEach, after } from 'node:test';
+import { describe, it, beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { processCheckoutAction } from '../actions.ts';
 import { getSecurityAuditLogsAction, resetMemoryAuditLogs } from '../../admin/audit-actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
 
 describe('POS Discount Override & Security Audit Logging (SIAA-42 / STORY-7.5)', () => {
   beforeEach(() => {
+    __clearTestCookies();
+    __setTestCookie('swift-session-role', 'admin');
     resetMemoryAuditLogs();
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   it('records an audit log when a 20% Senior Citizen discount is applied at checkout', async () => {

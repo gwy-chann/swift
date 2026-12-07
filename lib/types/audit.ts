@@ -5,6 +5,16 @@
 
 export type AuditLogSeverity = 'info' | 'warning' | 'security_alert';
 
+export type SecurityEventTypeCode =
+  | 'AUTH_FAILURE'
+  | 'BRUTE_FORCE_LOCKOUT'
+  | 'RBAC_DENIED'
+  | 'ADMIN_ELEVATION'
+  | 'ROLE_CHANGED'
+  | 'DATA_EXPORT_COMPLETED'
+  | 'DATA_EXPORT_DENIED'
+  | 'GENERAL';
+
 /**
  * Raw database row shape for public.security_audit_logs
  */
@@ -14,9 +24,13 @@ export interface DbSecurityAuditLog {
   user_id: string | null;
   user_email: string;
   action: string;
+  event_type?: SecurityEventTypeCode | string | null;
+  target_resource?: string | null;
   severity: AuditLogSeverity;
   terminal_ip: string | null;
   metadata: Record<string, unknown>;
+  prev_hash?: string | null;
+  entry_hash?: string | null;
   created_at: string;
 }
 
@@ -29,14 +43,19 @@ export interface SecurityAuditLog {
   userId?: string | null;
   userEmail: string;
   action: string;
+  eventType?: SecurityEventTypeCode;
+  targetResource?: string | null;
   severity: AuditLogSeverity;
   terminalIp?: string | null;
   metadata: Record<string, unknown>;
+  entryHash?: string | null;
   createdAt: string;
 }
 
 export interface GetAuditLogsOptions {
   severity?: AuditLogSeverity | 'all';
+  eventType?: SecurityEventTypeCode | 'all';
+  anomaliesOnly?: boolean;
   searchQuery?: string;
   startDate?: string;
   endDate?: string;
@@ -50,6 +69,8 @@ export interface ExportAuditLogsOptions extends GetAuditLogsOptions {
 
 export interface LogSecurityEventParams {
   action: string;
+  eventType?: SecurityEventTypeCode;
+  targetResource?: string | null;
   severity: AuditLogSeverity;
   terminalIp?: string | null;
   metadata?: Record<string, unknown>;
@@ -60,6 +81,7 @@ export interface AuditActionResult<T> {
   success: boolean;
   data?: T;
   error?: string;
+  statusCode?: number;
   totalCount?: number;
 }
 
@@ -86,9 +108,12 @@ export function mapDbSecurityAuditLog(row: DbSecurityAuditLog): SecurityAuditLog
     userId: row.user_id,
     userEmail: resolvedEmail,
     action: row.action,
+    eventType: (row.event_type as SecurityEventTypeCode | undefined) ?? undefined,
+    targetResource: row.target_resource ?? null,
     severity: row.severity,
     terminalIp: row.terminal_ip,
     metadata: meta,
+    entryHash: row.entry_hash ?? null,
     createdAt: row.created_at,
   };
 }

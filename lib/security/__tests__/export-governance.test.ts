@@ -33,6 +33,7 @@ describe('SIAA-144 [SEC-08] Data Export Governance, Anti-Exfiltration Quotas & A
       assert.equal(result.csvContent, '');
       assert.equal(result.rowCount, 0);
 
+      __setTestCookie('swift-session-role', 'admin');
       const logs = await getSecurityAuditLogsAction({ severity: 'security_alert' });
       const denied = logs.data?.find(
         (l) => l.action === 'DATA_EXPORT_DENIED' && l.metadata?.reason === 'UNAUTHENTICATED'
@@ -53,6 +54,8 @@ describe('SIAA-144 [SEC-08] Data Export Governance, Anti-Exfiltration Quotas & A
         assert.equal(result.csvContent, '');
         assert.equal(result.rowCount, 0);
 
+        __clearTestCookies();
+        __setTestCookie('swift-session-role', 'admin');
         const logs = await getSecurityAuditLogsAction({ severity: 'security_alert' });
         const denied = logs.data?.find(
           (l) =>
