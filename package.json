@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --import=./scripts/register-server-only-test-hook.mjs --env-file=.env.test --experimental-strip-types --test --test-concurrency=1 \"lib/**/__tests__/*.test.ts\"",
+    "test:security": "node --import=./scripts/register-server-only-test-hook.mjs --env-file=.env.test --experimental-strip-types --test --test-concurrency=1 \"lib/security/__tests__/*.test.ts\"",
     "postinstall": "prisma generate",
     "prepare": "husky"
   },

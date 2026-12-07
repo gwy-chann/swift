@@ -1,0 +1,49 @@
+title = "SWIFT Security Secret Scanning Configuration (SIAA-146)"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "swift-supabase-service-role-key"
+description = "Hardcoded Supabase service role key assignment"
+regex = '''(?i)SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*['"]?(eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{20,})['"]?'''
+keywords = ["SUPABASE_SERVICE_ROLE_KEY", "sb_secret_"]
+
+[[rules]]
+id = "swift-jwt-secret-assignment"
+description = "Hardcoded SWIFT or Supabase JWT secret assignment"
+regex = '''(?i)(?:SUPABASE_)?JWT_SECRET\s*[:=]\s*['"]?([A-Za-z0-9+/=_-]{24,})['"]?'''
+keywords = ["JWT_SECRET"]
+
+[[rules]]
+id = "swift-gemini-api-key"
+description = "Hardcoded Google Gemini API key"
+regex = '''AIza[0-9A-Za-z\-_]{35}'''
+keywords = ["AIza", "GEMINI_API_KEY"]
+
+[[rules]]
+id = "swift-scanner-token-secret"
+description = "Hardcoded POS scanner HMAC signing secret"
+regex = '''(?i)SCANNER_TOKEN_SECRET\s*[:=]\s*['"]?([A-Za-z0-9+/=_-]{24,})['"]?'''
+keywords = ["SCANNER_TOKEN_SECRET"]
+
+[[rules]]
+id = "swift-postgres-credentials-uri"
+description = "PostgreSQL connection URI containing embedded non-placeholder password"
+regex = '''(?i)postgres(?:ql)?://[^:\s/]+:[^@\s$]{8,}@[^/\s]+'''
+keywords = ["postgres://", "postgresql://"]
+
+[allowlist]
+description = "Allowlist strictly scoped to example templates, lockfiles, and synthetic unit test fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''^\.env\.test$''',
+  '''^package-lock\.json$''',
+  '''^graphify-out/''',
+  '''^specs/''',
+  '''^lib/.*/__tests__/.*\.test\.ts$''',
+  '''^swift-backend/src/test/''',
+]
+regexes = [
+  '''(?i)(?:replace-me|your-[a-z0-9-]+-here|example|placeholder|changeme|dummy|test-[a-z0-9-]+)''',
+]
