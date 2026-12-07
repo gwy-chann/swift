@@ -14,6 +14,7 @@ import {
   GetAuditLogsFilterSchema,
 } from '../contracts/audit.ts';
 import { mapDbSecurityAuditLog } from '../types/audit.ts';
+import { sanitizeCsvTextCell } from '../security/csv-sanitizer.ts';
 
 const BASELINE_SEED_AUDIT_LOGS: SecurityAuditLog[] = [
   {
@@ -283,36 +284,65 @@ export async function logSecurityEventAction(
 }
 
 function escapeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let str: string;
-  if (typeof value === 'object') {
-    str = JSON.stringify(value);
-  } else if (typeof value === 'string') {
-    str = value;
-  } else {
-    str = String(value as number | boolean | bigint);
-  }
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return sanitizeCsvTextCell(value);
 }
 
 /**
- * Generates an RFC 4180 compliant CSV string or formatted JSON string of filtered security audit logs.
+ * Generates a governed, formula-safe RFC 4180 CSV string or formatted JSON string
+ * of filtered security audit logs. Enforces ADMIN-only auth, date-range caps,
+ * row ceiling, hourly rate quota, and forensic audit logging (SIAA-144 / [SEC-08]).
  */
 export async function exportSecurityAuditLogsAction(
   options?: ExportAuditLogsOptions
 ): Promise<string> {
+  const format = options?.format === 'json' ? 'json' : 'csv';
+  const exportType = format === 'json' ? 'security_audit_json' : 'security_audit_csv';
+
+  const { authorizeAdminExport, recordAdminExportCompleted } = await import(
+    '../security/export-governance.ts'
+  );
+
+  const authz = await authorizeAdminExport({
+    exportType,
+    startDate: options?.startDate,
+    endDate: options?.endDate,
+    filters: {
+      format,
+      ...(options?.severity ? { severity: options.severity } : {}),
+      ...(options?.searchQuery ? { search: options.searchQuery } : {}),
+    },
+  });
+
+  if (!authz.allowed) {
+    throw new Error(`[HTTP ${authz.statusCode}] ${authz.error}`);
+  }
+
+  const effectiveLimit = Math.min(500, authz.config.maxRows);
   const result = await getSecurityAuditLogsAction({
     ...options,
-    limit: 500,
+    limit: effectiveLimit,
     offset: 0,
   });
 
-  const logs = result.success && result.data ? result.data : [];
+  const logs = (result.success && result.data ? result.data : []).slice(0, authz.config.maxRows);
+  const truncated = (result.totalCount ?? logs.length) > logs.length;
 
-  if (options?.format === 'json') {
+  await recordAdminExportCompleted(authz.actor, {
+    exportType,
+    format,
+    dateRange: {
+      start_date: options?.startDate ?? null,
+      end_date: options?.endDate ?? null,
+    },
+    filters: {
+      severity: options?.severity ?? 'all',
+      search: options?.searchQuery ?? null,
+    },
+    rowCount: logs.length,
+    truncated,
+  });
+
+  if (format === 'json') {
     return JSON.stringify(logs, null, 2);
   }
 

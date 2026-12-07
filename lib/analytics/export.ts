@@ -8,10 +8,11 @@ import {
   generateAccountingCsvString,
   computePeriodDateRange,
 } from './export-utils.ts';
+import { sanitizeActionError } from '../security/api-guard.ts';
 import {
-  requireActionSession,
-  sanitizeActionError,
-} from '../security/api-guard.ts';
+  authorizeAdminExport,
+  recordAdminExportCompleted,
+} from '../security/export-governance.ts';
 
 export type { AnalyticsPeriod };
 
@@ -32,14 +33,18 @@ export interface AccountingCsvExportResult {
   filename: string;
   csvContent: string;
   rowCount: number;
+  truncated?: boolean;
   period: AnalyticsPeriod;
   generatedAt: string;
+  statusCode?: 200 | 400 | 401 | 403 | 429 | 500;
+  retryAfterSeconds?: number;
   error?: string;
 }
 
 /**
- * Server Action: Exports categorized P&L statements into a sanitized CSV string.
- * Standardized filename: swift_revenue_report_YYYY-MM-DD.csv
+ * Server Action: Exports categorized P&L statements into a formula-sanitized, bounded CSV string.
+ * Enforces ADMIN-only session re-verification, Zod parameter validation, date-range caps,
+ * row ceiling, hourly rate quota, and mandatory forensic audit logging (SIAA-142, SIAA-144 / [SEC-08]).
  */
 export async function exportAccountingCsvAction(
   params: AccountingCsvExportParams = {}
@@ -48,32 +53,48 @@ export async function exportAccountingCsvAction(
   const dateStr = now.toISOString().slice(0, 10);
   const filename = `swift_revenue_report_${dateStr}.csv`;
 
-  const auth = await requireActionSession({ allowedRoles: ['admin'] });
-  if (!auth.authorized) {
-    return {
-      success: false,
-      filename,
-      csvContent: '',
-      rowCount: 0,
-      period: params.period || 'daily',
-      generatedAt: now.toISOString(),
-      error: auth.error,
-    };
-  }
-
   const parsedParams = accountingCsvExportParamsSchema.safeParse(params);
   const period: AnalyticsPeriod =
     parsedParams.success && parsedParams.data.period ? parsedParams.data.period : 'daily';
+  const startDate = parsedParams.success ? parsedParams.data.startDate : params.startDate;
+  const endDate = parsedParams.success ? parsedParams.data.endDate : params.endDate;
+
+  const authz = await authorizeAdminExport({
+    exportType: 'accounting_csv',
+    startDate,
+    endDate,
+    filters: {
+      period,
+      ...(startDate ? { start_date: startDate } : {}),
+      ...(endDate ? { end_date: endDate } : {}),
+    },
+  });
+
+  if (!authz.allowed) {
+    return {
+      success: false,
+      filename: '',
+      csvContent: '',
+      rowCount: 0,
+      period,
+      generatedAt: now.toISOString(),
+      statusCode: authz.statusCode,
+      retryAfterSeconds: authz.retryAfterSeconds,
+      error: authz.error,
+    };
+  }
 
   try {
     let pnlData: CategoryPnlData | null = null;
+    const { start, end } = computePeriodDateRange(period);
+    const effectiveStart = startDate ? new Date(startDate) : start;
+    const effectiveEnd = endDate ? new Date(endDate) : end;
 
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       try {
         const { createClient } = await import('../supabase/server.ts');
         const supabase = await createClient();
-        const { start, end } = computePeriodDateRange(period);
-        pnlData = await fetchCategoryPnl(supabase, start, end);
+        pnlData = await fetchCategoryPnl(supabase, effectiveStart, effectiveEnd);
       } catch (clientErr) {
         console.warn('[Analytics Export] Supabase client unavailable, using fallback:', clientErr);
       }
@@ -88,16 +109,34 @@ export async function exportAccountingCsvAction(
       pnlData = getMockPnlByPeriod(period);
     }
 
-    const csvContent = generateAccountingCsvString(pnlData);
-    const rowCount = pnlData.categories.length;
+    const totalCategories = pnlData.categories.length;
+    const maxRows = authz.config.maxRows;
+    const truncated = totalCategories > maxRows;
+    const boundedRowCount = Math.min(totalCategories, maxRows);
+    const csvContent = generateAccountingCsvString(pnlData, maxRows);
+
+    await recordAdminExportCompleted(authz.actor, {
+      exportType: 'accounting_csv',
+      format: 'csv',
+      dateRange: {
+        period,
+        start_date: effectiveStart.toISOString().slice(0, 10),
+        end_date: effectiveEnd.toISOString().slice(0, 10),
+      },
+      filters: { period },
+      rowCount: boundedRowCount,
+      truncated,
+    });
 
     return {
       success: true,
       filename,
       csvContent,
-      rowCount,
+      rowCount: boundedRowCount,
+      truncated,
       period,
       generatedAt: now.toISOString(),
+      statusCode: 200,
     };
   } catch (error) {
     const sanitized = sanitizeActionError(error, {
@@ -105,16 +144,15 @@ export async function exportAccountingCsvAction(
       code: 'ANALYTICS_CSV_EXPORT_FAILED',
       userMessage: 'Failed to export accounting CSV.',
     });
-    const fallback = getMockPnlByPeriod(period);
-    const csvContent = generateAccountingCsvString(fallback);
 
     return {
-      success: true,
-      filename,
-      csvContent,
-      rowCount: fallback.categories.length,
+      success: false,
+      filename: '',
+      csvContent: '',
+      rowCount: 0,
       period,
       generatedAt: now.toISOString(),
+      statusCode: 500,
       error: sanitized.error,
     };
   }

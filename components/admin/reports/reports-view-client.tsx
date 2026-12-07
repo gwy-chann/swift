@@ -9,7 +9,7 @@ import {
   type AnalyticsPeriod,
 } from '@/lib/admin/pnl-actions';
 import { getInvoiceCountForPeriod } from '@/lib/admin/pnl-cogs-utils';
-import { generateAccountingCsvString } from '@/lib/analytics/export-utils';
+import { exportAccountingCsvAction } from '@/lib/analytics/export';
 import type { CategoryPnlData } from '@/lib/types/analytics';
 
 export type PeriodOption = AnalyticsPeriod;
@@ -31,6 +31,8 @@ export function ReportsViewClient({
     initialInvoiceCount ?? getInvoiceCountForPeriod(initialPeriod)
   );
   const [isPending, startTransition] = useTransition();
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const handlePeriodChange = (newPeriod: PeriodOption) => {
     if (newPeriod === period) return;
@@ -44,20 +46,29 @@ export function ReportsViewClient({
     });
   };
 
-  const handleExportCsv = () => {
-    const csvContent = generateAccountingCsvString(data);
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const filename = `swift_revenue_report_${dateStr}.csv`;
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const result = await exportAccountingCsvAction({ period });
+      if (result.success && result.csvContent) {
+        const blob = new Blob([result.csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', result.filename);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } else {
+        setExportError(result.error || 'Export denied. Administrator privileges and quota required.');
+      }
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Failed to export CSV.');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handlePrint = () => {
@@ -126,10 +137,11 @@ export function ReportsViewClient({
               type="button"
               data-testid="btn-export-csv"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-bg-card border border-border text-text-primary hover:bg-bg-hover hover:border-primary/40 transition-colors shadow-xs cursor-pointer"
+              disabled={isExporting}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-bg-card border border-border text-text-primary hover:bg-bg-hover hover:border-primary/40 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5 text-text-secondary" />
-              <span>Export CSV</span>
+              <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
             </button>
 
             <button
@@ -143,6 +155,16 @@ export function ReportsViewClient({
             </button>
           </div>
         </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="px-4 py-3 rounded-lg bg-danger-light text-danger border border-danger/30 text-xs font-semibold print:hidden"
+        >
+          {exportError}
+        </div>
+      )}
 
       {/* Print-Only Header */}
       <div className="hidden print:block mb-6 border-b border-neutral-300 pb-4">

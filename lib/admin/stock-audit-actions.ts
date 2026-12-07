@@ -13,6 +13,10 @@ import {
   filterStockAdjustmentLogs,
 } from './stock-audit-utils.ts';
 import { MOCK_STOCK_ADJUSTMENT_LOGS } from './mock-data/stock-adjustments.ts';
+import {
+  authorizeAdminExport,
+  recordAdminExportCompleted,
+} from '../security/export-governance.ts';
 
 let memoryStockAdjustmentLogs: StockAdjustmentLogEntry[] = [];
 let forceMemoryStore = false;
@@ -207,7 +211,7 @@ export async function getStockAdjustmentLogsAction(
 }
 
 /**
- * Server Action: Exports matching stock adjustment audit logs into an RFC 4180-compliant CSV string.
+ * Server Action: Exports matching stock adjustment audit logs into a governed, formula-safe CSV string (SIAA-144).
  */
 export async function exportStockAdjustmentLogsAction(
   rawFilters?: StockAuditFilterOptions
@@ -220,10 +224,29 @@ export async function exportStockAdjustmentLogsAction(
     };
   }
 
+  const authz = await authorizeAdminExport({
+    exportType: 'stock_audit_csv',
+    startDate: parsed.data.startDate,
+    endDate: parsed.data.endDate,
+    filters: {
+      ...(parsed.data.sku ? { sku: parsed.data.sku } : {}),
+      ...(parsed.data.adjustmentType ? { adjustment_type: parsed.data.adjustmentType } : {}),
+      ...(parsed.data.search ? { search: parsed.data.search } : {}),
+    },
+  });
+
+  if (!authz.allowed) {
+    return {
+      success: false,
+      error: authz.error,
+    };
+  }
+
+  const effectiveLimit = Math.min(parsed.data.limit ?? 1000, authz.config.maxRows);
   const exportFilters = {
     ...parsed.data,
     offset: 0,
-    limit: 1000,
+    limit: effectiveLimit,
   };
 
   const response = await getStockAdjustmentLogsAction(exportFilters);
@@ -234,17 +257,34 @@ export async function exportStockAdjustmentLogsAction(
     };
   }
 
-  const csvContent = generateAuditCsv(response.logs);
+  const boundedLogs = response.logs.slice(0, authz.config.maxRows);
+  const truncated = response.total > boundedLogs.length;
+  const csvContent = generateAuditCsv(boundedLogs);
   const timestamp = new Date()
     .toISOString()
     .replace(/[:.]/g, '-')
     .slice(0, 19);
   const filename = `stock-adjustment-audit-${timestamp}.csv`;
 
+  await recordAdminExportCompleted(authz.actor, {
+    exportType: 'stock_audit_csv',
+    format: 'csv',
+    dateRange: {
+      start_date: parsed.data.startDate ?? null,
+      end_date: parsed.data.endDate ?? null,
+    },
+    filters: {
+      sku: parsed.data.sku ?? null,
+      adjustment_type: parsed.data.adjustmentType ?? null,
+    },
+    rowCount: boundedLogs.length,
+    truncated,
+  });
+
   return {
     success: true,
     csvContent,
     filename,
-    recordCount: response.logs.length,
+    recordCount: boundedLogs.length,
   };
 }

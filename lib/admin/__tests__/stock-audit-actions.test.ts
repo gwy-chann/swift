@@ -1,4 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getStockAdjustmentLogsAction,
@@ -6,11 +6,20 @@ import {
   resetMemoryStockAdjustmentLogs,
   setForceMemoryStockLogs,
 } from '../stock-audit-actions.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
+import { resetExportQuotaState } from '../../security/export-governance.ts';
 
 describe('Supabase Stock Adjustment Audit Trail Ledger & Shrinkage Analytics (SIAA-65)', () => {
   beforeEach(async () => {
+    __clearTestCookies();
+    await resetExportQuotaState();
+    __setTestCookie('swift-session-role', 'admin');
     await resetMemoryStockAdjustmentLogs();
     await setForceMemoryStockLogs(true);
+  });
+
+  afterEach(() => {
+    __clearTestCookies();
   });
 
   describe('Scenario 1: Stock Adjustment Log Querying & Filtering', () => {

@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sanitizeCsvCell,
@@ -9,6 +9,8 @@ import {
   exportAccountingCsvAction,
 } from '../export.ts';
 import type { CategoryPnlData } from '../../types/analytics.ts';
+import { __setTestCookie, __clearTestCookies } from '../../auth/test-cookie-jar.ts';
+import { resetExportQuotaState } from '../../security/export-governance.ts';
 
 describe('Accounting CSV Export Dispatcher & Period Math (SIAA-37)', () => {
   describe('RFC 4180 Cell Sanitization', () => {
@@ -153,6 +155,16 @@ describe('Accounting CSV Export Dispatcher & Period Math (SIAA-37)', () => {
   });
 
   describe('Server Action exportAccountingCsvAction', () => {
+    beforeEach(async () => {
+      __clearTestCookies();
+      await resetExportQuotaState();
+      __setTestCookie('swift-session-role', 'admin');
+    });
+
+    afterEach(() => {
+      __clearTestCookies();
+    });
+
     it('returns successful export payload with standardized filename and row count', async () => {
       const result = await exportAccountingCsvAction({ period: 'daily' });
       assert.equal(result.success, true);
