@@ -6,9 +6,9 @@ spring:
       enabled: true
 
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/postgres?sslmode=prefer}
-    username: ${DATABASE_USER:postgres}
-    password: ${DATABASE_PASSWORD:postgres}
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USER:}
+    password: ${DATABASE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: SwiftHikariCP
@@ -53,8 +53,8 @@ management:
 
 swift:
   auth:
-    supabase-url: ${NEXT_PUBLIC_SUPABASE_URL:http://localhost:54321}
-    jwks-url: ${SUPABASE_JWKS_URL:${NEXT_PUBLIC_SUPABASE_URL:http://localhost:54321}/auth/v1/.well-known/jwks.json}
-    admin-elevation-password: ${ADMIN_ELEVATION_PASSWORD:admin123}
-    admin-elevation-pin: ${ADMIN_ELEVATION_PIN:8888}
+    supabase-url: ${NEXT_PUBLIC_SUPABASE_URL:}
+    jwks-url: ${SUPABASE_JWKS_URL:${NEXT_PUBLIC_SUPABASE_URL:}/auth/v1/.well-known/jwks.json}
+    admin-elevation-password: ${ADMIN_ELEVATION_PASSWORD:}
+    admin-elevation-pin: ${ADMIN_ELEVATION_PIN:}
 

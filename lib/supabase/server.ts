@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, sonarjs/cognitive-complexity, sonarjs/no-nested-conditional */
+import 'server-only';
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { assertProductionServiceRoleKey } from '../security/secret-guard.ts'
 
 function isTestRunner(): boolean {
   return (
@@ -376,7 +378,10 @@ export async function createClient() {
 
 export function createAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'mock-service-key'
+  const isProdRuntime = process.env.NODE_ENV === 'production' && !isTestRunner()
+  const key = isProdRuntime
+    ? assertProductionServiceRoleKey()
+    : (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'mock-service-key')
   const customFetch = isTestRunner() && process.env.SWIFT_ALLOW_LIVE_DB_TESTS !== 'true'
     ? createTestFetch()
     : undefined

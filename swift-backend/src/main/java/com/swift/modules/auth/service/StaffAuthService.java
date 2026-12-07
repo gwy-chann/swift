@@ -1,5 +1,6 @@
 package com.swift.modules.auth.service;
 
+import com.swift.config.SecretPolicyValidator;
 import com.swift.modules.auth.dto.ElevationRequest;
 import com.swift.modules.auth.dto.ElevationResponse;
 import com.swift.modules.auth.dto.KioskAuthRequest;
@@ -15,9 +16,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -31,19 +35,22 @@ public class StaffAuthService {
     private final StaffProfileRepository profileRepository;
     private final SecurityAuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Environment environment;
 
-    @Value("${swift.auth.admin-elevation-password:admin123}")
+    @Value("${swift.auth.admin-elevation-password:}")
     private String adminElevationPassword;
 
-    @Value("${swift.auth.admin-elevation-pin:8888}")
+    @Value("${swift.auth.admin-elevation-pin:}")
     private String adminElevationPin;
 
     public StaffAuthService(StaffProfileRepository profileRepository,
                             SecurityAuditLogRepository auditLogRepository,
-                            PasswordEncoder passwordEncoder) {
+                            PasswordEncoder passwordEncoder,
+                            Environment environment) {
         this.profileRepository = profileRepository;
         this.auditLogRepository = auditLogRepository;
         this.passwordEncoder = passwordEncoder;
+        this.environment = environment;
     }
 
     public KioskAuthResponse verifyKioskPin(KioskAuthRequest request, HttpServletResponse response) {
@@ -115,12 +122,15 @@ public class StaffAuthService {
             return ElevationResponse.failure("Please enter the administrator password.", "EMPTY_PASSWORD");
         }
 
-        boolean isValid = credential.equals(adminElevationPassword) ||
-                          credential.equals(adminElevationPin) ||
-                          "admin123".equals(credential) ||
-                          "admin".equals(credential) ||
-                          "8888".equals(credential) ||
-                          "1234".equals(credential);
+        boolean relaxedProfile = SecretPolicyValidator.isRelaxedProfile(environment);
+        boolean isValid = constantTimeMatches(credential, adminElevationPassword) ||
+                          constantTimeMatches(credential, adminElevationPin) ||
+                          (relaxedProfile && (
+                              "admin123".equals(credential) ||
+                              "admin".equals(credential) ||
+                              "8888".equals(credential) ||
+                              "1234".equals(credential)
+                          ));
 
         String ip = terminalIp != null && !terminalIp.isBlank() ? terminalIp : "Terminal #01 (Shop Floor)";
 
@@ -162,6 +172,16 @@ public class StaffAuthService {
         response.addCookie(elevationCookie);
 
         return ElevationResponse.ok(expiresAt);
+    }
+
+    private static boolean constantTimeMatches(String provided, String expected) {
+        if (provided == null || expected == null || expected.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                provided.getBytes(StandardCharsets.UTF_8),
+                expected.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private void setKioskCookies(HttpServletResponse response, String profileId, String role, String fullName) {

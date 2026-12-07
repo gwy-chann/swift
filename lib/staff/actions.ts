@@ -20,7 +20,13 @@ import {
   computeWholesaleMarkupPercent,
   computeScPwdPrice,
 } from './margin-math.ts';
-import { DEFAULT_DEMO_PINS, normalizeProfileId, CANONICAL_DB_PROFILE_IDS } from './constants.ts';
+import {
+  DEFAULT_DEMO_PINS,
+  DEV_DEFAULT_STAFF_PIN,
+  DEV_DEMO_ELEVATION_ALIASES,
+  normalizeProfileId,
+  CANONICAL_DB_PROFILE_IDS,
+} from './constants.ts';
 import { validateTerminalTokenAction } from '../terminal/actions.ts';
 import { hashPin, isBcryptPinHash, verifyPin } from '../auth/pin-hash.ts';
 
@@ -164,6 +170,36 @@ function formatAvatarInitials(fullName?: string): string {
  * Validates a 4-digit PIN for terminal kiosk authentication against public.profiles
  * (or authoritative MOCK_STAFF_PROFILES / DEFAULT_DEMO_PINS in offline mode).
  */
+async function resolveAndVerifyStoredPin(
+  supabase: ReturnType<typeof import('../supabase/server.ts').createAdminClient>,
+  profileId: string,
+  rowId: string,
+  pinHash: string | null | undefined,
+  trimmedPin: string
+): Promise<boolean> {
+  const isProd = process.env.NODE_ENV === 'production';
+  const storedPin = isProd
+    ? pinHash
+    : (pinHash || DEFAULT_DEMO_PINS[profileId] || DEV_DEFAULT_STAFF_PIN);
+  if (!storedPin) {
+    return false;
+  }
+
+  if (!isBcryptPinHash(storedPin)) {
+    return verifyPin(trimmedPin, storedPin);
+  }
+
+  const { data: rpcMatched, error: rpcError } = await supabase.rpc('verify_profile_pin_hash', {
+    p_profile_id: rowId,
+    p_pin: trimmedPin,
+  });
+  if (!rpcError && rpcMatched === true) {
+    await supabase.from('profiles').update({ pin_hash: hashPin(trimmedPin) }).eq('id', rowId);
+    return true;
+  }
+  return false;
+}
+
 async function verifyStaffPinFromSupabase(
   profileId: string,
   trimmedPin: string
@@ -183,56 +219,49 @@ async function verifyStaffPinFromSupabase(
       .eq('id', targetId)
       .maybeSingle();
 
-    if (!error && data) {
-      if (data.status === 'Inactive' || data.status === 'Suspended') {
-        return {
-          success: false,
-          code: 'ACCOUNT_INACTIVE',
-          error: 'Account is inactive. Please contact your workshop administrator.',
-        };
-      }
+    if (error || !data) {
+      return null;
+    }
 
-      const storedPin = data.pin_hash || DEFAULT_DEMO_PINS[profileId] || '1234';
-      let isPinValid = false;
-      if (isBcryptPinHash(storedPin)) {
-        const { data: rpcMatched, error: rpcError } = await supabase.rpc('verify_profile_pin_hash', {
-          p_profile_id: data.id,
-          p_pin: trimmedPin,
-        });
-        if (!rpcError && rpcMatched === true) {
-          isPinValid = true;
-          await supabase
-            .from('profiles')
-            .update({ pin_hash: hashPin(trimmedPin) })
-            .eq('id', data.id);
-        }
-      } else {
-        isPinValid = verifyPin(trimmedPin, storedPin);
-      }
+    if (data.status === 'Inactive' || data.status === 'Suspended') {
+      return {
+        success: false,
+        code: 'ACCOUNT_INACTIVE',
+        error: 'Account is inactive. Please contact your workshop administrator.',
+      };
+    }
 
-      if (isPinValid) {
-        const mockProfile = MOCK_STAFF_PROFILES.find((m) => m.id === profileId);
-        const resolvedRole = (data.role || mockProfile?.role || 'cashier').toLowerCase();
-        const resolvedName = data.full_name || mockProfile?.name || 'Staff Member';
+    const isPinValid = await resolveAndVerifyStoredPin(
+      supabase,
+      profileId,
+      data.id,
+      data.pin_hash,
+      trimmedPin
+    );
 
-        return {
-          success: true,
-          profile: {
-            id: profileId,
-            name: resolvedName,
-            email: data.email || mockProfile?.email || '',
-            role: resolvedRole as DbUserRole,
-            roleDisplay: formatRoleDisplay(resolvedRole),
-            avatarInitials: formatAvatarInitials(resolvedName),
-          },
-        };
-      }
+    if (!isPinValid) {
       return {
         success: false,
         code: 'INVALID_PIN',
         error: 'Invalid employee PIN. Please try again.',
       };
     }
+
+    const mockProfile = MOCK_STAFF_PROFILES.find((m) => m.id === profileId);
+    const resolvedRole = (data.role || mockProfile?.role || 'cashier').toLowerCase();
+    const resolvedName = data.full_name || mockProfile?.name || 'Staff Member';
+
+    return {
+      success: true,
+      profile: {
+        id: profileId,
+        name: resolvedName,
+        email: data.email || mockProfile?.email || '',
+        role: resolvedRole as DbUserRole,
+        roleDisplay: formatRoleDisplay(resolvedRole),
+        avatarInitials: formatAvatarInitials(resolvedName),
+      },
+    };
   } catch (err) {
     console.warn('[verifyStaffPinAction] Supabase error, using fallback:', err);
   }
@@ -265,7 +294,7 @@ async function verifyStaffPinOfflineFallback(
         role: found.role,
         roleDisplay: found.roleDisplay,
         status: found.status,
-        pinCode: '1234',
+        pinCode: DEV_DEFAULT_STAFF_PIN,
         createdAt: found.createdAt,
         updatedAt: found.updatedAt,
       };
@@ -290,7 +319,8 @@ async function verifyStaffPinOfflineFallback(
     };
   }
 
-  const expectedPin = demoAccount?.pin || DEFAULT_DEMO_PINS[profileId] || effectiveProfile?.pinCode || '1234';
+  const expectedPin =
+    demoAccount?.pin || DEFAULT_DEMO_PINS[profileId] || effectiveProfile?.pinCode || DEV_DEFAULT_STAFF_PIN;
   if (!verifyPin(trimmedPin, expectedPin)) {
     return {
       success: false,
@@ -341,6 +371,14 @@ export async function verifyStaffPinAction(
   const supabaseResult = await verifyStaffPinFromSupabase(profileId, trimmedPin);
   if (supabaseResult) {
     return supabaseResult;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    return {
+      success: false,
+      code: 'INVALID_PIN',
+      error: 'Authentication service unavailable. Please contact your workshop administrator.',
+    };
   }
 
   return await verifyStaffPinOfflineFallback(profileId, trimmedPin);
@@ -1077,6 +1115,47 @@ export async function lookupProductPriceAction(
  * Validates master password/PIN against admin credentials, sets an encrypted HTTP-only session cookie
  * ('swift_admin_elevated'), and writes an immutable forensic audit record to audit logs.
  */
+async function isElevationCredentialValid(cleanCredential: string): Promise<boolean> {
+  const configuredPassword = process.env.ADMIN_ELEVATION_PASSWORD?.trim();
+  const configuredPin = process.env.ADMIN_ELEVATION_PIN?.trim();
+  const { validateSecretValue, timingSafeSecretEqual } = await import(
+    '../security/secret-guard.ts'
+  );
+
+  if (process.env.NODE_ENV === 'production') {
+    const passwordViolations = validateSecretValue('ADMIN_ELEVATION_PASSWORD', configuredPassword, {
+      minLength: 12,
+      requireCharClasses: 2,
+      checkBannedDefaults: true,
+    });
+    const pinViolations = validateSecretValue('ADMIN_ELEVATION_PIN', configuredPin, {
+      minLength: 6,
+      requireDistinctChars: 2,
+      checkBannedDefaults: true,
+    });
+
+    const validPassword =
+      passwordViolations.length === 0 &&
+      timingSafeSecretEqual(cleanCredential, configuredPassword);
+    const validPin =
+      pinViolations.length === 0 &&
+      timingSafeSecretEqual(cleanCredential, configuredPin);
+    return validPassword || validPin;
+  }
+
+  if (
+    timingSafeSecretEqual(cleanCredential, configuredPassword) ||
+    timingSafeSecretEqual(cleanCredential, configuredPin)
+  ) {
+    return true;
+  }
+
+  // Non-production dev/test mode: allows local demo elevation aliases
+  return DEV_DEMO_ELEVATION_ALIASES.some((alias) =>
+    timingSafeSecretEqual(cleanCredential, alias)
+  );
+}
+
 export async function verifyAdminElevationAction(
   pinOrPassword?: string
 ): Promise<AdminElevationResult> {
@@ -1089,19 +1168,7 @@ export async function verifyAdminElevationAction(
     };
   }
 
-  const validMaster =
-    process.env.ADMIN_ELEVATION_PASSWORD ||
-    process.env.ADMIN_ELEVATION_PIN ||
-    '8888';
-
-  // Master credential validation: allows configured master secret, canonical demo password 'admin123',
-  // or demo development aliases ('admin', '8888', '1234')
-  const isValid =
-    cleanCredential === validMaster ||
-    cleanCredential === 'admin123' ||
-    cleanCredential === 'admin' ||
-    cleanCredential === '8888' ||
-    cleanCredential === '1234';
+  const isValid = await isElevationCredentialValid(cleanCredential);
 
   if (!isValid) {
     // Record failed attempt to forensic security audit log (security_alert)

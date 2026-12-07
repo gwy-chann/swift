@@ -1,0 +1,16 @@
+# ==============================================================================
+# Local-Development-Only Defaults (SPRING_PROFILES_ACTIVE=local)
+# NEVER activate this profile in staging or production environments.
+# ==============================================================================
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/postgres?sslmode=prefer}
+    username: ${DATABASE_USER:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+
+swift:
+  auth:
+    supabase-url: ${NEXT_PUBLIC_SUPABASE_URL:http://localhost:54321}
+    jwks-url: ${SUPABASE_JWKS_URL:${NEXT_PUBLIC_SUPABASE_URL:http://localhost:54321}/auth/v1/.well-known/jwks.json}
+    admin-elevation-password: ${ADMIN_ELEVATION_PASSWORD:admin123}
+    admin-elevation-pin: ${ADMIN_ELEVATION_PIN:8888}

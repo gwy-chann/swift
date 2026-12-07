@@ -21,7 +21,28 @@ const ENROLLED_TERMINAL_TOKENS = new Map<string, { terminalId: string; deviceNam
   ],
 ]);
 
-const MASTER_ADMIN_PIN = "8888";
+import { isBannedDefaultSecret, timingSafeSecretEqual } from "../security/secret-guard.ts";
+
+function isAuthorizedMasterPin(cleanPin: string | undefined): boolean {
+  if (!cleanPin) return false;
+  const configuredPin = process.env.ADMIN_ELEVATION_PIN?.trim();
+  const configuredPassword = process.env.ADMIN_ELEVATION_PASSWORD?.trim();
+
+  if (process.env.NODE_ENV === "production") {
+    const matchesPin =
+      configuredPin && !isBannedDefaultSecret(configuredPin)
+        ? timingSafeSecretEqual(cleanPin, configuredPin)
+        : false;
+    const matchesPassword =
+      configuredPassword && !isBannedDefaultSecret(configuredPassword)
+        ? timingSafeSecretEqual(cleanPin, configuredPassword)
+        : false;
+    return matchesPin || matchesPassword;
+  }
+
+  const devFallback = configuredPin || configuredPassword || "8888";
+  return timingSafeSecretEqual(cleanPin, devFallback);
+}
 
 async function getCookieSafe(name: string): Promise<string | undefined> {
   try {
@@ -115,7 +136,7 @@ export async function enrollTerminalDeviceAction(
 ): Promise<TerminalEnrollmentResult> {
   const cleanPin = masterPin?.trim();
 
-  if (cleanPin !== MASTER_ADMIN_PIN) {
+  if (!isAuthorizedMasterPin(cleanPin)) {
     return {
       success: false,
       code: "INVALID_PIN",
@@ -150,7 +171,7 @@ export async function resetTerminalDeviceAction(
 ): Promise<TerminalResetResult> {
   const cleanPin = masterPin?.trim();
 
-  if (cleanPin !== MASTER_ADMIN_PIN) {
+  if (!isAuthorizedMasterPin(cleanPin)) {
     return {
       success: false,
       error: "Invalid Master Admin PIN. Reset requires authorization.",
