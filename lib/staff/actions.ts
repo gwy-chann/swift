@@ -1077,6 +1077,36 @@ export async function lookupProductPriceAction(
  * Validates master password/PIN against admin credentials, sets an encrypted HTTP-only session cookie
  * ('swift_admin_elevated'), and writes an immutable forensic audit record to audit logs.
  */
+async function isElevationCredentialValid(cleanCredential: string): Promise<boolean> {
+  const configuredPassword = process.env.ADMIN_ELEVATION_PASSWORD?.trim();
+  const configuredPin = process.env.ADMIN_ELEVATION_PIN?.trim();
+  const { isBannedDefaultSecret, timingSafeSecretEqual } = await import(
+    '../security/secret-guard.ts'
+  );
+
+  if (process.env.NODE_ENV === 'production') {
+    const validPassword =
+      Boolean(configuredPassword) &&
+      !isBannedDefaultSecret(configuredPassword) &&
+      timingSafeSecretEqual(cleanCredential, configuredPassword);
+    const validPin =
+      Boolean(configuredPin) &&
+      !isBannedDefaultSecret(configuredPin) &&
+      timingSafeSecretEqual(cleanCredential, configuredPin);
+    return validPassword || validPin;
+  }
+
+  const validMaster = configuredPassword || configuredPin || '8888';
+  // Non-production dev/test mode: allows configured master secret or local demo aliases
+  return (
+    timingSafeSecretEqual(cleanCredential, validMaster) ||
+    cleanCredential === 'admin123' ||
+    cleanCredential === 'admin' ||
+    cleanCredential === '8888' ||
+    cleanCredential === '1234'
+  );
+}
+
 export async function verifyAdminElevationAction(
   pinOrPassword?: string
 ): Promise<AdminElevationResult> {
@@ -1089,19 +1119,7 @@ export async function verifyAdminElevationAction(
     };
   }
 
-  const validMaster =
-    process.env.ADMIN_ELEVATION_PASSWORD ||
-    process.env.ADMIN_ELEVATION_PIN ||
-    '8888';
-
-  // Master credential validation: allows configured master secret, canonical demo password 'admin123',
-  // or demo development aliases ('admin', '8888', '1234')
-  const isValid =
-    cleanCredential === validMaster ||
-    cleanCredential === 'admin123' ||
-    cleanCredential === 'admin' ||
-    cleanCredential === '8888' ||
-    cleanCredential === '1234';
+  const isValid = await isElevationCredentialValid(cleanCredential);
 
   if (!isValid) {
     // Record failed attempt to forensic security audit log (security_alert)

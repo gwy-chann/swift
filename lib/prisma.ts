@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, sonarjs/redundant-type-aliases */
+import 'server-only';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
