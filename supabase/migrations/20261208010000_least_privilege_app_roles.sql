@@ -54,32 +54,56 @@ END
 $$;
 
 -- Enforce exact role attributes even if roles already existed prior to this migration
-ALTER ROLE swift_app
-  WITH LOGIN
-       NOSUPERUSER
-       NOCREATEDB
-       NOCREATEROLE
-       NOINHERIT
-       NOREPLICATION
-       NOBYPASSRLS;
+-- Managed Postgres providers (e.g. Supabase Cloud) run migrations as a non-SUPERUSER
+-- `postgres` role, which cannot pass `NOSUPERUSER` in `ALTER ROLE`. Guard with `rolsuper`.
+DO $$
+DECLARE
+  is_super BOOLEAN;
+BEGIN
+  SELECT rolsuper INTO is_super FROM pg_roles WHERE rolname = current_user;
 
-ALTER ROLE swift_migrator
-  WITH LOGIN
-       NOSUPERUSER
-       NOCREATEDB
-       NOCREATEROLE
-       NOINHERIT
-       NOREPLICATION
-       NOBYPASSRLS;
+  IF COALESCE(is_super, FALSE) THEN
+    ALTER ROLE swift_app
+      WITH LOGIN
+           NOSUPERUSER
+           NOCREATEDB
+           NOCREATEROLE
+           NOINHERIT
+           NOREPLICATION
+           NOBYPASSRLS;
 
-ALTER ROLE swift_backup
-  WITH NOLOGIN
-       NOSUPERUSER
-       NOCREATEDB
-       NOCREATEROLE
-       NOINHERIT
-       NOREPLICATION
-       NOBYPASSRLS;
+    ALTER ROLE swift_migrator
+      WITH LOGIN
+           NOSUPERUSER
+           NOCREATEDB
+           NOCREATEROLE
+           NOINHERIT
+           NOREPLICATION
+           NOBYPASSRLS;
+
+    ALTER ROLE swift_backup
+      WITH NOLOGIN
+           NOSUPERUSER
+           NOCREATEDB
+           NOCREATEROLE
+           NOINHERIT
+           NOREPLICATION
+           NOBYPASSRLS;
+  ELSE
+    ALTER ROLE swift_app WITH LOGIN NOCREATEDB NOCREATEROLE NOINHERIT;
+    ALTER ROLE swift_migrator WITH LOGIN NOCREATEDB NOCREATEROLE NOINHERIT;
+    ALTER ROLE swift_backup WITH NOLOGIN NOCREATEDB NOCREATEROLE NOINHERIT;
+
+    BEGIN
+      ALTER ROLE swift_app WITH NOREPLICATION NOBYPASSRLS;
+      ALTER ROLE swift_migrator WITH NOREPLICATION NOBYPASSRLS;
+      ALTER ROLE swift_backup WITH NOREPLICATION NOBYPASSRLS;
+    EXCEPTION WHEN insufficient_privilege THEN
+      NULL;
+    END;
+  END IF;
+END
+$$;
 
 -- ------------------------------------------------------------------------------
 -- 2. Revoke Dangerous Predefined PostgreSQL Roles & Schema DDL Privileges
@@ -100,9 +124,13 @@ BEGIN
   ]
   LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = dangerous_role) THEN
-      EXECUTE format('REVOKE %I FROM swift_app', dangerous_role);
-      EXECUTE format('REVOKE %I FROM swift_migrator', dangerous_role);
-      EXECUTE format('REVOKE %I FROM swift_backup', dangerous_role);
+      BEGIN
+        EXECUTE format('REVOKE %I FROM swift_app', dangerous_role);
+        EXECUTE format('REVOKE %I FROM swift_migrator', dangerous_role);
+        EXECUTE format('REVOKE %I FROM swift_backup', dangerous_role);
+      EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+      END;
     END IF;
   END LOOP;
 END

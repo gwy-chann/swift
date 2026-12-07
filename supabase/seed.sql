@@ -25,7 +25,9 @@ INSERT INTO auth.users (
     created_at,
     updated_at,
     confirmation_token,
-    recovery_token
+    recovery_token,
+    email_change,
+    email_change_token_new
 )
 VALUES
     (
@@ -34,12 +36,14 @@ VALUES
         'authenticated',
         'authenticated',
         'admin@swift.local',
-        crypt('swift123', gen_salt('bf')),
+        extensions.crypt('swift123', extensions.gen_salt('bf')),
         timezone('utc'::text, now()),
         '{"provider": "email", "providers": ["email"]}'::jsonb,
         '{"full_name": "Carlos Rodriguez", "role": "admin"}'::jsonb,
         timezone('utc'::text, now()),
         timezone('utc'::text, now()),
+        '',
+        '',
         '',
         ''
     ),
@@ -49,12 +53,14 @@ VALUES
         'authenticated',
         'authenticated',
         'cashier@swift.local',
-        crypt('swift123', gen_salt('bf')),
+        extensions.crypt('swift123', extensions.gen_salt('bf')),
         timezone('utc'::text, now()),
         '{"provider": "email", "providers": ["email"]}'::jsonb,
         '{"full_name": "Mike Morales", "role": "cashier"}'::jsonb,
         timezone('utc'::text, now()),
         timezone('utc'::text, now()),
+        '',
+        '',
         '',
         ''
     ),
@@ -64,12 +70,14 @@ VALUES
         'authenticated',
         'authenticated',
         'mechanic1@swift.local',
-        crypt('swift123', gen_salt('bf')),
+        extensions.crypt('swift123', extensions.gen_salt('bf')),
         timezone('utc'::text, now()),
         '{"provider": "email", "providers": ["email"]}'::jsonb,
         '{"full_name": "Dante Reyes", "role": "mechanic"}'::jsonb,
         timezone('utc'::text, now()),
         timezone('utc'::text, now()),
+        '',
+        '',
         '',
         ''
     ),
@@ -79,12 +87,14 @@ VALUES
         'authenticated',
         'authenticated',
         'warehouse@swift.local',
-        crypt('swift123', gen_salt('bf')),
+        extensions.crypt('swift123', extensions.gen_salt('bf')),
         timezone('utc'::text, now()),
         '{"provider": "email", "providers": ["email"]}'::jsonb,
         '{"full_name": "Rico Santos", "role": "inventory_clerk"}'::jsonb,
         timezone('utc'::text, now()),
         timezone('utc'::text, now()),
+        '',
+        '',
         '',
         ''
     )
@@ -93,6 +103,8 @@ SET encrypted_password = EXCLUDED.encrypted_password,
     email_confirmed_at = EXCLUDED.email_confirmed_at,
     raw_app_meta_data = EXCLUDED.raw_app_meta_data,
     raw_user_meta_data = EXCLUDED.raw_user_meta_data,
+    email_change = COALESCE(auth.users.email_change, ''),
+    email_change_token_new = COALESCE(auth.users.email_change_token_new, ''),
     updated_at = timezone('utc'::text, now());
 
 -- 2. Seed auth.identities to enable GoTrue email authentication lookup
@@ -518,7 +530,7 @@ VALUES
         14,
         12,
         'Physical inventory count reconciliation',
-        'c0000000-0000-0000-0000-000000000001',
+        'a0000000-0000-0000-0000-000000000001',
         'Carlos Rodriguez',
         timezone('utc'::text, now() - INTERVAL '2 days')
     ),
@@ -530,7 +542,7 @@ VALUES
         6,
         30,
         'PO-4091 Supplier Delivery Received',
-        'c0000000-0000-0000-0000-000000000002',
+        'd0000000-0000-0000-0000-000000000004',
         'Rico Santos',
         timezone('utc'::text, now() - INTERVAL '2 days' + INTERVAL '3 hours')
     ),
