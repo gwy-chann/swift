@@ -3,17 +3,17 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Sparkles,
-  X,
+  Minus,
   RotateCcw,
   RefreshCw,
-  SendHorizontal,
-  ShieldCheck,
+  Send,
   AlertCircle,
   Clock,
   Bot,
+  User,
 } from "lucide-react";
 import { ChatMarkdown } from "./chat-markdown";
-import { AiSuggestedPrompts } from "./suggested-prompts";
+import { AiFollowUpPrompts, AiSuggestedPrompts } from "./suggested-prompts";
 import { resolvePromptSubmission } from "@/lib/ai/suggested-prompts";
 import {
   AI_CHAT_LIMITS,
@@ -127,7 +127,7 @@ function AiErrorBanner({
     <div
       role="alert"
       data-testid="swift-ai-error-banner"
-      className={`flex flex-col gap-2 p-2.5 rounded-lg border text-xs ${bannerClasses}`}
+      className={`flex flex-col gap-2.5 p-3 rounded-2xl border text-[12.5px] ${bannerClasses}`}
     >
       <div className="flex items-start gap-2">
         {isRateLimitedError ? (
@@ -145,7 +145,7 @@ function AiErrorBanner({
             onClick={onRetry}
             disabled={cooldownSeconds > 0 || isLoading}
             data-testid="swift-ai-retry-button"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${buttonClasses}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${buttonClasses}`}
           >
             <RefreshCw className="w-3 h-3" aria-hidden="true" />
             <span>
@@ -172,16 +172,20 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
   const [errorState, setErrorState] = useState<ClientChatErrorState | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
-  const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const threadContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const inFlightRef = useRef(false);
 
-  // Auto-scroll to latest message, typing indicator, or error banner
+  // Auto-scroll ONLY the message thread container (never scrollIntoView, which can scroll outer panel)
   useEffect(() => {
-    if (isOpen) {
-      threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    if (!isOpen) return;
+    const container = threadContainerRef.current;
+    if (!container) return;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages, isLoading, errorState, isOpen]);
 
   // Focus composer when panel opens
@@ -379,28 +383,23 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
           aria-label="SWIFT AI Assistant"
           aria-modal="false"
           data-testid="swift-ai-chat-panel"
-          className="fixed bottom-21 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-[400px] max-h-[70vh] h-[520px] z-40 flex flex-col rounded-xl border border-border bg-bg-surface text-text-primary shadow-lg overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150"
+          className="fixed bottom-5 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-105 max-h-[82vh] h-140 z-40 flex flex-col rounded-3xl border border-border/80 bg-bg-surface text-text-primary shadow-2xl overflow-clip animate-in fade-in slide-in-from-bottom-2 duration-150"
         >
           {/* Header */}
-          <header className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-border bg-bg-card shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-light text-primary border border-primary-border shrink-0">
-                <Bot className="w-4 h-4" />
+          <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border-subtle bg-bg-surface shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-primary to-primary-hover text-text-light shadow-sm ring-2 ring-primary-light shrink-0">
+                <Bot className="w-5 h-5" />
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h2 className="text-xs font-bold text-text-primary truncate">
-                    SWIFT AI Assistant
-                  </h2>
-                  <span
-                    data-testid="swift-ai-readonly-badge"
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-info-light text-info border border-info/30 shrink-0"
-                  >
-                    <ShieldCheck className="w-3 h-3" />
-                    Read-Only
-                  </span>
-                </div>
-                <p className="text-[10px] text-text-muted truncate">{roleLabel}</p>
+                <h2 className="text-[15px] font-bold tracking-tight text-text-primary truncate leading-tight">
+                  SWIFT AI
+                </h2>
+                <p className="text-xs text-text-muted truncate mt-0.5 flex items-center gap-1.5">
+                  <span data-testid="swift-ai-readonly-badge">Read-Only</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{roleLabel}</span>
+                </p>
               </div>
             </div>
 
@@ -410,28 +409,28 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 onClick={handleNewChat}
                 title="Start a new chat"
                 aria-label="New Chat"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-bg-hover border border-transparent hover:border-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted hover:text-text-primary hover:bg-bg-muted transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>New Chat</span>
+                <RotateCcw className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                title="Close (Esc)"
+                title="Minimize (Esc)"
                 aria-label="Close AI Assistant panel"
-                className="p-1.5 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted hover:text-text-primary hover:bg-bg-muted transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
-                <X className="w-4 h-4" />
+                <Minus className="w-4 h-4" />
               </button>
             </div>
           </header>
 
           {/* Auto-Scrolling Message Thread */}
           <div
+            ref={threadContainerRef}
             aria-live="polite"
             aria-label="Conversation messages"
-            className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-bg-base/40"
+            className="swift-ai-scrollbar flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5 py-4 space-y-4 bg-bg-surface"
           >
             {messages.length === 0 ? (
               <AiSuggestedPrompts
@@ -442,25 +441,40 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
             ) : (
               messages.map((msg) => {
                 const isUser = msg.role === "user";
+                if (isUser) {
+                  return (
+                    <div
+                      key={msg.id}
+                      className="flex items-start justify-end gap-2.5"
+                    >
+                      <div className="min-w-0 max-w-[78%] overflow-hidden rounded-3xl bg-primary px-4 py-2.5 text-text-light shadow-xs">
+                        <p className="text-[13px] leading-relaxed whitespace-pre-wrap wrap-break-word">
+                          {msg.content}
+                        </p>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-light text-primary border border-primary-border/70 shrink-0 mt-0.5"
+                      >
+                        <User className="w-4 h-4" />
+                      </span>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={msg.id}
-                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+                    className="flex items-start justify-start gap-2.5"
                   >
-                    <div
-                      className={`max-w-[85%] rounded-xl px-3 py-2 shadow-xs ${
-                        isUser
-                          ? "bg-primary text-text-light rounded-br-sm"
-                          : "bg-bg-muted text-text-primary border border-border rounded-bl-sm"
-                      }`}
+                    <span
+                      aria-hidden="true"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-primary to-primary-hover text-text-light shadow-2xs shrink-0 mt-0.5"
                     >
-                      {isUser ? (
-                        <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
-                          {msg.content}
-                        </p>
-                      ) : (
-                        <ChatMarkdown content={msg.content} />
-                      )}
+                      <Bot className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 max-w-[85%] overflow-hidden rounded-2xl rounded-tl-sm bg-bg-muted px-4 py-3 text-text-primary">
+                      <ChatMarkdown content={msg.content} />
                     </div>
                   </div>
                 );
@@ -469,17 +483,41 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
 
             {/* Typing / Loading Indicator */}
             {isLoading && (
-              <div className="flex justify-start" data-testid="swift-ai-typing-indicator">
-                <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl rounded-bl-sm bg-bg-muted border border-border text-text-secondary text-xs">
-                  <span className="flex items-center gap-1" aria-hidden="true">
+              <div
+                className="flex items-start justify-start gap-2.5"
+                data-testid="swift-ai-typing-indicator"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-primary to-primary-hover text-text-light shadow-2xs shrink-0 mt-0.5"
+                >
+                  <Bot className="w-4 h-4" />
+                </span>
+                <div className="inline-flex items-center px-4 py-3.5 rounded-2xl rounded-tl-sm bg-bg-muted">
+                  <span className="flex items-center gap-1.5" aria-hidden="true">
                     <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce" />
                     <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce [animation-delay:120ms]" />
                     <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce [animation-delay:240ms]" />
                   </span>
-                  <span>Thinking...</span>
+                  <span className="sr-only">SWIFT AI is responding</span>
                 </div>
               </div>
             )}
+
+            {/* Follow-Up Suggested Questions (2 pills after assistant reply) */}
+            {messages.length > 0 &&
+              !isLoading &&
+              !errorState &&
+              messages[messages.length - 1]?.role === "assistant" && (
+                <AiFollowUpPrompts
+                  roleScope={roleScope}
+                  askedPrompts={messages
+                    .filter((m) => m.role === "user")
+                    .map((m) => m.content)}
+                  isLoading={isLoading}
+                  onSelectPrompt={(prompt) => void handleSend(prompt)}
+                />
+              )}
 
             {/* Inline Error / Rate-Limit Cooldown Banner with Retry */}
             {errorState && (
@@ -491,19 +529,23 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 onRetry={() => void handleRetry()}
               />
             )}
-
-            <div ref={threadEndRef} />
           </div>
 
-          {/* Composer */}
+          {/* Pill Composer Footer */}
           <form
             onSubmit={(event) => {
               event.preventDefault();
               void handleSend();
             }}
-            className="p-2.5 border-t border-border bg-bg-card shrink-0"
+            className="px-5 pt-3.5 pb-4 border-t border-border-subtle bg-bg-surface shrink-0"
           >
-            <div className="flex items-end gap-2">
+            <div
+              className={`flex items-center gap-2 rounded-full border bg-bg-input pl-4 pr-1.5 py-1.5 transition-all ${
+                isOverLimit
+                  ? "border-danger ring-2 ring-danger/15"
+                  : "border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+              }`}
+            >
               <textarea
                 ref={textareaRef}
                 value={input}
@@ -511,24 +553,24 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 onKeyDown={handleComposerKeyDown}
                 disabled={isLoading}
                 rows={1}
-                placeholder="Ask SWIFT AI... (Enter to send)"
+                placeholder="Ask anything..."
                 aria-label="Message SWIFT AI Assistant"
                 aria-invalid={isOverLimit}
                 aria-describedby={showCharCounter ? "swift-ai-char-hint" : undefined}
-                className={`flex-1 resize-none rounded-lg border bg-bg-input px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 disabled:opacity-60 max-h-24 overflow-y-auto ${
-                  isOverLimit
-                    ? "border-danger focus:border-danger focus:ring-danger/20"
-                    : "border-border focus:border-border-focus focus:ring-border-focus/20"
-                }`}
+                className="flex-1 resize-none bg-transparent py-1.5 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-60 max-h-24 overflow-y-auto leading-snug"
               />
               <button
                 type="submit"
                 disabled={isSendDisabled}
                 aria-label="Send message"
                 title="Send (Enter)"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-text-light hover:bg-primary-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  isSendDisabled
+                    ? "bg-bg-muted text-text-muted cursor-not-allowed"
+                    : "bg-primary text-text-light hover:bg-primary-hover cursor-pointer shadow-xs"
+                }`}
               >
-                <SendHorizontal className="w-4 h-4" />
+                <Send className="w-4 h-4" />
               </button>
             </div>
 
@@ -537,14 +579,13 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                 id="swift-ai-char-hint"
                 aria-live="polite"
                 data-testid="swift-ai-length-error"
-                className="mt-1 text-[10px] font-medium text-danger"
+                className="mt-1.5 text-center text-[11px] font-medium text-danger"
               >
                 Message exceeds the {MAX_USER_MESSAGE_LENGTH.toLocaleString("en-US")}-character limit. Please shorten your question.
               </p>
             )}
 
-            <div className="mt-1.5 text-[10px] text-text-muted flex items-center justify-between gap-2">
-              <span>Shift+Enter for new line</span>
+            <div className="mt-2.5 flex items-center justify-center gap-2 text-[11px] text-text-muted text-center">
               {showCharCounter ? (
                 <span
                   id={isOverLimit ? undefined : "swift-ai-char-hint"}
@@ -556,29 +597,27 @@ export function AiAssistantWidget({ roleScope }: AiAssistantWidgetProps) {
                   {MAX_USER_MESSAGE_LENGTH.toLocaleString("en-US")}
                 </span>
               ) : (
-                <span>Esc to close</span>
+                <span>SWIFT AI is read-only and may make mistakes. Verify critical figures.</span>
               )}
             </div>
           </form>
         </section>
       )}
 
-      {/* Persistent Lower-Right Circular FAB (56px diameter) */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={isOpen ? "Close SWIFT AI Assistant" : "Open SWIFT AI Assistant"}
-        aria-expanded={isOpen}
-        title="Ask SWIFT AI"
-        data-testid="swift-ai-launcher-fab"
-        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-text-light shadow-lg hover:bg-primary-hover active:scale-95 transition-all cursor-pointer border border-primary-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base"
-      >
-        {isOpen ? (
-          <X className="w-5 h-5" aria-hidden="true" />
-        ) : (
+      {/* Persistent Lower-Right Circular FAB (hidden while chat panel is open) */}
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open SWIFT AI Assistant"
+          aria-expanded={false}
+          title="Ask SWIFT AI"
+          data-testid="swift-ai-launcher-fab"
+          className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-text-light shadow-lg hover:bg-primary-hover active:scale-95 transition-all cursor-pointer border border-primary-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base"
+        >
           <Sparkles className="w-5 h-5" aria-hidden="true" />
-        )}
-      </button>
+        </button>
+      )}
     </div>
   );
 }

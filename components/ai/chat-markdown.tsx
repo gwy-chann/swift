@@ -8,6 +8,7 @@ interface ChatMarkdownProps {
 
 type MarkdownBlock =
   | { type: "heading"; text: string }
+  | { type: "hr" }
   | { type: "unordered-list"; items: string[] }
   | { type: "ordered-list"; items: string[] }
   | { type: "table"; headers: string[]; rows: string[][] }
@@ -29,7 +30,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={`c-${idx}`}
-          className="px-1 py-0.5 rounded bg-bg-surface border border-border font-mono text-[11px] text-primary"
+          className="inline-block max-w-full px-1 py-0.5 rounded bg-bg-surface border border-border font-mono text-[11px] text-primary break-all align-baseline"
         >
           {part.slice(1, -1)}
         </code>
@@ -62,6 +63,10 @@ function isOrderedItem(line: string): boolean {
 
 function isHeadingLine(line: string): boolean {
   return /^#{1,4}\s+/.test(line.trim());
+}
+
+function isHorizontalRule(line: string): boolean {
+  return /^([-*_])\1{2,}\s*$/.test(line.trim());
 }
 
 function isTableStart(lines: string[], index: number): boolean {
@@ -105,6 +110,33 @@ function consumeList(
   };
 }
 
+function isBlockBoundary(lines: string[], idx: number): boolean {
+  const line = lines[idx];
+  return (
+    line.trim().length === 0 ||
+    isHorizontalRule(line) ||
+    isHeadingLine(line) ||
+    isUnorderedItem(line) ||
+    isOrderedItem(line) ||
+    isTableStart(lines, idx)
+  );
+}
+
+function consumeParagraph(
+  lines: string[],
+  startIndex: number
+): { block: MarkdownBlock; nextIndex: number } {
+  const paragraphLines: string[] = [];
+  let idx = startIndex;
+
+  while (idx < lines.length && !isBlockBoundary(lines, idx)) {
+    paragraphLines.push(lines[idx]);
+    idx += 1;
+  }
+
+  return { block: { type: "paragraph", lines: paragraphLines }, nextIndex: idx };
+}
+
 function parseMarkdownBlocks(content: string): MarkdownBlock[] {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: MarkdownBlock[] = [];
@@ -115,6 +147,12 @@ function parseMarkdownBlocks(content: string): MarkdownBlock[] {
     const trimmed = line.trim();
 
     if (!trimmed) {
+      idx += 1;
+      continue;
+    }
+
+    if (isHorizontalRule(line)) {
+      blocks.push({ type: "hr" });
       idx += 1;
       continue;
     }
@@ -146,19 +184,9 @@ function parseMarkdownBlocks(content: string): MarkdownBlock[] {
       continue;
     }
 
-    const paragraphLines: string[] = [];
-    while (
-      idx < lines.length &&
-      lines[idx].trim().length > 0 &&
-      !isHeadingLine(lines[idx]) &&
-      !isUnorderedItem(lines[idx]) &&
-      !isOrderedItem(lines[idx]) &&
-      !isTableStart(lines, idx)
-    ) {
-      paragraphLines.push(lines[idx]);
-      idx += 1;
-    }
-    blocks.push({ type: "paragraph", lines: paragraphLines });
+    const { block, nextIndex } = consumeParagraph(lines, idx);
+    blocks.push(block);
+    idx = nextIndex;
   }
 
   return blocks;
@@ -172,8 +200,12 @@ export function ChatMarkdown({ content }: ChatMarkdownProps) {
   const blocks = parseMarkdownBlocks(content);
 
   return (
-    <div className="space-y-2 text-xs leading-relaxed break-words">
+    <div className="min-w-0 max-w-full overflow-x-hidden space-y-2.5 text-[13px] leading-relaxed wrap-break-word">
       {blocks.map((block, blockIdx) => {
+        if (block.type === "hr") {
+          return <hr key={`hr-${blockIdx}`} className="border-border-subtle my-1.5" />;
+        }
+
         if (block.type === "heading") {
           return (
             <p key={`h-${blockIdx}`} className="font-semibold text-text-primary">
@@ -203,16 +235,48 @@ export function ChatMarkdown({ content }: ChatMarkdownProps) {
         }
 
         if (block.type === "table") {
+          // Render 3+ column tables as stacked key-value cards so narrow chat bubbles never scroll horizontally
+          if (block.headers.length >= 3) {
+            return (
+              <div key={`tbl-${blockIdx}`} className="space-y-2">
+                {block.rows.map((row, rIdx) => (
+                  <div
+                    key={`card-${rIdx}`}
+                    className="rounded-md border border-border bg-bg-surface px-2.5 py-2 space-y-1 text-[11px]"
+                  >
+                    {block.headers.map((header, cIdx) => {
+                      const cell = row[cIdx] ?? "";
+                      if (!cell) return null;
+                      return (
+                        <div
+                          key={`kv-${cIdx}`}
+                          className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-b last:border-b-0 border-border-subtle/60 pb-1 last:pb-0"
+                        >
+                          <span className="font-semibold text-text-primary shrink-0">
+                            {renderInlineMarkdown(header)}:
+                          </span>
+                          <span className="text-text-secondary text-right min-w-0 wrap-break-word">
+                            {renderInlineMarkdown(cell)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
           return (
             <div
               key={`tbl-${blockIdx}`}
-              className="overflow-x-auto rounded-md border border-border bg-bg-surface"
+              className="overflow-hidden rounded-md border border-border bg-bg-surface"
             >
-              <table className="w-full text-left border-collapse text-[11px]">
+              <table className="w-full table-fixed text-left border-collapse text-[11px]">
                 <thead>
                   <tr className="border-b border-border bg-bg-muted">
                     {block.headers.map((header, hIdx) => (
-                      <th key={`th-${hIdx}`} className="px-2 py-1.5 font-semibold text-text-primary">
+                      <th key={`th-${hIdx}`} className="px-2 py-1.5 font-semibold text-text-primary wrap-break-word">
                         {renderInlineMarkdown(header)}
                       </th>
                     ))}
@@ -222,7 +286,7 @@ export function ChatMarkdown({ content }: ChatMarkdownProps) {
                   {block.rows.map((row, rIdx) => (
                     <tr key={`tr-${rIdx}`} className="border-b last:border-b-0 border-border-subtle">
                       {row.map((cell, cIdx) => (
-                        <td key={`td-${cIdx}`} className="px-2 py-1 text-text-secondary">
+                        <td key={`td-${cIdx}`} className="px-2 py-1 text-text-secondary wrap-break-word">
                           {renderInlineMarkdown(cell)}
                         </td>
                       ))}
