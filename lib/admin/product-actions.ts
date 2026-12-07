@@ -30,14 +30,45 @@ interface RpcStockAdjustmentResult {
  *
  * @returns {Promise<Product[]>} Array of domain Product objects formatted for client hydration
  */
+async function fetchProductsViaAdminFallback(): Promise<DbProduct[] | null> {
+  try {
+    const { getServerSession } = await import('../auth/session-guards.ts');
+    const session = await getServerSession();
+    if (!session.isAuthenticated || session.isInactive) {
+      return null;
+    }
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient
+      .from('products')
+      .select('*')
+      .order('name', { ascending: true });
+    return !error && data && data.length > 0 ? data : null;
+  } catch (adminErr) {
+    console.warn(
+      '[getProductsAction] Admin client fallback encountered issue:',
+      adminErr instanceof Error ? adminErr.message : String(adminErr)
+    );
+    return null;
+  }
+}
+
 export async function getProductsAction(): Promise<Product[]> {
   try {
     const { createClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
-    const { data: dbProducts, error } = await supabase
+    let { data: dbProducts, error } = await supabase
       .from('products')
       .select('*')
       .order('name', { ascending: true });
+
+    if (error || !dbProducts || dbProducts.length === 0) {
+      const adminProducts = await fetchProductsViaAdminFallback();
+      if (adminProducts) {
+        dbProducts = adminProducts;
+        error = null;
+      }
+    }
 
     if (!error && dbProducts && dbProducts.length > 0) {
       return dbProducts.map((p) => ({
@@ -851,7 +882,7 @@ async function executeSupabaseUpdateProduct(
 
   try {
     const { createClient, createAdminClient } = await import('../supabase/server.ts');
-    let supabase = await createClient();
+    const supabase = await createClient();
 
     const updatePayload = {
       name: payload.name.trim(),
@@ -887,7 +918,6 @@ async function executeSupabaseUpdateProduct(
       if (!retryResult.error && retryResult.data) {
         updatedProduct = retryResult.data;
         updateError = null;
-        supabase = adminClient;
       } else if (retryResult.error) {
         updateError = retryResult.error;
       }
