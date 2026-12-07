@@ -1,23 +1,22 @@
 import type { NextConfig } from "next";
 import path from "path";
+import {
+  resolveAllowedDevOrigins,
+  resolveServerActionAllowedOrigins,
+} from "./lib/security/origin-config";
 
-const ALLOWED_PROXY_ORIGINS = [
-  "sprint-bagged-quickly.ngrok-free.dev",
-  "*.ngrok-free.dev",
-  "*.ngrok-free.app",
-  "*.trycloudflare.com",
-  "localhost:3000",
-];
+const allowedDevOrigins = resolveAllowedDevOrigins(process.env);
+const serverActionAllowedOrigins = resolveServerActionAllowedOrigins(process.env);
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   turbopack: {
     root: path.resolve(__dirname),
   },
-  allowedDevOrigins: ALLOWED_PROXY_ORIGINS,
+  ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
   experimental: {
     serverActions: {
-      allowedOrigins: ALLOWED_PROXY_ORIGINS,
+      allowedOrigins: serverActionAllowedOrigins,
     },
   },
 };
