@@ -13,7 +13,11 @@ public record LogSecurityEventRequest(
 
     Map<String, Object> metadata,
 
-    String userEmail
+    String userEmail,
+
+    String eventType,
+
+    String targetResource
 ) {
     public LogSecurityEventRequest {
         if (severity == null || severity.isBlank()) {
@@ -22,5 +26,15 @@ public record LogSecurityEventRequest(
         if (metadata == null) {
             metadata = Map.of();
         }
+    }
+
+    public LogSecurityEventRequest(
+            String action,
+            String severity,
+            String terminalIp,
+            Map<String, Object> metadata,
+            String userEmail
+    ) {
+        this(action, severity, terminalIp, metadata, userEmail, null, null);
     }
 }

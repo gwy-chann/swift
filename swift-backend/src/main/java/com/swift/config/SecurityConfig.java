@@ -3,9 +3,13 @@ package com.swift.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swift.common.dto.ErrorDetails;
 import com.swift.common.security.ExportGovernanceService;
+import com.swift.common.security.SecurityEventType;
+import com.swift.modules.admin.dto.LogSecurityEventRequest;
+import com.swift.modules.admin.service.SecurityAuditService;
 import com.swift.modules.auth.security.CookieAuthenticationFilter;
 import com.swift.modules.auth.security.CookieCsrfProtectionFilter;
 import com.swift.modules.auth.security.SupabaseJwtAuthFilter;
+import com.swift.modules.auth.security.SwiftUserPrincipal;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +61,7 @@ public class SecurityConfig {
     private final CookieCsrfProtectionFilter cookieCsrfProtectionFilter;
     private final ObjectMapper objectMapper;
     private final ObjectProvider<ExportGovernanceService> exportGovernanceServiceProvider;
+    private final ObjectProvider<SecurityAuditService> securityAuditServiceProvider;
     private final String allowedOriginsRaw;
     private final boolean apiDocsEnabled;
     private final boolean swaggerUiEnabled;
@@ -67,6 +72,7 @@ public class SecurityConfig {
             CookieCsrfProtectionFilter cookieCsrfProtectionFilter,
             ObjectMapper objectMapper,
             ObjectProvider<ExportGovernanceService> exportGovernanceServiceProvider,
+            ObjectProvider<SecurityAuditService> securityAuditServiceProvider,
             @Value("${swift.cors.allowed-origins:}") String allowedOriginsRaw,
             @Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled,
             @Value("${springdoc.swagger-ui.enabled:true}") boolean swaggerUiEnabled) {
@@ -75,6 +81,7 @@ public class SecurityConfig {
         this.cookieCsrfProtectionFilter = cookieCsrfProtectionFilter;
         this.objectMapper = objectMapper;
         this.exportGovernanceServiceProvider = exportGovernanceServiceProvider;
+        this.securityAuditServiceProvider = securityAuditServiceProvider;
         this.allowedOriginsRaw = allowedOriginsRaw;
         this.apiDocsEnabled = apiDocsEnabled;
         this.swaggerUiEnabled = swaggerUiEnabled;
@@ -133,6 +140,40 @@ public class SecurityConfig {
                     ExportGovernanceService governance = exportGovernanceServiceProvider.getIfAvailable();
                     if (governance != null && governance.isExportUri(request.getRequestURI())) {
                         governance.recordHttpExportDenied(request, auth, HttpServletResponse.SC_FORBIDDEN, "INSUFFICIENT_ROLE");
+                    } else {
+                        SecurityAuditService auditService = securityAuditServiceProvider.getIfAvailable();
+                        if (auditService != null) {
+                            try {
+                                java.util.UUID actorId = (auth != null && auth.getPrincipal() instanceof SwiftUserPrincipal p)
+                                        ? p.getId()
+                                        : null;
+                                String actorEmail = (auth != null && auth.getPrincipal() instanceof SwiftUserPrincipal p)
+                                        ? p.getEmail()
+                                        : principal;
+                                java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+                                meta.put("event_type", SecurityEventType.RBAC_DENIED.name());
+                                meta.put("target_resource", request.getRequestURI());
+                                meta.put("method", request.getMethod());
+                                meta.put("actor_roles", roles);
+                                meta.put("status_code", HttpServletResponse.SC_FORBIDDEN);
+
+                                auditService.logSecurityEvent(
+                                        new LogSecurityEventRequest(
+                                                SecurityEventType.RBAC_DENIED.name(),
+                                                "security_alert",
+                                                request.getRemoteAddr(),
+                                                meta,
+                                                actorEmail,
+                                                SecurityEventType.RBAC_DENIED.name(),
+                                                request.getRequestURI()
+                                        ),
+                                        actorId,
+                                        actorEmail
+                                );
+                            } catch (Exception ex) {
+                                log.debug("Unable to persist RBAC_DENIED audit event: {}", ex.getMessage());
+                            }
+                        }
                     }
 
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);

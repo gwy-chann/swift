@@ -2,7 +2,9 @@ package com.swift.modules.admin.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swift.common.security.CsvFormulaSanitizer;
+import com.swift.common.security.SecurityEventType;
 import com.swift.modules.admin.dto.LogSecurityEventRequest;
+import com.swift.modules.admin.dto.SecurityAnomalyAlertResponse;
 import com.swift.modules.admin.dto.SecurityAuditLogResponse;
 import com.swift.modules.admin.service.SecurityAuditService;
 import com.swift.modules.auth.model.SecurityAuditLog;
@@ -10,15 +12,14 @@ import com.swift.modules.auth.repository.SecurityAuditLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class SecurityAuditServiceImpl implements SecurityAuditService {
@@ -45,20 +46,37 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
         String severity = normalizeSeverity(request.severity());
         String effectiveEmail;
         if (request.userEmail() != null && !request.userEmail().isBlank()) {
-            effectiveEmail = request.userEmail().trim().toLowerCase();
+            effectiveEmail = request.userEmail().trim().toLowerCase(Locale.ROOT);
         } else if (callerEmail != null) {
             effectiveEmail = callerEmail;
         } else {
             effectiveEmail = "admin@swift.ph";
         }
 
+        Map<String, Object> baseMetadata = request.metadata() != null ? request.metadata() : Map.of();
+        SecurityEventType resolvedEventType = SecurityEventType.resolveFrom(
+                request.eventType(),
+                baseMetadata,
+                request.action()
+        );
+        String resolvedTargetResource = SecurityEventType.resolveTargetResource(
+                request.targetResource(),
+                baseMetadata
+        );
+
+        Map<String, Object> rpcMetadata = new LinkedHashMap<>(baseMetadata);
+        if (resolvedEventType != SecurityEventType.GENERAL) {
+            rpcMetadata.putIfAbsent("event_type", resolvedEventType.name());
+        }
+        if (resolvedTargetResource != null && !resolvedTargetResource.isBlank()) {
+            rpcMetadata.putIfAbsent("target_resource", resolvedTargetResource);
+        }
+
         UUID generatedId = null;
 
         // Try calling the PostgreSQL stored procedure public.log_security_event
         try {
-            String jsonMetadata = objectMapper.writeValueAsString(
-                    request.metadata() != null ? request.metadata() : Map.of()
-            );
+            String jsonMetadata = objectMapper.writeValueAsString(rpcMetadata);
 
             generatedId = jdbcTemplate.queryForObject(
                     "SELECT public.log_security_event(?, ?, ?, ?::jsonb)",
@@ -75,22 +93,40 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
         if (generatedId != null) {
             return auditLogRepository.findById(generatedId)
                     .map(this::mapToResponse)
-                    .orElseGet(() -> createDirectFallback(request, callerUserId, effectiveEmail, severity));
+                    .orElseGet(() -> createDirectFallback(
+                            request,
+                            callerUserId,
+                            effectiveEmail,
+                            resolvedEventType,
+                            resolvedTargetResource,
+                            severity
+                    ));
         }
 
-        return createDirectFallback(request, callerUserId, effectiveEmail, severity);
+        return createDirectFallback(
+                request,
+                callerUserId,
+                effectiveEmail,
+                resolvedEventType,
+                resolvedTargetResource,
+                severity
+        );
     }
 
     private SecurityAuditLogResponse createDirectFallback(
             LogSecurityEventRequest request,
             UUID callerUserId,
             String effectiveEmail,
+            SecurityEventType resolvedEventType,
+            String resolvedTargetResource,
             String severity
     ) {
         SecurityAuditLog entity = new SecurityAuditLog(
                 callerUserId,
                 effectiveEmail,
                 request.action(),
+                resolvedEventType.name(),
+                resolvedTargetResource,
                 severity,
                 request.terminalIp() != null ? request.terminalIp() : "192.168.1.100 (Admin PC)",
                 request.metadata() != null ? request.metadata() : Map.of()
@@ -109,14 +145,116 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
             int page,
             int size
     ) {
+        return getSecurityAuditLogs(severity, null, false, search, startDate, endDate, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SecurityAuditLogResponse> getSecurityAuditLogs(
+            String severity,
+            String eventType,
+            boolean anomaliesOnly,
+            String search,
+            OffsetDateTime startDate,
+            OffsetDateTime endDate,
+            int page,
+            int size
+    ) {
         String filterSeverity = (severity == null || severity.isBlank() || "all".equalsIgnoreCase(severity)) ? null : severity.trim();
         String filterSearch = (search == null || search.isBlank()) ? null : search.trim();
+        String filterEventType = (eventType == null || eventType.isBlank() || "all".equalsIgnoreCase(eventType))
+                ? null
+                : SecurityEventType.fromRaw(eventType).name();
 
-        return auditLogRepository.findWithFilters(
-                filterSeverity,
-                filterSearch,
-                PageRequest.of(Math.max(0, page), Math.max(1, size))
-        ).map(this::mapToResponse);
+        PageRequest pageable = PageRequest.of(Math.max(0, page), Math.max(1, size));
+
+        if (filterEventType == null && !anomaliesOnly && startDate == null && endDate == null) {
+            return auditLogRepository.findWithFilters(filterSeverity, filterSearch, pageable)
+                    .map(this::mapToResponse);
+        }
+
+        List<SecurityAuditLog> candidates = auditLogRepository.findWithFiltersList(filterSeverity, filterSearch);
+        List<SecurityAuditLogResponse> filtered = candidates.stream()
+                .filter(entry -> startDate == null || (entry.getCreatedAt() != null && !entry.getCreatedAt().isBefore(startDate)))
+                .filter(entry -> endDate == null || (entry.getCreatedAt() != null && !entry.getCreatedAt().isAfter(endDate)))
+                .map(this::mapToResponse)
+                .filter(resp -> filterEventType == null || filterEventType.equalsIgnoreCase(resp.eventType()))
+                .filter(resp -> !anomaliesOnly || isHighSeverityAnomaly(resp))
+                .toList();
+
+        int start = (int) Math.min(pageable.getOffset(), filtered.size());
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        return new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SecurityAnomalyAlertResponse> getSecurityAnomalies(int repeatThreshold) {
+        int threshold = Math.max(1, repeatThreshold);
+        List<SecurityAuditLog> allLogs = auditLogRepository.findAllByOrderByCreatedAtDesc();
+
+        Map<SecurityEventType, List<SecurityAuditLogResponse>> grouped = new EnumMap<>(SecurityEventType.class);
+        for (SecurityAuditLog entity : allLogs) {
+            SecurityAuditLogResponse resp = mapToResponse(entity);
+            SecurityEventType type = SecurityEventType.fromRaw(resp.eventType());
+            if (!type.isHighSeverityAnomaly()) {
+                continue;
+            }
+            grouped.computeIfAbsent(type, k -> new ArrayList<>()).add(resp);
+        }
+
+        List<SecurityAnomalyAlertResponse> alerts = new ArrayList<>();
+        for (Map.Entry<SecurityEventType, List<SecurityAuditLogResponse>> entry : grouped.entrySet()) {
+            List<SecurityAuditLogResponse> bucket = entry.getValue();
+            if (bucket.size() < threshold) {
+                continue;
+            }
+            SecurityEventType type = entry.getKey();
+            OffsetDateTime latest = bucket.stream()
+                    .map(SecurityAuditLogResponse::timestamp)
+                    .filter(Objects::nonNull)
+                    .max(OffsetDateTime::compareTo)
+                    .orElse(OffsetDateTime.now());
+            List<String> actors = bucket.stream()
+                    .map(SecurityAuditLogResponse::userEmail)
+                    .filter(s -> s != null && !s.isBlank())
+                    .distinct()
+                    .toList();
+            List<String> ips = bucket.stream()
+                    .map(SecurityAuditLogResponse::terminalIp)
+                    .filter(s -> s != null && !s.isBlank())
+                    .distinct()
+                    .toList();
+            List<String> resources = bucket.stream()
+                    .map(SecurityAuditLogResponse::targetResource)
+                    .filter(s -> s != null && !s.isBlank())
+                    .distinct()
+                    .toList();
+
+            String summary = String.format(
+                    "%d repeated %s (%s) events detected across %d actor(s)",
+                    bucket.size(),
+                    type.label(),
+                    type.name(),
+                    Math.max(1, actors.size())
+            );
+
+            alerts.add(new SecurityAnomalyAlertResponse(
+                    type.name(),
+                    type.label(),
+                    bucket.size(),
+                    threshold,
+                    "security_alert",
+                    latest,
+                    actors,
+                    ips,
+                    resources,
+                    summary
+            ));
+        }
+
+        alerts.sort(Comparator.comparingInt(SecurityAnomalyAlertResponse::count).reversed());
+        return alerts;
     }
 
     @Override
@@ -190,6 +328,11 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
         return new AuditExportPayload(csv.toString(), boundedLogs.size(), truncated);
     }
 
+    private boolean isHighSeverityAnomaly(SecurityAuditLogResponse resp) {
+        SecurityEventType type = SecurityEventType.fromRaw(resp.eventType());
+        return type.isHighSeverityAnomaly() || "security_alert".equalsIgnoreCase(resp.severity());
+    }
+
     private String escapeCsv(Object value) {
         if (value == null) return "";
         String str;
@@ -207,7 +350,7 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
 
     private String normalizeSeverity(String raw) {
         if (raw == null || raw.isBlank()) return "info";
-        String lower = raw.trim().toLowerCase();
+        String lower = raw.trim().toLowerCase(Locale.ROOT);
         if ("warning".equals(lower) || "security_alert".equals(lower)) {
             return lower;
         }
@@ -215,15 +358,29 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
     }
 
     public SecurityAuditLogResponse mapToResponse(SecurityAuditLog entity) {
+        Map<String, Object> metadata = entity.getMetadata() != null ? entity.getMetadata() : Map.of();
+        SecurityEventType resolvedType = SecurityEventType.resolveFrom(
+                entity.getEventType(),
+                metadata,
+                entity.getAction()
+        );
+        String resolvedTarget = SecurityEventType.resolveTargetResource(
+                entity.getTargetResource(),
+                metadata
+        );
+
         return new SecurityAuditLogResponse(
                 entity.getId(),
                 entity.getTimestamp(),
                 entity.getUserId(),
                 entity.getUserEmail(),
                 entity.getAction(),
+                resolvedType.name(),
+                resolvedTarget,
                 entity.getSeverity(),
                 entity.getTerminalIp(),
-                entity.getMetadata() != null ? entity.getMetadata() : Map.of(),
+                metadata,
+                entity.getEntryHash(),
                 entity.getCreatedAt()
         );
     }

@@ -10,8 +10,11 @@ public record SecurityAuditLogResponse(
     UUID userId,
     String userEmail,
     String action,
+    String eventType,
+    String targetResource,
     String severity,
     String terminalIp,
     Map<String, Object> metadata,
+    String entryHash,
     OffsetDateTime createdAt
 ) {}

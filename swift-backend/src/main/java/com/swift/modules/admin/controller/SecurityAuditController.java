@@ -2,6 +2,7 @@ package com.swift.modules.admin.controller;
 
 import com.swift.common.security.ExportGovernanceService;
 import com.swift.modules.admin.dto.LogSecurityEventRequest;
+import com.swift.modules.admin.dto.SecurityAnomalyAlertResponse;
 import com.swift.modules.admin.dto.SecurityAuditLogResponse;
 import com.swift.modules.admin.service.SecurityAuditService;
 import com.swift.modules.auth.security.SwiftUserPrincipal;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,6 +44,8 @@ public class SecurityAuditController {
     @GetMapping
     public ResponseEntity<Page<SecurityAuditLogResponse>> getSecurityAuditLogs(
             @RequestParam(required = false) String severity,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(defaultValue = "false") boolean anomaliesOnly,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime endDate,
@@ -50,6 +54,8 @@ public class SecurityAuditController {
     ) {
         Page<SecurityAuditLogResponse> logs = securityAuditService.getSecurityAuditLogs(
                 severity,
+                eventType,
+                anomaliesOnly,
                 search,
                 startDate,
                 endDate,
@@ -57,6 +63,13 @@ public class SecurityAuditController {
                 size
         );
         return ResponseEntity.ok(logs);
+    }
+
+    @GetMapping("/anomalies")
+    public ResponseEntity<List<SecurityAnomalyAlertResponse>> getSecurityAnomalies(
+            @RequestParam(defaultValue = "2") int repeatThreshold
+    ) {
+        return ResponseEntity.ok(securityAuditService.getSecurityAnomalies(repeatThreshold));
     }
 
     @PostMapping
