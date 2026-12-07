@@ -1,8 +1,10 @@
 import type { CategoryPnlData } from '../types/analytics.ts';
 import type { AnalyticsPeriod } from '../admin/pnl-cogs-utils.ts';
+import { neutralizeCsvFormula } from '../security/csv-sanitizer.ts';
 
 /**
- * Sanitizes a string or number for CSV inclusion according to RFC 4180.
+ * Sanitizes a string or number for CSV inclusion according to RFC 4180
+ * with OWASP CSV formula-injection (DDE) neutralization for string cells (SIAA-144).
  * Wraps fields in double quotes if they contain commas, double quotes, or newlines.
  * Escapes internal double quotes by doubling them ("").
  */
@@ -13,11 +15,27 @@ export function sanitizeCsvCell(value: string | number): string {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value.toFixed(2) : '0.00';
   }
-  const str = String(value);
+  const str = neutralizeCsvFormula(String(value));
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+function computeVatableAndVat(
+  gross: number,
+  explicitVatable?: number,
+  explicitVat?: number
+): { vatable: number; vat: number } {
+  const vatable =
+    explicitVatable !== undefined
+      ? explicitVatable
+      : Math.round((gross / 1.12 + Number.EPSILON) * 100) / 100;
+  const vat =
+    explicitVat !== undefined
+      ? explicitVat
+      : Math.round((gross - vatable + Number.EPSILON) * 100) / 100;
+  return { vatable, vat };
 }
 
 /**
@@ -27,7 +45,10 @@ export function sanitizeCsvCell(value: string | number): string {
  * ...category rows...
  * Total,[total_units],[total_gross],[total_vatable],[total_vat],[total_cogs],[total_net],[overall_margin]%
  */
-export function generateAccountingCsvString(data: CategoryPnlData): string {
+export function generateAccountingCsvString(
+  data: CategoryPnlData,
+  maxRows?: number
+): string {
   const CRLF = '\r\n';
   const headers = [
     'Category',
@@ -42,17 +63,14 @@ export function generateAccountingCsvString(data: CategoryPnlData): string {
   const rows: string[] = [headers.join(',')];
 
   if (Array.isArray(data.categories)) {
-    for (const item of data.categories) {
+    const categoriesToEmit =
+      typeof maxRows === 'number' && maxRows >= 0
+        ? data.categories.slice(0, maxRows)
+        : data.categories;
+    for (const item of categoriesToEmit) {
       const marginPct = Number.isFinite(item.margin_pct) ? item.margin_pct.toFixed(1) : '0.0';
       const gross = item.gross_revenue ?? 0;
-      const vatable =
-        item.vatable_sales !== undefined
-          ? item.vatable_sales
-          : Math.round(((gross / 1.12) + Number.EPSILON) * 100) / 100;
-      const vat =
-        item.vat_amount !== undefined
-          ? item.vat_amount
-          : Math.round(((gross - vatable) + Number.EPSILON) * 100) / 100;
+      const { vatable, vat } = computeVatableAndVat(gross, item.vatable_sales, item.vat_amount);
 
       const row = [
         sanitizeCsvCell(item.category),
@@ -78,14 +96,11 @@ export function generateAccountingCsvString(data: CategoryPnlData): string {
   };
 
   const totalGross = summary.total_gross_revenue ?? 0;
-  const totalVatable =
-    summary.total_vatable_sales !== undefined
-      ? summary.total_vatable_sales
-      : Math.round(((totalGross / 1.12) + Number.EPSILON) * 100) / 100;
-  const totalVat =
-    summary.total_vat_collected !== undefined
-      ? summary.total_vat_collected
-      : Math.round(((totalGross - totalVatable) + Number.EPSILON) * 100) / 100;
+  const { vatable: totalVatable, vat: totalVat } = computeVatableAndVat(
+    totalGross,
+    summary.total_vatable_sales,
+    summary.total_vat_collected
+  );
 
   const overallMargin = Number.isFinite(summary.overall_margin_pct)
     ? summary.overall_margin_pct.toFixed(1)

@@ -4,6 +4,7 @@ import type {
   StockAuditFilterOptions,
 } from '../types/stock-audit.ts';
 import type { StockAdjustmentLog } from '../types/logs.ts';
+import { neutralizeCsvFormula } from '../security/csv-sanitizer.ts';
 
 /**
  * Maps a client StockAdjustmentLog (from InventoryStore) to a presentation StockAdjustmentLogEntry.
@@ -78,13 +79,18 @@ export function formatAuditTimestamp(isoDate: string): string {
 }
 
 /**
- * Helper to escape CSV field values according to RFC 4180 standards.
+ * Helper to escape CSV field values according to RFC 4180 standards,
+ * with OWASP CSV formula-injection neutralization for text fields (SIAA-144).
  */
-function escapeCsvField(value: string | number | null | undefined): string {
+function escapeCsvField(
+  value: string | number | null | undefined,
+  neutralizeFormula = true
+): string {
   if (value === null || value === undefined) {
     return '""';
   }
-  const str = String(value);
+  const raw = String(value);
+  const str = neutralizeFormula ? neutralizeCsvFormula(raw) : raw;
   if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -107,14 +113,14 @@ export function generateAuditCsv(logs: StockAdjustmentLogEntry[]): string {
   ];
 
   const rows = logs.map((log) => [
-    escapeCsvField(formatAuditTimestamp(log.createdAt)),
-    escapeCsvField(log.sku),
-    escapeCsvField(log.adjustmentType),
-    escapeCsvField(log.quantityDelta > 0 ? `+${log.quantityDelta}` : `${log.quantityDelta}`),
-    escapeCsvField(log.previousStock),
-    escapeCsvField(log.newStock),
-    escapeCsvField(log.reason),
-    escapeCsvField(log.userName),
+    escapeCsvField(formatAuditTimestamp(log.createdAt), false),
+    escapeCsvField(log.sku, true),
+    escapeCsvField(log.adjustmentType, true),
+    escapeCsvField(log.quantityDelta > 0 ? `+${log.quantityDelta}` : `${log.quantityDelta}`, false),
+    escapeCsvField(log.previousStock, false),
+    escapeCsvField(log.newStock, false),
+    escapeCsvField(log.reason, true),
+    escapeCsvField(log.userName, true),
   ]);
 
   const csvLines = [
