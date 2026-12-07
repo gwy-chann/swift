@@ -8,6 +8,10 @@ import { buildNextRouteHeaders } from "./lib/security/security-headers";
 
 const allowedDevOrigins = resolveAllowedDevOrigins(process.env);
 const serverActionAllowedOrigins = resolveServerActionAllowedOrigins(process.env);
+let springBackendUrl = (process.env.SPRING_BACKEND_URL ?? "").trim();
+while (springBackendUrl.endsWith("/")) {
+  springBackendUrl = springBackendUrl.slice(0, -1);
+}
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -20,6 +24,21 @@ const nextConfig: NextConfig = {
     serverActions: {
       allowedOrigins: serverActionAllowedOrigins,
     },
+  },
+  async rewrites() {
+    if (!springBackendUrl) {
+      return [];
+    }
+    return {
+      beforeFiles: [],
+      afterFiles: [
+        {
+          source: "/api/v1/:path*",
+          destination: `${springBackendUrl}/api/v1/:path*`,
+        },
+      ],
+      fallback: [],
+    };
   },
   async headers() {
     return buildNextRouteHeaders(process.env);
