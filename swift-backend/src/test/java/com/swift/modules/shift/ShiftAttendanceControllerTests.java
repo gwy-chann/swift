@@ -9,6 +9,7 @@ import com.swift.modules.shift.dto.ToggleBreakRequest;
 import com.swift.modules.shift.model.StaffShift;
 import com.swift.modules.shift.repository.StaffShiftAuditLogRepository;
 import com.swift.modules.shift.repository.StaffShiftRepository;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -67,12 +68,21 @@ class ShiftAttendanceControllerTests {
         profileRepository.save(profile);
     }
 
+    private Cookie[] staffCookies() {
+        return new Cookie[] {
+            new Cookie("swift-session-role", "cashier"),
+            new Cookie("swift-staff-session", testStaffId.toString()),
+            new Cookie("swift-user-name", "Mike Morales")
+        };
+    }
+
     @Test
     @DisplayName("Scenario 1: Clock in for work shift returns 200 with shift ID and status on_shift")
     void testClockInSuccess() throws Exception {
         ClockInRequest request = new ClockInRequest(testStaffId, "Terminal #01", "Opening floor shift");
 
         mockMvc.perform(post("/api/v1/shifts/clock-in")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -95,6 +105,7 @@ class ShiftAttendanceControllerTests {
         // First clock in
         ClockInRequest request1 = new ClockInRequest(testStaffId, "Terminal #01", "First punch");
         mockMvc.perform(post("/api/v1/shifts/clock-in")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request1)))
             .andExpect(status().isOk());
@@ -102,6 +113,7 @@ class ShiftAttendanceControllerTests {
         // Attempt second clock in while active
         ClockInRequest request2 = new ClockInRequest(testStaffId, "Terminal #02", "Second punch");
         mockMvc.perform(post("/api/v1/shifts/clock-in")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request2)))
             .andExpect(status().isConflict())
@@ -118,7 +130,8 @@ class ShiftAttendanceControllerTests {
         activeShift.setClockIn(clockInTime);
         shiftRepository.save(activeShift);
 
-        mockMvc.perform(get("/api/v1/shifts/active/" + testStaffId))
+        mockMvc.perform(get("/api/v1/shifts/active/" + testStaffId)
+                .cookie(staffCookies()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.hasActiveShift").value(true))
             .andExpect(jsonPath("$.shift.id").value(activeShift.getId().toString()))
@@ -136,6 +149,7 @@ class ShiftAttendanceControllerTests {
         // Toggle to break
         ToggleBreakRequest toggle1 = new ToggleBreakRequest(shift.getId(), testStaffId);
         mockMvc.perform(post("/api/v1/shifts/toggle-break")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(toggle1)))
             .andExpect(status().isOk())
@@ -147,6 +161,7 @@ class ShiftAttendanceControllerTests {
 
         // Toggle back to on_shift
         mockMvc.perform(post("/api/v1/shifts/toggle-break")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(toggle1)))
             .andExpect(status().isOk())
@@ -168,6 +183,7 @@ class ShiftAttendanceControllerTests {
 
         ClockOutRequest request = new ClockOutRequest(shift.getId(), testStaffId, "Closing store");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -192,6 +208,7 @@ class ShiftAttendanceControllerTests {
         // Attempt clock out on completed shift
         ClockOutRequest request1 = new ClockOutRequest(shift.getId(), testStaffId, "Repeat clockout");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request1)))
             .andExpect(status().isBadRequest())
@@ -201,6 +218,7 @@ class ShiftAttendanceControllerTests {
         UUID randomId = UUID.randomUUID();
         ClockOutRequest request2 = new ClockOutRequest(randomId, testStaffId, "Non existent");
         mockMvc.perform(post("/api/v1/shifts/clock-out")
+                .cookie(staffCookies())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request2)))
             .andExpect(status().isNotFound())
@@ -220,7 +238,8 @@ class ShiftAttendanceControllerTests {
         shift2.setDurationSeconds(18000); // 5 hours
         shiftRepository.save(shift2);
 
-        mockMvc.perform(get("/api/v1/staff/attendance-history?staffId=" + testStaffId + "&page=0&size=10"))
+        mockMvc.perform(get("/api/v1/staff/attendance-history?staffId=" + testStaffId + "&page=0&size=10")
+                .cookie(staffCookies()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.shifts", hasSize(2)))
             .andExpect(jsonPath("$.totalMinutesWorked").value(540)) // 9 hours = 540 minutes
