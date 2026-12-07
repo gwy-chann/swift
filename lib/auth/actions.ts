@@ -151,6 +151,23 @@ async function verifyDemoPassword(
     : ["staff123", "staff123••••••••"];
 
   if (validDemoPasswords.includes(cleanPassword)) {
+    // Establish a real Supabase Auth session so role-scoped RLS (SIAA-137)
+    // authenticates downstream server actions instead of falling back to `anon`.
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password: "swift123",
+      });
+      if (error) {
+        await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password: cleanPassword,
+        });
+      }
+    } catch {
+      // Offline / unit-test fallback: demo cookies still allow access in tests
+    }
     return true;
   }
 
