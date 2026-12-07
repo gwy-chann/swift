@@ -35,6 +35,7 @@ services:
       - DATABASE_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
       - ADMIN_ELEVATION_PASSWORD=${ADMIN_ELEVATION_PASSWORD:?ADMIN_ELEVATION_PASSWORD must be set}
       - ADMIN_ELEVATION_PIN=${ADMIN_ELEVATION_PIN:?ADMIN_ELEVATION_PIN must be set}
+      - SWIFT_CORS_ALLOWED_ORIGINS=${SWIFT_CORS_ALLOWED_ORIGINS:?SWIFT_CORS_ALLOWED_ORIGINS must be set to explicit production origins}
     depends_on:
       swift-postgres:
         condition: service_healthy

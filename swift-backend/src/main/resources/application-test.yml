@@ -6,6 +6,8 @@ spring:
     username: sa
     password: ""
     driver-class-name: org.h2.Driver
+    hikari:
+      connection-init-sql: "SELECT 1"
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
@@ -26,9 +28,12 @@ management:
     prometheus:
       enabled: true
     health:
-      show-details: always
+      show-details: when_authorized
+      roles: ADMIN
 
 swift:
+  cors:
+    allowed-origins: http://localhost:3000,http://127.0.0.1:3000
   auth:
     supabase-url: http://localhost:54321
     jwks-url: http://localhost:54321/auth/v1/.well-known/jwks.json

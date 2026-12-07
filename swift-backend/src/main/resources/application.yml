@@ -48,14 +48,50 @@ management:
     prometheus:
       enabled: true
     health:
-      show-details: ${ACTUATOR_HEALTH_SHOW_DETAILS:never}
+      show-details: ${ACTUATOR_HEALTH_SHOW_DETAILS:when_authorized}
+      roles: ADMIN
       probes:
         enabled: true
 
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+
 swift:
+  cors:
+    allowed-origins: ${SWIFT_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   auth:
     supabase-url: ${NEXT_PUBLIC_SUPABASE_URL:}
     jwks-url: ${SUPABASE_JWKS_URL:${NEXT_PUBLIC_SUPABASE_URL:}/auth/v1/.well-known/jwks.json}
     admin-elevation-password: ${ADMIN_ELEVATION_PASSWORD:}
     admin-elevation-pin: ${ADMIN_ELEVATION_PIN:}
+
+---
+# ==============================================================================
+# Production Security Hardening Profile (SPRING_PROFILES_ACTIVE=prod)
+# SIAA-140 / [SEC-04]: Disable Swagger/OpenAPI, restrict Actuator health details
+# to authorized ADMIN principals, and fail-closed on CORS origins unless set.
+# ==============================================================================
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: when_authorized
+      roles: ADMIN
+
+swift:
+  cors:
+    allowed-origins: ${SWIFT_CORS_ALLOWED_ORIGINS:}
 

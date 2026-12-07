@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -22,6 +23,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/pos")
+@PreAuthorize("hasAnyRole('ADMIN', 'CASHIER')")
 @Tag(name = "POS Checkout Engine", description = "High-concurrency POS checkout orchestration, row-level locking, and thermal receipts")
 public class PosCheckoutController {
 
