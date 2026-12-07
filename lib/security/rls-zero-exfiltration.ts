@@ -62,15 +62,21 @@ export function discoverPublicTablesFromMigrations(migrationsDir: string): strin
     .sort();
 
   const tables = new Set<string>();
-  const createTableRegex =
-    /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:"?public"?\.)|(?![a-zA-Z0-9_"]+\.))"?([a-zA-Z_][a-zA-Z0-9_]*)"?/gi;
+  const createTableRegex = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)/gi;
 
   for (const file of files) {
     const rawSql = readFileSync(path.join(migrationsDir, file), 'utf8');
     const executable = stripSqlComments(rawSql);
     for (const match of executable.matchAll(createTableRegex)) {
-      const tableName = match[1].toLowerCase();
-      tables.add(tableName);
+      const rawIdentifier = match[1].replaceAll('"', '');
+      if (rawIdentifier.includes('.')) {
+        const [schema, table] = rawIdentifier.split('.');
+        if (schema.toLowerCase() === 'public' && table) {
+          tables.add(table.toLowerCase());
+        }
+      } else if (rawIdentifier) {
+        tables.add(rawIdentifier.toLowerCase());
+      }
     }
   }
 
@@ -331,7 +337,10 @@ export async function probeLivePostgrestAnonAccess(options: {
   fetchImpl?: typeof fetch;
 }): Promise<LivePostgrestProbeResult[]> {
   const fetchFn = options.fetchImpl ?? fetch;
-  const baseUrl = options.supabaseUrl.replace(/\/+$/, '');
+  let baseUrl = options.supabaseUrl;
+  while (baseUrl.endsWith('/')) {
+    baseUrl = baseUrl.slice(0, -1);
+  }
   const headers = {
     apikey: options.anonKey,
     Authorization: `Bearer ${options.anonKey}`,
