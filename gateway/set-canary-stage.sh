@@ -28,7 +28,7 @@ echo "==========================================================================
 
 CONF_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nginx-strangler-gateway.conf"
 
-sed -i -E "s/X-Swift-Canary-Stage \"STAGE_[0-9]+\"/X-Swift-Canary-Stage \"STAGE_${STAGE}\"/g" "$CONF_PATH"
+sed -i -E "s/default \"STAGE_[0-9]+\";/default \"STAGE_${STAGE}\";/g" "$CONF_PATH"
 
 echo "Configuration updated successfully."
 echo "Reloading NGINX gateway..."

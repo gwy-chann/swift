@@ -18,6 +18,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    volumes:
+      - ./gateway/nginx-strangler-gateway.conf:/etc/nginx/nginx.conf:ro
+      - ${NGINX_TLS_CERT_DIR:?NGINX_TLS_CERT_DIR must point to server.crt and server.key}:/etc/nginx/certs:ro
     networks:
       - swift-edge
       - swift-internal

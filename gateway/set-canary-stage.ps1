@@ -33,8 +33,8 @@ if (-not (Test-Path $confPath)) {
 
 $conf = Get-Content $confPath -Raw
 
-# Update weights
-$conf = $conf -replace "add_header X-Swift-Canary-Stage \`"STAGE_\d+\`"", "add_header X-Swift-Canary-Stage `"STAGE_$Stage`""
+# Update internal canary stage telemetry map (never emitted as a public response header)
+$conf = $conf -replace 'default\s+"STAGE_\d+";', "default `"STAGE_$Stage`";"
 
 if ($Stage -eq 100) {
     $canaryPool = @"
