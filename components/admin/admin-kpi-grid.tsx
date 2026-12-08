@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   TrendingUp,
-  Wrench,
   AlertTriangle,
   Radio,
 } from 'lucide-react';
@@ -13,7 +12,6 @@ import { useExecutiveRealtime } from '@/lib/analytics/use-executive-realtime';
 import {
   formatPhilippinePeso,
   calculateGrowthVariance,
-  formatWorkOrdersQueue,
   formatNetProfitMargin,
   deriveCriticalLowStockState,
 } from '@/lib/analytics/kpi-calculator';
@@ -24,8 +22,6 @@ export interface AdminKpiGridProps {
   revenueGrowthPct?: number;
   livePulse?: boolean;
   salesIncrement?: number | null;
-  activeWorkOrders?: number;
-  pendingPartsWorkOrders?: number;
   netProfitMarginPct?: number;
   grossProfitAmount?: number;
   lowStockCount?: number;
@@ -122,11 +118,10 @@ function KpiCardInner({ kpi }: Readonly<{ kpi: KpiCardItem }>) {
 }
 
 export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
-  const [internalGrossRevenue, setInternalGrossRevenue] = useState(45230.0);
+  const [internalGrossRevenue, setInternalGrossRevenue] = useState(0);
   const [internalLivePulse, setInternalLivePulse] = useState(false);
   const [internalSalesIncrement, setInternalSalesIncrement] = useState<number | null>(null);
-  const [internalPendingParts, setInternalPendingParts] = useState(3);
-  const [internalLowStockCount, setInternalLowStockCount] = useState(3);
+  const [internalLowStockCount, setInternalLowStockCount] = useState(0);
   const [internalStockDanger, setInternalStockDanger] = useState(false);
 
   const isControlled = props.grossRevenue !== undefined;
@@ -139,11 +134,6 @@ export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
       setInternalLivePulse(true);
       setTimeout(() => setInternalLivePulse(false), 4000);
     },
-    onWorkOrderChange: (wo) => {
-      if (wo.status === 'PENDING_PARTS') {
-        setInternalPendingParts((prev) => prev + 1);
-      }
-    },
     onStockAlert: () => {
       setInternalLowStockCount((prev) => prev + 1);
       setInternalStockDanger(true);
@@ -153,9 +143,7 @@ export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
   const grossRevenue = isControlled ? props.grossRevenue! : internalGrossRevenue;
   const livePulse = isControlled ? (props.livePulse ?? false) : internalLivePulse;
   const salesIncrement = isControlled ? props.salesIncrement : internalSalesIncrement;
-  const activeOrders = isControlled ? (props.activeWorkOrders ?? 8) : 8;
-  const pendingParts = isControlled ? (props.pendingPartsWorkOrders ?? 3) : internalPendingParts;
-  const lowStockCount = isControlled ? (props.lowStockCount ?? 3) : internalLowStockCount;
+  const lowStockCount = isControlled ? (props.lowStockCount ?? 0) : internalLowStockCount;
   const isStockDanger = isControlled ? (props.isLowStockDanger ?? false) : internalStockDanger;
 
   // Calculation synthesis
@@ -164,10 +152,9 @@ export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
     props.grossRevenueYesterday,
     props.revenueGrowthPct
   );
-  const workOrdersQueue = formatWorkOrdersQueue(activeOrders, pendingParts);
   const netProfit = formatNetProfitMargin(
-    props.netProfitMarginPct ?? 34.8,
-    props.grossProfitAmount ?? 182400.0
+    props.netProfitMarginPct ?? 0,
+    props.grossProfitAmount ?? 0
   );
   const lowStockState = deriveCriticalLowStockState(
     lowStockCount,
@@ -185,16 +172,6 @@ export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
       subtext: getRevenueSubtext(livePulse, salesIncrement, revenueVariance.formattedText),
       subtextColor: livePulse || revenueVariance.isPositive ? 'text-success' : 'text-danger',
       icon: PesoIcon,
-    },
-    {
-      id: 'kpi-work-orders',
-      title: 'Work Orders Queue',
-      badge: 'Service Bay',
-      badgeVariant: 'default',
-      value: workOrdersQueue.value,
-      subtext: workOrdersQueue.subtext,
-      subtextColor: 'text-accent',
-      icon: Wrench,
     },
     {
       id: 'kpi-net-profit',
@@ -223,7 +200,7 @@ export function AdminKpiGrid(props: Readonly<AdminKpiGridProps> = {}) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       {kpiCards.map((kpi) => {
         const borderClass = getCardBorderClass(kpi.badgeVariant);
         const baseClasses = `p-5 rounded-lg bg-bg-card border transition-all flex flex-col justify-between shadow-xs ${borderClass}`;
