@@ -19,6 +19,9 @@ interface SupabaseTransactionItemRow {
   shelf_location?: string | null;
 }
 
+type NullableNumeric = number | string | null;
+type NullablePrismaNumeric = { toString(): string } | number | null;
+
 interface SupabaseTransactionRow {
   id: string;
   receipt_number: string;
@@ -33,9 +36,9 @@ interface SupabaseTransactionRow {
   cash_tendered: number | string;
   change_due: number | string;
   payment_method: string;
-  vatable_sales?: number | string | null;
-  vat_amount?: number | string | null;
-  tax_exempt_sales?: number | string | null;
+  vatable_sales?: NullableNumeric;
+  vat_amount?: NullableNumeric;
+  tax_exempt_sales?: NullableNumeric;
   created_at: string;
   items?: SupabaseTransactionItemRow[];
 }
@@ -67,11 +70,54 @@ interface PrismaTransactionRecord {
   cashTendered: { toString(): string } | number;
   changeDue: { toString(): string } | number;
   paymentMethod: string;
-  vatableSales?: { toString(): string } | number | null;
-  vatAmount?: { toString(): string } | number | null;
-  taxExemptSales?: { toString(): string } | number | null;
+  vatableSales?: NullablePrismaNumeric;
+  vatAmount?: NullablePrismaNumeric;
+  taxExemptSales?: NullablePrismaNumeric;
   createdAt: Date;
   items?: PrismaTransactionItemRecord[];
+}
+
+async function queryTransactionsFromClient(
+  client: Awaited<ReturnType<typeof import('../supabase/server.ts').createClient>>,
+  safeLimit: number,
+  shouldFilterTests: boolean
+) {
+  let query = client
+    .from('transactions')
+    .select('*, items:transaction_items(*)')
+    .order('created_at', { ascending: false });
+
+  if (shouldFilterTests) {
+    query = query
+      .not('receipt_number', 'like', 'TX-TEST%')
+      .not('receipt_number', 'like', 'TX-CLAIM%')
+      .not('receipt_number', 'like', 'TX-77%')
+      .not('receipt_number', 'like', 'TX-PARTS%')
+      .not('receipt_number', 'like', 'TX-INTAKE%')
+      .not('receipt_number', 'like', 'TX-MULTI%')
+      .not('receipt_number', 'like', 'TX-DEFAULTS%');
+  }
+
+  return query.limit(safeLimit);
+}
+
+async function fetchTransactionsWithFallback(
+  safeLimit: number,
+  shouldFilterTests: boolean
+): Promise<SupabaseTransactionRow[] | null> {
+  const { createClient, createAdminClient } = await import('../supabase/server.ts');
+  const supabase = await createClient();
+  let { data, error } = await queryTransactionsFromClient(supabase, safeLimit, shouldFilterTests);
+
+  if (error) {
+    const adminRes = await queryTransactionsFromClient(createAdminClient(), safeLimit, shouldFilterTests);
+    if (!adminRes.error) {
+      data = adminRes.data;
+      error = null;
+    }
+  }
+
+  return !error && data ? (data as unknown as SupabaseTransactionRow[]) : null;
 }
 
 /**
@@ -91,28 +137,8 @@ export async function getTransactionsAction(
   const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 250)));
   const shouldFilterTests = options?.filterTestRecords ?? true;
   try {
-    const { createClient } = await import('../supabase/server.ts');
-    const supabase = await createClient();
-    let query = supabase
-      .from('transactions')
-      .select('*, items:transaction_items(*)')
-      .order('created_at', { ascending: false });
-
-    if (shouldFilterTests) {
-      query = query
-        .not('receipt_number', 'like', 'TX-TEST%')
-        .not('receipt_number', 'like', 'TX-CLAIM%')
-        .not('receipt_number', 'like', 'TX-77%')
-        .not('receipt_number', 'like', 'TX-PARTS%')
-        .not('receipt_number', 'like', 'TX-INTAKE%')
-        .not('receipt_number', 'like', 'TX-MULTI%')
-        .not('receipt_number', 'like', 'TX-DEFAULTS%');
-    }
-
-    const { data, error } = await query.limit(safeLimit);
-
-    if (!error && data) {
-      const rows = data as unknown as SupabaseTransactionRow[];
+    const rows = await fetchTransactionsWithFallback(safeLimit, shouldFilterTests);
+    if (rows) {
       return rows.map((t) => {
         const totalDue = Number(t.total_due);
         const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
@@ -267,20 +293,42 @@ export async function getTransactionsAction(
  * Server action to retrieve a specific transaction by receipt number.
  * Queries Supabase first, falling back to cached list or test fixture fallback.
  */
+async function fetchTransactionByReceiptWithFallback(
+  receiptNumber: string
+): Promise<SupabaseTransactionRow | null> {
+  const { createClient, createAdminClient } = await import('../supabase/server.ts');
+  const supabase = await createClient();
+  let { data, error } = await supabase
+    .from('transactions')
+    .select('*, items:transaction_items(*)')
+    .eq('receipt_number', receiptNumber)
+    .maybeSingle();
+
+  if (error) {
+    const { requireActionSession } = await import('../security/api-guard.ts');
+    const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+    if (auth.authorized) {
+      const adminRes = await createAdminClient()
+        .from('transactions')
+        .select('*, items:transaction_items(*)')
+        .eq('receipt_number', receiptNumber)
+        .maybeSingle();
+      if (!adminRes.error) {
+        data = adminRes.data;
+        error = null;
+      }
+    }
+  }
+
+  return !error && data ? (data as unknown as SupabaseTransactionRow) : null;
+}
+
 export async function getTransactionByReceiptAction(
   receiptNumber: string
 ): Promise<DbTransaction | null> {
   try {
-    const { createClient } = await import('../supabase/server.ts');
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('*, items:transaction_items(*)')
-      .eq('receipt_number', receiptNumber)
-      .maybeSingle();
-
-    if (!error && data) {
-      const t = data as unknown as SupabaseTransactionRow;
+    const t = await fetchTransactionByReceiptWithFallback(receiptNumber);
+    if (t) {
       const totalDue = Number(t.total_due);
       const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
       const vatableSales =
