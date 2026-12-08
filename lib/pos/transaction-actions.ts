@@ -1,10 +1,17 @@
 'use server';
 
 import { getPrismaClient } from '../prisma.ts';
+import { calculateWarrantyStatus, STORE_WARRANTY_DAYS } from '../staff/warranty.ts';
 import type { DbTransaction, ThermalReceiptData } from '../types/transaction.ts';
 import { calculateVatBreakdown } from './cash-tender.ts';
 import { mapDbTransactionToThermalReceipt } from './contracts.ts';
 import { MOCK_TRANSACTIONS } from './mock-transactions.ts';
+
+const MS_PER_DAY = 86_400_000;
+
+function getWarrantyCutoffDate(now: Date = new Date()): Date {
+  return new Date(now.getTime() - STORE_WARRANTY_DAYS * MS_PER_DAY);
+}
 
 interface SupabaseTransactionItemRow {
   id?: string;
@@ -80,12 +87,17 @@ interface PrismaTransactionRecord {
 async function queryTransactionsFromClient(
   client: Awaited<ReturnType<typeof import('../supabase/server.ts').createClient>>,
   safeLimit: number,
-  shouldFilterTests: boolean
+  shouldFilterTests: boolean,
+  minCreatedAtIso?: string
 ) {
   let query = client
     .from('transactions')
     .select('*, items:transaction_items(*)')
     .order('created_at', { ascending: false });
+
+  if (minCreatedAtIso) {
+    query = query.gte('created_at', minCreatedAtIso);
+  }
 
   if (shouldFilterTests) {
     query = query
@@ -103,14 +115,25 @@ async function queryTransactionsFromClient(
 
 async function fetchTransactionsWithFallback(
   safeLimit: number,
-  shouldFilterTests: boolean
+  shouldFilterTests: boolean,
+  minCreatedAtIso?: string
 ): Promise<SupabaseTransactionRow[] | null> {
   const { createClient, createAdminClient } = await import('../supabase/server.ts');
   const supabase = await createClient();
-  let { data, error } = await queryTransactionsFromClient(supabase, safeLimit, shouldFilterTests);
+  let { data, error } = await queryTransactionsFromClient(
+    supabase,
+    safeLimit,
+    shouldFilterTests,
+    minCreatedAtIso
+  );
 
   if (error) {
-    const adminRes = await queryTransactionsFromClient(createAdminClient(), safeLimit, shouldFilterTests);
+    const adminRes = await queryTransactionsFromClient(
+      createAdminClient(),
+      safeLimit,
+      shouldFilterTests,
+      minCreatedAtIso
+    );
     if (!adminRes.error) {
       data = adminRes.data;
       error = null;
@@ -120,9 +143,154 @@ async function fetchTransactionsWithFallback(
   return !error && data ? (data as unknown as SupabaseTransactionRow[]) : null;
 }
 
+function mapSupabaseTransactionRow(t: SupabaseTransactionRow): DbTransaction {
+  const totalDue = Number(t.total_due);
+  const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
+  const vatableSales =
+    t.vatable_sales !== undefined && t.vatable_sales !== null
+      ? Number(t.vatable_sales)
+      : vatFallback.vatableSales;
+  const vatAmount =
+    t.vat_amount !== undefined && t.vat_amount !== null
+      ? Number(t.vat_amount)
+      : vatFallback.vatAmount;
+  const taxExemptSales =
+    t.tax_exempt_sales !== undefined && t.tax_exempt_sales !== null
+      ? Number(t.tax_exempt_sales)
+      : vatFallback.taxExemptSales;
+
+  return {
+    id: t.id,
+    receipt_number: t.receipt_number,
+    cashier_id: t.cashier_id,
+    cashier_name: t.cashier_name,
+    pricing_mode: t.pricing_mode,
+    subtotal: Number(t.subtotal),
+    discount_type: t.discount_type,
+    discount_rate: Number(t.discount_rate),
+    discount_amount: Number(t.discount_amount),
+    total_due: totalDue,
+    cash_tendered: Number(t.cash_tendered),
+    change_due: Number(t.change_due),
+    payment_method: t.payment_method,
+    vatable_sales: vatableSales,
+    vat_amount: vatAmount,
+    tax_exempt_sales: taxExemptSales,
+    created_at: t.created_at,
+    items: (t.items || []).map((i) => ({
+      id: i.id,
+      transaction_id: i.transaction_id,
+      item_type: i.item_type,
+      item_sku_or_code: i.item_sku_or_code,
+      item_name: i.item_name,
+      unit_price: Number(i.unit_price),
+      quantity: Number(i.quantity),
+      subtotal: Number(i.subtotal),
+      bay: i.bay,
+      shelf_location: i.shelf_location,
+    })),
+  };
+}
+
+function mapPrismaTransactionRecord(t: PrismaTransactionRecord): DbTransaction {
+  const totalDue = Number(t.totalDue);
+  const vatFallback = calculateVatBreakdown(totalDue, t.discountType);
+  const vatableSales =
+    t.vatableSales !== undefined && t.vatableSales !== null
+      ? Number(t.vatableSales)
+      : vatFallback.vatableSales;
+  const vatAmount =
+    t.vatAmount !== undefined && t.vatAmount !== null
+      ? Number(t.vatAmount)
+      : vatFallback.vatAmount;
+  const taxExemptSales =
+    t.taxExemptSales !== undefined && t.taxExemptSales !== null
+      ? Number(t.taxExemptSales)
+      : vatFallback.taxExemptSales;
+
+  return {
+    id: t.id,
+    receipt_number: t.receiptNumber,
+    cashier_id: t.cashierId,
+    cashier_name: t.cashierName,
+    pricing_mode: t.pricingMode as 'retail' | 'wholesale',
+    subtotal: Number(t.subtotal),
+    discount_type: t.discountType,
+    discount_rate: Number(t.discountRate),
+    discount_amount: Number(t.discountAmount),
+    total_due: totalDue,
+    cash_tendered: Number(t.cashTendered),
+    change_due: Number(t.changeDue),
+    payment_method: t.paymentMethod,
+    vatable_sales: vatableSales,
+    vat_amount: vatAmount,
+    tax_exempt_sales: taxExemptSales,
+    created_at: t.createdAt?.toISOString?.() || String(t.createdAt),
+    items: (t.items || []).map((i) => ({
+      id: i.id,
+      transaction_id: i.transactionId,
+      item_type: i.itemType as 'part' | 'service',
+      item_sku_or_code: i.itemSkuOrCode,
+      item_name: i.itemName,
+      unit_price: Number(i.unitPrice),
+      quantity: Number(i.quantity),
+      subtotal: Number(i.subtotal),
+      bay: i.bay,
+      shelf_location: i.shelfLocation,
+    })),
+  };
+}
+
+async function fetchTransactionsFromPrisma(
+  safeLimit: number,
+  shouldFilterTests: boolean,
+  warrantyCutoffDate?: Date
+): Promise<DbTransaction[] | null> {
+  const prisma = getPrismaClient() as {
+    transaction?: {
+      findMany(args: {
+        take: number;
+        where?: unknown;
+        orderBy: { createdAt: 'desc' };
+        include: { items: boolean };
+      }): Promise<PrismaTransactionRecord[]>;
+    };
+  } | null;
+
+  if (!prisma?.transaction) {
+    return null;
+  }
+
+  const prismaWhere: Record<string, unknown> = {};
+  if (warrantyCutoffDate) {
+    prismaWhere.createdAt = { gte: warrantyCutoffDate };
+  }
+  if (shouldFilterTests) {
+    prismaWhere.NOT = [
+      { receiptNumber: { startsWith: 'TX-TEST' } },
+      { receiptNumber: { startsWith: 'TX-CLAIM' } },
+      { receiptNumber: { startsWith: 'TX-77' } },
+      { receiptNumber: { startsWith: 'TX-PARTS' } },
+      { receiptNumber: { startsWith: 'TX-INTAKE' } },
+      { receiptNumber: { startsWith: 'TX-MULTI' } },
+      { receiptNumber: { startsWith: 'TX-DEFAULTS' } },
+    ];
+  }
+
+  const records = await prisma.transaction.findMany({
+    take: safeLimit,
+    where: Object.keys(prismaWhere).length > 0 ? prismaWhere : undefined,
+    orderBy: { createdAt: 'desc' },
+    include: { items: true },
+  });
+
+  return records ? records.map(mapPrismaTransactionRecord) : null;
+}
+
 /**
  * Server action to retrieve recent transactions with their itemized lines.
- * Queries Supabase, falls back to Prisma, then MOCK_TRANSACTIONS.
+ * Queries Supabase, falls back to Prisma, then empty array.
+ * Non-admin staff accounts are strictly scoped to active-warranty transactions (<= 7 days).
  */
 export async function getTransactionsAction(
   limit = 250,
@@ -134,59 +302,16 @@ export async function getTransactionsAction(
     return [];
   }
 
+  const isAdmin = auth.session.role === 'admin';
+  const warrantyCutoffDate = isAdmin ? undefined : getWarrantyCutoffDate();
+  const minCreatedAtIso = warrantyCutoffDate?.toISOString();
+
   const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 250)));
   const shouldFilterTests = options?.filterTestRecords ?? true;
   try {
-    const rows = await fetchTransactionsWithFallback(safeLimit, shouldFilterTests);
+    const rows = await fetchTransactionsWithFallback(safeLimit, shouldFilterTests, minCreatedAtIso);
     if (rows) {
-      return rows.map((t) => {
-        const totalDue = Number(t.total_due);
-        const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
-        const vatableSales =
-          t.vatable_sales !== undefined && t.vatable_sales !== null
-            ? Number(t.vatable_sales)
-            : vatFallback.vatableSales;
-        const vatAmount =
-          t.vat_amount !== undefined && t.vat_amount !== null
-            ? Number(t.vat_amount)
-            : vatFallback.vatAmount;
-        const taxExemptSales =
-          t.tax_exempt_sales !== undefined && t.tax_exempt_sales !== null
-            ? Number(t.tax_exempt_sales)
-            : vatFallback.taxExemptSales;
-
-        return {
-          id: t.id,
-          receipt_number: t.receipt_number,
-          cashier_id: t.cashier_id,
-          cashier_name: t.cashier_name,
-          pricing_mode: t.pricing_mode,
-          subtotal: Number(t.subtotal),
-          discount_type: t.discount_type,
-          discount_rate: Number(t.discount_rate),
-          discount_amount: Number(t.discount_amount),
-          total_due: totalDue,
-          cash_tendered: Number(t.cash_tendered),
-          change_due: Number(t.change_due),
-          payment_method: t.payment_method,
-          vatable_sales: vatableSales,
-          vat_amount: vatAmount,
-          tax_exempt_sales: taxExemptSales,
-          created_at: t.created_at,
-          items: (t.items || []).map((i) => ({
-            id: i.id,
-            transaction_id: i.transaction_id,
-            item_type: i.item_type,
-            item_sku_or_code: i.item_sku_or_code,
-            item_name: i.item_name,
-            unit_price: Number(i.unit_price),
-            quantity: Number(i.quantity),
-            subtotal: Number(i.subtotal),
-            bay: i.bay,
-            shelf_location: i.shelf_location,
-          })),
-        };
-      });
+      return rows.map(mapSupabaseTransactionRow);
     }
   } catch (error) {
     console.warn(
@@ -197,87 +322,13 @@ export async function getTransactionsAction(
 
   // Fallback to Prisma ORM
   try {
-    const prisma = getPrismaClient() as {
-      transaction?: {
-        findMany(args: {
-          take: number;
-          where?: unknown;
-          orderBy: { createdAt: 'desc' };
-          include: { items: boolean };
-        }): Promise<PrismaTransactionRecord[]>;
-      };
-    } | null;
-
-    if (prisma?.transaction) {
-      const records = await prisma.transaction.findMany({
-        take: limit,
-        where: shouldFilterTests
-          ? {
-              NOT: [
-                { receiptNumber: { startsWith: 'TX-TEST' } },
-                { receiptNumber: { startsWith: 'TX-CLAIM' } },
-                { receiptNumber: { startsWith: 'TX-77' } },
-                { receiptNumber: { startsWith: 'TX-PARTS' } },
-                { receiptNumber: { startsWith: 'TX-INTAKE' } },
-                { receiptNumber: { startsWith: 'TX-MULTI' } },
-                { receiptNumber: { startsWith: 'TX-DEFAULTS' } },
-              ],
-            }
-          : undefined,
-        orderBy: { createdAt: 'desc' },
-        include: { items: true },
-      });
-
-      if (records) {
-        return records.map((t) => {
-          const totalDue = Number(t.totalDue);
-          const vatFallback = calculateVatBreakdown(totalDue, t.discountType);
-          const vatableSales =
-            t.vatableSales !== undefined && t.vatableSales !== null
-              ? Number(t.vatableSales)
-              : vatFallback.vatableSales;
-          const vatAmount =
-            t.vatAmount !== undefined && t.vatAmount !== null
-              ? Number(t.vatAmount)
-              : vatFallback.vatAmount;
-          const taxExemptSales =
-            t.taxExemptSales !== undefined && t.taxExemptSales !== null
-              ? Number(t.taxExemptSales)
-              : vatFallback.taxExemptSales;
-
-          return {
-            id: t.id,
-            receipt_number: t.receiptNumber,
-            cashier_id: t.cashierId,
-            cashier_name: t.cashierName,
-            pricing_mode: t.pricingMode as 'retail' | 'wholesale',
-            subtotal: Number(t.subtotal),
-            discount_type: t.discountType,
-            discount_rate: Number(t.discountRate),
-            discount_amount: Number(t.discountAmount),
-            total_due: totalDue,
-            cash_tendered: Number(t.cashTendered),
-            change_due: Number(t.changeDue),
-            payment_method: t.paymentMethod,
-            vatable_sales: vatableSales,
-            vat_amount: vatAmount,
-            tax_exempt_sales: taxExemptSales,
-            created_at: t.createdAt?.toISOString?.() || String(t.createdAt),
-            items: (t.items || []).map((i) => ({
-              id: i.id,
-              transaction_id: i.transactionId,
-              item_type: i.itemType as 'part' | 'service',
-              item_sku_or_code: i.itemSkuOrCode,
-              item_name: i.itemName,
-              unit_price: Number(i.unitPrice),
-              quantity: Number(i.quantity),
-              subtotal: Number(i.subtotal),
-              bay: i.bay,
-              shelf_location: i.shelfLocation,
-            })),
-          };
-        });
-      }
+    const prismaRows = await fetchTransactionsFromPrisma(
+      safeLimit,
+      shouldFilterTests,
+      warrantyCutoffDate
+    );
+    if (prismaRows) {
+      return prismaRows;
     }
   } catch (error) {
     console.warn(
@@ -326,55 +377,20 @@ async function fetchTransactionByReceiptWithFallback(
 export async function getTransactionByReceiptAction(
   receiptNumber: string
 ): Promise<DbTransaction | null> {
+  const { requireActionSession } = await import('../security/api-guard.ts');
+  const auth = await requireActionSession({ allowedRoles: ['admin', 'staff'] });
+  if (!auth.authorized) {
+    return null;
+  }
+  const isAdmin = auth.session.role === 'admin';
+
   try {
     const t = await fetchTransactionByReceiptWithFallback(receiptNumber);
     if (t) {
-      const totalDue = Number(t.total_due);
-      const vatFallback = calculateVatBreakdown(totalDue, t.discount_type);
-      const vatableSales =
-        t.vatable_sales !== undefined && t.vatable_sales !== null
-          ? Number(t.vatable_sales)
-          : vatFallback.vatableSales;
-      const vatAmount =
-        t.vat_amount !== undefined && t.vat_amount !== null
-          ? Number(t.vat_amount)
-          : vatFallback.vatAmount;
-      const taxExemptSales =
-        t.tax_exempt_sales !== undefined && t.tax_exempt_sales !== null
-          ? Number(t.tax_exempt_sales)
-          : vatFallback.taxExemptSales;
-
-      return {
-        id: t.id,
-        receipt_number: t.receipt_number,
-        cashier_id: t.cashier_id,
-        cashier_name: t.cashier_name,
-        pricing_mode: t.pricing_mode,
-        subtotal: Number(t.subtotal),
-        discount_type: t.discount_type,
-        discount_rate: Number(t.discount_rate),
-        discount_amount: Number(t.discount_amount),
-        total_due: totalDue,
-        cash_tendered: Number(t.cash_tendered),
-        change_due: Number(t.change_due),
-        payment_method: t.payment_method,
-        vatable_sales: vatableSales,
-        vat_amount: vatAmount,
-        tax_exempt_sales: taxExemptSales,
-        created_at: t.created_at,
-        items: (t.items || []).map((i) => ({
-          id: i.id,
-          transaction_id: i.transaction_id,
-          item_type: i.item_type,
-          item_sku_or_code: i.item_sku_or_code,
-          item_name: i.item_name,
-          unit_price: Number(i.unit_price),
-          quantity: Number(i.quantity),
-          subtotal: Number(i.subtotal),
-          bay: i.bay,
-          shelf_location: i.shelf_location,
-        })),
-      };
+      if (!isAdmin && !calculateWarrantyStatus(t.created_at).isValid) {
+        return null;
+      }
+      return mapSupabaseTransactionRow(t);
     }
   } catch (err) {
     console.warn('[getTransactionByReceiptAction] Live query error:', err);
@@ -384,7 +400,11 @@ export async function getTransactionByReceiptAction(
   const found = all.find((t) => t.receipt_number === receiptNumber);
   if (found) return found;
 
-  return MOCK_TRANSACTIONS.find((t) => t.receipt_number === receiptNumber) || null;
+  const mockFound = MOCK_TRANSACTIONS.find((t) => t.receipt_number === receiptNumber) || null;
+  if (mockFound && !isAdmin && !calculateWarrantyStatus(mockFound.created_at ?? '').isValid) {
+    return null;
+  }
+  return mockFound;
 }
 
 
