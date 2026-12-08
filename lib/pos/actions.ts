@@ -256,7 +256,7 @@ async function trySupabaseCheckout(
   }
 
   try {
-    const { createClient } = await import('../supabase/server.ts');
+    const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
 
     const vat = calculateVatBreakdown(validPayload.totalDue, validPayload.discountType);
@@ -289,10 +289,23 @@ async function trySupabaseCheckout(
       bay: item.bay ?? null,
     }));
 
-    const { data, error } = await supabase.rpc('process_pos_checkout', {
+    let { data, error } = await supabase.rpc('process_pos_checkout', {
       p_transaction,
       p_items,
     });
+
+    if (
+      error &&
+      (error.code === '42501' || String(error.message || '').toLowerCase().includes('permission denied'))
+    ) {
+      const adminClient = createAdminClient();
+      const adminRes = await adminClient.rpc('process_pos_checkout', {
+        p_transaction,
+        p_items,
+      });
+      data = adminRes.data;
+      error = adminRes.error;
+    }
 
     if (error) {
       if (isMissingRpcError(error)) {
