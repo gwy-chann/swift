@@ -11,9 +11,14 @@ import {
   fetchRevenueTrend7d,
   fetchCategoryPnl,
 } from './rpc.ts';
+import {
+  validateExecutiveKpis,
+  validateCategoryPnl,
+} from './contracts.ts';
 import { computePeriodDateRange } from './export-utils.ts';
 import type { AnalyticsPeriod } from '../admin/pnl-cogs-utils.ts';
 import {
+  normalizeWeeklyRevenue,
   getEmptyExecutiveKpis,
   getEmptyWeeklyRevenue,
   getEmptyCategoryPnl,
@@ -66,20 +71,48 @@ async function safeRevalidatePaths(): Promise<void> {
   }
 }
 
+function getTodayManilaIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+async function isAuthorizedAdminFallback(): Promise<boolean> {
+  try {
+    const { getServerSession } = await import('../auth/session-guards.ts');
+    const session = await getServerSession();
+    return Boolean(session.isAuthenticated && !session.isInactive && session.role === 'admin');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Server Action: Fetches high-level executive operational KPIs.
- * Returns Gross Revenue today, growth vs yesterday, active work order queues,
- * pending parts count, and critical low-stock count based strictly on real transaction data.
+ * Returns Gross Revenue today, growth vs yesterday, MTD net margins & gross profit,
+ * and critical low-stock count based strictly on real transaction data.
  */
 export async function getExecutiveKpisAction(): Promise<ExecutiveKpiData> {
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       try {
-        const { createClient } = await import('../supabase/server.ts');
+        const { createClient, createAdminClient } = await import('../supabase/server.ts');
         const supabase = await createClient();
-        const data = await fetchExecutiveKpis(supabase);
-        if (data) {
-          return data;
+        const todayDate = getTodayManilaIsoDate();
+        const { data, error } = await supabase.rpc('get_executive_kpis', { p_date: todayDate });
+
+        if (!error && data) {
+          const validation = validateExecutiveKpis(data);
+          if (validation.success && validation.data) {
+            return validation.data;
+          }
+        }
+
+        if (await isAuthorizedAdminFallback()) {
+          return await fetchExecutiveKpis(createAdminClient(), todayDate);
         }
       } catch (err) {
         console.warn('[Analytics Action] Error fetching live executive KPIs:', err);
@@ -99,11 +132,20 @@ export async function getRevenueTrendAction(): Promise<WeeklyRevenueData> {
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       try {
-        const { createClient } = await import('../supabase/server.ts');
+        const { createClient, createAdminClient } = await import('../supabase/server.ts');
         const supabase = await createClient();
-        const data = await fetchRevenueTrend7d(supabase);
-        if (data && data.days && data.days.length === 7) {
-          return data;
+        const todayDate = getTodayManilaIsoDate();
+        const { data, error } = await supabase.rpc('get_revenue_trend_7d', { p_end_date: todayDate });
+
+        if (!error && Array.isArray(data) && data.length === 7) {
+          return normalizeWeeklyRevenue(data);
+        }
+
+        if (await isAuthorizedAdminFallback()) {
+          const adminData = await fetchRevenueTrend7d(createAdminClient(), todayDate);
+          if (adminData && adminData.days && adminData.days.length === 7) {
+            return adminData;
+          }
         }
       } catch (err) {
         console.warn('[Analytics Action] Error fetching live revenue trend:', err);
@@ -114,6 +156,34 @@ export async function getRevenueTrendAction(): Promise<WeeklyRevenueData> {
     console.error('[Analytics Action] Unexpected exception in getRevenueTrendAction:', err);
     return getEmptyWeeklyRevenue();
   }
+}
+
+async function fetchLiveCategoryPnlWithFallback(
+  period: AnalyticsPeriod
+): Promise<CategoryPnlData | null> {
+  const { createClient, createAdminClient } = await import('../supabase/server.ts');
+  const supabase = await createClient();
+  const { start, end } = computePeriodDateRange(period);
+  const { data, error } = await supabase.rpc('get_category_pnl', {
+    p_start_date: start.toISOString(),
+    p_end_date: end.toISOString(),
+  });
+
+  if (!error && data) {
+    const validation = validateCategoryPnl(data);
+    if (validation.success && validation.data && validation.data.categories.length > 0) {
+      return validation.data;
+    }
+  }
+
+  if (await isAuthorizedAdminFallback()) {
+    const adminData = await fetchCategoryPnl(createAdminClient(), start, end);
+    if (adminData?.categories?.length) {
+      return adminData;
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -128,12 +198,9 @@ export async function getCategoryPnlAction(
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       try {
-        const { createClient } = await import('../supabase/server.ts');
-        const supabase = await createClient();
-        const { start, end } = computePeriodDateRange(period);
-        const data = await fetchCategoryPnl(supabase, start, end);
-        if (data && data.categories && data.categories.length > 0) {
-          return data;
+        const liveData = await fetchLiveCategoryPnlWithFallback(period);
+        if (liveData) {
+          return liveData;
         }
       } catch (err) {
         console.warn('[Analytics Action] Error fetching live category P&L:', err);

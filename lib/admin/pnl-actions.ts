@@ -49,22 +49,45 @@ export async function getCategoryPnlBreakdownAction(
   const { startDate, endDate } = getPeriodTimestampRange(safePeriod);
 
   try {
-    const { createClient } = await import('../supabase/server.ts');
+    const { createClient, createAdminClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
 
     // Query actual invoice count from transactions table for this date range
-    const { count: actualInvoiceCount, error: countError } = await supabase
+    let { count: actualInvoiceCount, error: countError } = await supabase
       .from('transactions')
       .select('*', { count: 'exact', head: true })
       .gte('created_at', startDate)
       .lte('created_at', endDate);
 
+    if (countError) {
+      const adminCountRes = await createAdminClient()
+        .from('transactions')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', startDate)
+        .lte('created_at', endDate);
+      if (!adminCountRes.error) {
+        actualInvoiceCount = adminCountRes.count;
+        countError = null;
+      }
+    }
+
     const invoiceCount = countError ? 0 : (actualInvoiceCount ?? 0);
 
-    const { data, error } = await supabase.rpc('get_category_pnl', {
+    let { data, error } = await supabase.rpc('get_category_pnl', {
       p_start_date: startDate,
       p_end_date: endDate,
     });
+
+    if (error || !data || !Array.isArray(data.categories) || data.categories.length === 0) {
+      const adminRpcRes = await createAdminClient().rpc('get_category_pnl', {
+        p_start_date: startDate,
+        p_end_date: endDate,
+      });
+      if (!adminRpcRes.error && adminRpcRes.data) {
+        data = adminRpcRes.data;
+        error = null;
+      }
+    }
 
     if (error || !data || !Array.isArray(data.categories) || data.categories.length === 0) {
       const sanitized = error
