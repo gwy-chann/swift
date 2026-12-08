@@ -5,13 +5,13 @@ import {
   ShieldAlert,
   Download,
   Search,
-  Filter,
   RefreshCw,
   Info,
   AlertTriangle,
   Shield,
-  Lock,
   Tag,
+  X,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   SecurityAuditLog,
@@ -65,6 +65,31 @@ export function AuditLogsTable({
     () => logs.filter((log) => isHighSeverityAnomalyEvent(log)).length,
     [logs]
   );
+
+  const warningCount = useMemo(
+    () => logs.filter((log) => log.severity === 'warning').length,
+    [logs]
+  );
+
+  const infoCount = useMemo(
+    () => logs.filter((log) => log.severity === 'info').length,
+    [logs]
+  );
+
+  const isFiltered =
+    searchQuery.trim().length > 0 ||
+    selectedSeverity !== 'all' ||
+    selectedEventType !== 'all' ||
+    anomaliesOnly;
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedSeverity('all');
+    setSelectedEventType('all');
+    setAnomaliesOnly(false);
+    pagination.resetPage();
+    handleFilterChange('all', 'all', false, '');
+  };
 
   const handleFilterChange = (
     severity: AuditLogSeverity | 'all',
@@ -191,16 +216,145 @@ export function AuditLogsTable({
   };
 
   return (
-    <div className="space-y-4">
-      {tabSwitcher && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {tabSwitcher}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-bg-surface text-text-secondary border border-border">
-            <Lock className="w-3 h-3 text-primary" aria-hidden="true" />
-            Append-Only Tamper-Evident Ledger (Admin Only)
-          </span>
+    <div className="space-y-6">
+      {/* 1. Filter & Search Action Toolbar (Unified Card Style with Tabs) */}
+      <div className="p-4 rounded-lg bg-bg-card border border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
+        {/* Search Input Box (Left Side) */}
+        <div className="relative flex-1 min-w-50">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
+            <Search className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <input
+            type="text"
+            aria-label="Search security audit logs"
+            placeholder="Search actor, action, IP, target..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              pagination.resetPage();
+              handleFilterChange(
+                selectedSeverity,
+                selectedEventType,
+                anomaliesOnly,
+                e.target.value
+              );
+            }}
+            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-bg-input text-text-primary rounded-md border border-border focus:outline-hidden focus:border-border-focus focus:ring-1 focus:ring-border-focus placeholder:text-text-muted transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                pagination.resetPage();
+                handleFilterChange(selectedSeverity, selectedEventType, anomaliesOnly, '');
+              }}
+              aria-label="Clear search query"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-      )}
+
+        {/* Tab Switcher & Filter Controls (Right Side) */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {tabSwitcher && <div className="shrink-0">{tabSwitcher}</div>}
+
+          {/* Severity Filter Dropdown */}
+          <div className="relative flex-1 sm:flex-initial">
+            <select
+              id="securityAuditSeverityFilter"
+              aria-label="Filter by severity"
+              value={selectedSeverity}
+              onChange={(e) => {
+                const val = e.target.value as AuditLogSeverity | 'all';
+                setSelectedSeverity(val);
+                pagination.resetPage();
+                handleFilterChange(val, selectedEventType, anomaliesOnly, searchQuery);
+              }}
+              className="w-full sm:w-auto px-3 py-2 text-xs sm:text-sm bg-bg-input text-text-primary rounded-md border border-border focus:outline-hidden focus:border-border-focus focus:ring-1 focus:ring-border-focus cursor-pointer transition-colors"
+            >
+              <option value="all">All Severities</option>
+              <option value="info">Info</option>
+              <option value="warning">Warning</option>
+              <option value="security_alert">Security Alert</option>
+            </select>
+          </div>
+
+          {/* Reset Filter Button */}
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              aria-label="Reset all filters"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-md bg-bg-muted hover:bg-bg-hover text-text-secondary hover:text-text-primary border border-border-subtle transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 2. KPI Overview Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
+          <div className="flex items-center justify-between text-text-muted mb-1">
+            <span className="text-xs font-semibold">Total Security Audits</span>
+            <Shield className="w-4 h-4 text-primary" aria-hidden="true" />
+          </div>
+          <div className="text-2xl font-black font-mono text-text-primary">
+            {totalCount}
+          </div>
+          <p className="text-[11px] text-text-secondary mt-1">
+            Immutable, tamper-evident audit entries recorded
+          </p>
+        </div>
+
+        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
+          <div className="flex items-center justify-between text-text-muted mb-1">
+            <span className="text-xs font-semibold">High-Severity Alerts</span>
+            <ShieldAlert className="w-4 h-4 text-danger" aria-hidden="true" />
+          </div>
+          <div
+            className={`text-2xl font-black font-mono ${
+              highSeverityCount > 0 ? 'text-danger' : 'text-text-primary'
+            }`}
+          >
+            {highSeverityCount}
+          </div>
+          <p className="text-[11px] text-text-secondary mt-1">
+            Lockouts, RBAC denials &amp; critical anomalies
+          </p>
+        </div>
+
+        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
+          <div className="flex items-center justify-between text-text-muted mb-1">
+            <span className="text-xs font-semibold">Warning Events</span>
+            <AlertTriangle className="w-4 h-4 text-accent" aria-hidden="true" />
+          </div>
+          <div className="text-2xl font-black font-mono text-text-primary">
+            {warningCount}
+          </div>
+          <p className="text-[11px] text-text-secondary mt-1">
+            Policy changes &amp; elevated-risk activity
+          </p>
+        </div>
+
+        <div className="p-4 bg-bg-surface border border-border rounded-xl shadow-xs">
+          <div className="flex items-center justify-between text-text-muted mb-1">
+            <span className="text-xs font-semibold">Operational Logs</span>
+            <Info className="w-4 h-4 text-success" aria-hidden="true" />
+          </div>
+          <div className="text-2xl font-black font-mono text-success">
+            {infoCount}
+          </div>
+          <p className="text-[11px] text-text-secondary mt-1">
+            Routine session &amp; terminal audit trails
+          </p>
+        </div>
+      </div>
 
       {/* High-Severity Anomaly Alert Banner */}
       {anomalyAlerts.length > 0 && (
@@ -223,6 +377,7 @@ export function AuditLogsTable({
                 setAnomaliesOnly(true);
                 setSelectedEventType('all');
                 setSelectedSeverity('all');
+                pagination.resetPage();
                 handleFilterChange('all', 'all', true, searchQuery);
               }}
               className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-danger text-text-light hover:opacity-90 transition-opacity cursor-pointer"
@@ -278,94 +433,11 @@ export function AuditLogsTable({
         </div>
       )}
 
-      <div className="rounded-xl bg-bg-card border border-border shadow-xs overflow-hidden">
-        {/* Panel Header */}
-        <div className="p-4 sm:p-5 border-b border-border bg-bg-surface flex flex-col gap-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-text-primary">
-                  System Activity &amp; Security Audit Logs
-                </h3>
-                <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-primary-light text-primary border border-primary-border">
-                  {totalCount} Total Records
-                </span>
-                {highSeverityCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-danger-light text-danger border border-danger/30">
-                    <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-                    {highSeverityCount} High-Severity
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-text-secondary mt-0.5">
-                Immutable, hash-chained forensic audit trail capturing authentication lockouts, RBAC denials, elevations, and governed data exports.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleRefresh}
-                disabled={isPending}
-                aria-label="Refresh security audit logs"
-                title="Refresh logs"
-                className="p-1.5 rounded-lg border border-border bg-bg-card hover:bg-bg-hover text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`} />
-              </button>
-
-              <button
-                id="exportSecurityLogCsvBtn"
-                type="button"
-                onClick={() => handleExport('csv')}
-                disabled={exportingFormat !== null}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-hover text-text-light transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                title="Download CSV compliance log"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                {exportingFormat === 'csv' ? 'Exporting...' : 'Export CSV'}
-              </button>
-
-              <button
-                id="exportSecurityLogJsonBtn"
-                type="button"
-                onClick={() => handleExport('json')}
-                disabled={exportingFormat !== null}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-bg-card hover:bg-bg-hover text-text-primary border border-border transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                title="Download JSON compliance audit trail"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                {exportingFormat === 'json' ? 'Exporting...' : 'Export JSON'}
-              </button>
-            </div>
-          </div>
-
-          {/* Filter Toolbar */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Search Input */}
-            <div className="relative min-w-50 flex-1 sm:max-w-xs">
-              <Search
-                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                aria-label="Search security audit logs"
-                placeholder="Search actor, action, IP, target..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  handleFilterChange(
-                    selectedSeverity,
-                    selectedEventType,
-                    anomaliesOnly,
-                    e.target.value
-                  );
-                }}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-focus"
-              />
-            </div>
-
+      {/* 3. Main Audit Table Card */}
+      <div className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
+        {/* Compact Secondary Controls & Export Header */}
+        <div className="px-4 py-3 border-b border-border bg-bg-surface flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Event Type Filter Dropdown */}
             <div className="relative flex items-center">
               <Tag
@@ -378,9 +450,10 @@ export function AuditLogsTable({
                 onChange={(e) => {
                   const val = e.target.value as SecurityEventTypeCode | 'all';
                   setSelectedEventType(val);
+                  pagination.resetPage();
                   handleFilterChange(selectedSeverity, val, anomaliesOnly, searchQuery);
                 }}
-                className="pl-8 pr-7 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary focus:outline-none focus:border-border-focus cursor-pointer appearance-none"
+                className="pl-8 pr-7 py-1.5 text-xs rounded-md bg-bg-input border border-border text-text-primary focus:outline-hidden focus:border-border-focus cursor-pointer appearance-none"
               >
                 <option value="all">All Event Types</option>
                 {CANONICAL_SECURITY_EVENT_TYPES.map((code) => (
@@ -392,29 +465,6 @@ export function AuditLogsTable({
               </select>
             </div>
 
-            {/* Severity Filter Dropdown */}
-            <div className="relative flex items-center">
-              <Filter
-                className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none"
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Filter by severity"
-                value={selectedSeverity}
-                onChange={(e) => {
-                  const val = e.target.value as AuditLogSeverity | 'all';
-                  setSelectedSeverity(val);
-                  handleFilterChange(val, selectedEventType, anomaliesOnly, searchQuery);
-                }}
-                className="pl-8 pr-7 py-1.5 text-xs rounded-lg bg-bg-input border border-border text-text-primary focus:outline-none focus:border-border-focus cursor-pointer appearance-none"
-              >
-                <option value="all">All Severities</option>
-                <option value="info">Info</option>
-                <option value="warning">Warning</option>
-                <option value="security_alert">Security Alert</option>
-              </select>
-            </div>
-
             {/* Anomalies Only Toggle */}
             <button
               type="button"
@@ -422,9 +472,10 @@ export function AuditLogsTable({
               onClick={() => {
                 const next = !anomaliesOnly;
                 setAnomaliesOnly(next);
+                pagination.resetPage();
                 handleFilterChange(selectedSeverity, selectedEventType, next, searchQuery);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer border ${
                 anomaliesOnly
                   ? 'bg-danger text-text-light border-danger'
                   : 'bg-bg-input text-text-secondary hover:text-text-primary border-border'
@@ -432,6 +483,43 @@ export function AuditLogsTable({
             >
               <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
               Anomalies Only
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isPending}
+              aria-label="Refresh security audit logs"
+              title="Refresh logs"
+              className="p-1.5 rounded-md border border-border bg-bg-card hover:bg-bg-hover text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              id="exportSecurityLogCsvBtn"
+              type="button"
+              onClick={() => handleExport('csv')}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-primary hover:bg-primary-hover text-text-light transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+              title="Download CSV compliance log"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              {exportingFormat === 'csv' ? 'Exporting...' : 'Export CSV'}
+            </button>
+
+            <button
+              id="exportSecurityLogJsonBtn"
+              type="button"
+              onClick={() => handleExport('json')}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-bg-card hover:bg-bg-hover text-text-primary border border-border transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+              title="Download JSON compliance audit trail"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              {exportingFormat === 'json' ? 'Exporting...' : 'Export JSON'}
             </button>
           </div>
         </div>
@@ -458,9 +546,9 @@ export function AuditLogsTable({
 
         {/* Responsive Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border bg-bg-muted/50 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+              <tr className="border-b border-border bg-bg-base/75 text-[11px] font-bold text-text-muted uppercase tracking-wider">
                 <th className="py-3 px-4">Timestamp</th>
                 <th className="py-3 px-4">Actor</th>
                 <th className="py-3 px-4">Event Type &amp; Severity</th>
