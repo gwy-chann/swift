@@ -1,4 +1,5 @@
 import type { FunctionDeclaration } from "@google/genai";
+import { createSupabaseReadOnlyClient } from "./supabase-readonly-adapter.ts";
 import type { AiRoleScope } from "./types.ts";
 
 /**
@@ -184,18 +185,35 @@ export function createReadOnlyPrismaClient(
 }
 
 /**
- * Lazily resolves the application PrismaClient wrapped in `createReadOnlyPrismaClient`.
+ * Lazily resolves the application PrismaClient wrapped in `createReadOnlyPrismaClient`,
+ * falling back to a strictly read-only Supabase PostgREST adapter when direct Postgres
+ * (`DATABASE_URL`) is unavailable.
  */
 export async function getReadOnlyPrismaClient(): Promise<ReadOnlyPrismaClient | null> {
   try {
     const { getPrismaClient } = await import("../prisma.ts");
     const raw = getPrismaClient();
-    return createReadOnlyPrismaClient(
+    const wrapped = createReadOnlyPrismaClient(
       raw as Record<string, unknown> | null | undefined
     );
-  } catch {
-    return null;
+    if (wrapped) {
+      return wrapped;
+    }
+  } catch (err) {
+    console.error(
+      "[SWIFT AI] Failed to acquire read-only Prisma client; falling back to Supabase:",
+      err instanceof Error ? err.message : err
+    );
   }
+
+  return getReadOnlySupabaseFallbackClient();
+}
+
+export function getReadOnlySupabaseFallbackClient(): ReadOnlyPrismaClient | null {
+  const supabaseRaw = createSupabaseReadOnlyClient();
+  return createReadOnlyPrismaClient(
+    supabaseRaw as Record<string, unknown> | null | undefined
+  );
 }
 
 function assertValidReadOnlyTool(tool: ReadOnlyAiTool): void {
@@ -292,16 +310,38 @@ export async function executeReadOnlyTool(params: {
     );
   }
 
-  const readOnlyPrisma =
-    params.prismaOverride !== undefined
-      ? createReadOnlyPrismaClient(params.prismaOverride)
-      : await getReadOnlyPrismaClient();
+  const useOverride = params.prismaOverride !== undefined;
+  const readOnlyPrisma = useOverride
+    ? createReadOnlyPrismaClient(params.prismaOverride)
+    : await getReadOnlyPrismaClient();
 
-  return tool.execute(params.args, {
-    prisma: readOnlyPrisma,
-    roleScope: params.roleScope,
-    userId: params.userId,
-  });
+  try {
+    return await tool.execute(params.args, {
+      prisma: readOnlyPrisma,
+      roleScope: params.roleScope,
+      userId: params.userId,
+    });
+  } catch (err) {
+    if (err instanceof ReadOnlyViolationError || useOverride) {
+      throw err;
+    }
+
+    const fallbackClient = getReadOnlySupabaseFallbackClient();
+    if (!fallbackClient) {
+      throw err;
+    }
+
+    console.error(
+      `[SWIFT AI] Primary Prisma execution failed for "${params.name}"; retrying with read-only Supabase fallback:`,
+      err instanceof Error ? err.message : err
+    );
+
+    return tool.execute(params.args, {
+      prisma: fallbackClient,
+      roleScope: params.roleScope,
+      userId: params.userId,
+    });
+  }
 }
 
 /**

@@ -215,6 +215,10 @@ async function executeGeminiToolCall(params: {
   } catch (err) {
     const errorMessage =
       err instanceof Error ? err.message : "Read-only tool execution failed.";
+    console.error(
+      `[SWIFT AI] Read-only tool "${params.toolName}" failed:`,
+      errorMessage
+    );
     return {
       functionResponse: {
         name: params.toolName,
