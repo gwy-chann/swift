@@ -13,6 +13,33 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClientType | undefined
 };
 
+function buildPgPoolConfig(connectionString: string) {
+  const config: {
+    connectionString: string;
+    max: number;
+    idleTimeoutMillis: number;
+    connectionTimeoutMillis: number;
+    ssl?: { rejectUnauthorized: boolean };
+  } = {
+    connectionString,
+    max: 5,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+  };
+
+  try {
+    const parsed = new URL(connectionString.trim().replace(/^jdbc:/i, ''));
+    const sslMode = parsed.searchParams.get('sslmode')?.trim().toLowerCase();
+    if (sslMode === 'require') {
+      config.ssl = { rejectUnauthorized: false };
+    }
+  } catch {
+    // Let pg validate the connection string directly
+  }
+
+  return config;
+}
+
 export function getPrismaClient(): PrismaClientType | null {
   if (typeof window !== 'undefined') {
     return null;
@@ -28,7 +55,7 @@ export function getPrismaClient(): PrismaClientType | null {
     return null;
   }
   try {
-    const adapter = new PrismaPg({ connectionString });
+    const adapter = new PrismaPg(buildPgPoolConfig(connectionString));
     globalForPrisma.prisma = new PrismaClient({ adapter });
     return globalForPrisma.prisma;
   } catch (err) {
