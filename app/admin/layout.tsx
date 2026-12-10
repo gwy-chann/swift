@@ -33,7 +33,13 @@ export default async function AdminRootLayout({
   });
 
   return (
-    <AdminLayoutShell>
+    <AdminLayoutShell
+      sessionUser={{
+        id: session.userId,
+        name: session.userName,
+        role: session.staffRole || session.role || undefined,
+      }}
+    >
       {children}
       {aiVisibility.visible && <AiAssistantWidget roleScope={aiVisibility.roleScope} />}
     </AdminLayoutShell>

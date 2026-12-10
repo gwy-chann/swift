@@ -7,9 +7,16 @@ import { X } from "lucide-react";
 interface AdminMobileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  sessionUserName?: string;
+  sessionRole?: string;
 }
 
-export function AdminMobileDrawer({ isOpen, onClose }: Readonly<AdminMobileDrawerProps>) {
+export function AdminMobileDrawer({
+  isOpen,
+  onClose,
+  sessionUserName,
+  sessionRole,
+}: Readonly<AdminMobileDrawerProps>) {
   // Close on Escape key
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -52,7 +59,12 @@ export function AdminMobileDrawer({ isOpen, onClose }: Readonly<AdminMobileDrawe
         </div>
 
         {/* Sidebar Navigation */}
-        <AdminSidebar onItemClick={onClose} className="w-full border-r-0" />
+        <AdminSidebar
+          onItemClick={onClose}
+          className="w-full border-r-0"
+          sessionUserName={sessionUserName}
+          sessionRole={sessionRole}
+        />
       </div>
     </dialog>
   );

@@ -7,20 +7,31 @@ import { AdminMobileDrawer } from "./admin-mobile-drawer";
 
 interface AdminLayoutShellProps {
   readonly children: React.ReactNode;
+  readonly sessionUser?: {
+    id?: string;
+    name?: string;
+    role?: string;
+  };
 }
 
-export function AdminLayoutShell({ children }: Readonly<AdminLayoutShellProps>) {
+export function AdminLayoutShell({ children, sessionUser }: Readonly<AdminLayoutShellProps>) {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-bg-base font-sans print:h-auto print:overflow-visible print:bg-white">
       {/* Desktop Persistent Sidebar */}
-      <AdminSidebar className="hidden md:flex shrink-0" />
+      <AdminSidebar
+        className="hidden md:flex shrink-0"
+        sessionUserName={sessionUser?.name}
+        sessionRole={sessionUser?.role}
+      />
 
       {/* Mobile Slide-Out Drawer */}
       <AdminMobileDrawer
         isOpen={isMobileDrawerOpen}
         onClose={() => setIsMobileDrawerOpen(false)}
+        sessionUserName={sessionUser?.name}
+        sessionRole={sessionUser?.role}
       />
 
       {/* Main Workspace Column */}

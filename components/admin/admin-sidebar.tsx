@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ADMIN_NAV_ITEMS, DEFAULT_ADMIN_USER } from "@/lib/admin/navigation";
 import { NavCategory } from "@/lib/admin/types";
+import { mapDbRoleToDisplay } from "@/lib/types/auth";
 import { NavMenuItem } from "./nav-menu-item";
 import { logoutAction } from "@/lib/auth/actions";
 import { Loader2 } from "lucide-react";
@@ -12,12 +13,40 @@ import { Loader2 } from "lucide-react";
 interface AdminSidebarProps {
   onItemClick?: () => void;
   className?: string;
+  sessionUserName?: string;
+  sessionRole?: string;
 }
 
-export function AdminSidebar({ onItemClick, className = "" }: Readonly<AdminSidebarProps>) {
+function resolveDisplayRole(sessionRole?: string): string {
+  const trimmedRole = sessionRole?.trim();
+  if (!trimmedRole) {
+    return DEFAULT_ADMIN_USER.role;
+  }
+  return trimmedRole.toLowerCase() === "admin"
+    ? DEFAULT_ADMIN_USER.role
+    : mapDbRoleToDisplay(trimmedRole);
+}
+
+export function AdminSidebar({
+  onItemClick,
+  className = "",
+  sessionUserName,
+  sessionRole,
+}: Readonly<AdminSidebarProps>) {
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const displayName = sessionUserName?.trim() || DEFAULT_ADMIN_USER.name;
+  const displayRole = resolveDisplayRole(sessionRole);
+  const avatarInitials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || DEFAULT_ADMIN_USER.avatarInitials;
 
   const categories: NavCategory[] = ["Store Intelligence", "Administration"];
 
@@ -83,14 +112,14 @@ export function AdminSidebar({ onItemClick, className = "" }: Readonly<AdminSide
       <div className="p-4 border-t border-white/10 bg-black/20">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs">
-            {DEFAULT_ADMIN_USER.avatarInitials}
+            {avatarInitials}
           </div>
           <div className="truncate">
             <div className="text-xs font-bold text-white truncate">
-              {DEFAULT_ADMIN_USER.name}
+              {displayName}
             </div>
             <div className="text-[11px] text-text-muted font-medium">
-              {DEFAULT_ADMIN_USER.role}
+              {displayRole}
             </div>
           </div>
         </div>
