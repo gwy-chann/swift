@@ -488,8 +488,8 @@ async function invokeSupabaseClockIn(
   }
 
   try {
-    const { createClient } = await import('../supabase/server.ts');
-    const supabase = await createClient();
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
     const normalizedId = normalizeProfileId(profileId);
 
     const { data, error } = await supabase.rpc('clock_in_shift', {
@@ -632,8 +632,8 @@ async function invokeSupabaseClockOut(
     return null;
   }
   try {
-    const { createClient } = await import('../supabase/server.ts');
-    const supabase = await createClient();
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
     const normalizedId = normalizeProfileId(profileId);
     const { data, error } = await supabase.rpc('clock_out_shift', {
       p_shift_id: shiftId,
@@ -683,8 +683,8 @@ async function invokeSupabaseToggleBreak(
     return null;
   }
   try {
-    const { createClient } = await import('../supabase/server.ts');
-    const supabase = await createClient();
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabase = createAdminClient();
     const normalizedId = normalizeProfileId(profileId);
     const { data, error } = await supabase.rpc('toggle_shift_break', {
       p_shift_id: shiftId,
