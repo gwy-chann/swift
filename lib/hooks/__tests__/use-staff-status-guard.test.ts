@@ -31,6 +31,16 @@ describe('Staff Auto-Logout Status Guard Helpers', () => {
     assert.equal(res2.notice, 'inactive');
   });
 
+  it('triggers auto-logout with role_updated notice when session status reports role_updated', () => {
+    const res = shouldTriggerAutoLogout({
+      active: false,
+      status: 'RoleUpdated',
+      reason: 'role_updated',
+    });
+    assert.equal(res.shouldLogout, true);
+    assert.equal(res.notice, 'role_updated');
+  });
+
   it('does not trigger auto-logout when account is Active or response is missing', () => {
     assert.equal(
       shouldTriggerAutoLogout({ active: true, status: 'Active' }).shouldLogout,

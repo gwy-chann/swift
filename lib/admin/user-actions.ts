@@ -7,6 +7,7 @@ import {
   ProvisionStaffUserSchema,
   UpdateStaffUserSchema,
   ToggleUserStatusSchema,
+  isMainAdminAccount,
   type StaffUserSummary,
   type UserActionResult,
 } from '../contracts/user-management.ts';
@@ -684,6 +685,42 @@ async function logStaffUpdateSecurityAudit(
   }
 }
 
+async function revokeRoleUpdatedStaffSession(
+  userId: string,
+  previousRole: DbUserRole,
+  updatedRole: DbUserRole,
+  timestamp: string
+): Promise<void> {
+  if (updatedRole === previousRole || isTestIsolationMode) {
+    return;
+  }
+
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const supabaseAdmin = createAdminClient();
+    await supabaseAdmin.auth.admin.signOut(userId, 'global');
+  } catch {
+    // Non-blocking admin sign-out in offline/mock environment
+  }
+
+  try {
+    const supabase = await getSupabaseAdminOrFallback();
+    const channel = supabase.channel(`staff-status:${userId}`);
+    await channel.send({
+      type: 'broadcast',
+      event: 'ROLE_UPDATED',
+      payload: {
+        userId,
+        previousRole,
+        role: updatedRole,
+        timestamp,
+      },
+    });
+  } catch {
+    // Non-blocking broadcast; client polling & postgres_changes provide fallback
+  }
+}
+
 /**
  * Updates an employee's details (full name, role) with self-demotion guards.
  */
@@ -725,8 +762,12 @@ export async function updateStaffUserAction(
   }
 
   const targetUser = memoryStaffUsers[existingIndex];
+  const previousRole = targetUser.role;
 
-  if (checkSelfDemotionGuard(payload.userId, targetUser.role, callerId, payload.role)) {
+  if (
+    checkSelfDemotionGuard(payload.userId, targetUser.role, callerId, payload.role) ||
+    (isMainAdminAccount(targetUser) && payload.role && payload.role !== 'admin')
+  ) {
     return {
       success: false,
       error: 'Admin self-lockout or role demotion is prohibited.',
@@ -765,6 +806,13 @@ export async function updateStaffUserAction(
     role: updatedRole,
     updatedAt: targetUser.updatedAt,
   });
+
+  await revokeRoleUpdatedStaffSession(
+    payload.userId,
+    previousRole,
+    updatedRole,
+    targetUser.updatedAt
+  );
 
   await logStaffUpdateSecurityAudit(
     targetUser.email,
@@ -852,6 +900,34 @@ async function revokeDeactivatedStaffSession(
   }
 }
 
+async function logToggleStatusSecurityAudit(
+  userId: string,
+  email: string,
+  status: 'Active' | 'Inactive'
+): Promise<void> {
+  const isDeactivating = status === 'Inactive';
+  try {
+    await logSecurityEventAction({
+      action: isDeactivating
+        ? `Account deactivation and immediate session revocation for ${email}`
+        : `Toggled status of employee ${email} to ${status}`,
+      severity: isDeactivating ? 'warning' : 'info',
+      terminalIp: '192.168.1.100 (Admin PC)',
+      userEmail: 'admin@swift.ph',
+      metadata: {
+        userId,
+        email,
+        status,
+        event: isDeactivating
+          ? 'ACCOUNT_DEACTIVATED_SESSION_TERMINATED'
+          : 'ACCOUNT_STATUS_UPDATED',
+      },
+    });
+  } catch {
+    // Suppress audit logging error
+  }
+}
+
 /**
  * Toggles an employee's active status (with self-lockout prevention).
  */
@@ -894,11 +970,14 @@ export async function toggleUserStatusAction(
 
   const targetUser = memoryStaffUsers[existingIndex];
 
-  // Self-lockout check: Admin cannot deactivate their own profile
-  if (userId === callerId && targetUser.role === 'admin' && status !== 'Active') {
+  // Self-lockout & main-admin protection: Admin cannot deactivate themselves or the primary admin
+  const isSelfDeactivation = userId === callerId && targetUser.role === 'admin';
+  if (status !== 'Active' && (isSelfDeactivation || isMainAdminAccount(targetUser))) {
     return {
       success: false,
-      error: 'Admin self-lockout or deactivation is prohibited.',
+      error: isSelfDeactivation
+        ? 'Admin self-lockout or deactivation is prohibited.'
+        : 'Main admin account cannot be set inactive.',
       code: 'SELF_LOCKOUT_PREVENTED',
     };
   }
@@ -927,25 +1006,7 @@ export async function toggleUserStatusAction(
     );
   }
 
-  // Security audit log event
-  try {
-    await logSecurityEventAction({
-      action: status === 'Inactive'
-        ? `Account deactivation and immediate session revocation for ${targetUser.email}`
-        : `Toggled status of employee ${targetUser.email} to ${status}`,
-      severity: status === 'Inactive' ? 'warning' : 'info',
-      terminalIp: '192.168.1.100 (Admin PC)',
-      userEmail: 'admin@swift.ph',
-      metadata: {
-        userId,
-        email: targetUser.email,
-        status,
-        event: status === 'Inactive' ? 'ACCOUNT_DEACTIVATED_SESSION_TERMINATED' : 'ACCOUNT_STATUS_UPDATED',
-      },
-    });
-  } catch {
-    // Suppress audit logging error
-  }
+  await logToggleStatusSecurityAudit(userId, targetUser.email, status);
 
   await safeRevalidatePaths();
 

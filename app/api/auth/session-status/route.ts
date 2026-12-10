@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth/session-guards";
 import { logoutAction } from "@/lib/auth/actions";
+import { getStaffUserRole } from "@/lib/admin/user-actions";
 import { createSanitizedErrorResponse } from "@/lib/security/api-guard";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,36 @@ export async function GET() {
         },
         { status: 200, headers: NO_STORE_HEADERS }
       );
+    }
+
+    if (session.userId) {
+      const dbRole = await getStaffUserRole(session.userId);
+      const isPortalRoleMismatch =
+        dbRole !== null &&
+        ((dbRole === "admin" && session.role !== "admin") ||
+          (dbRole !== "admin" && session.role === "admin"));
+      const isStaffRoleMismatch =
+        dbRole !== null &&
+        Boolean(session.staffRole) &&
+        session.staffRole?.toLowerCase() !== "staff" &&
+        dbRole !== session.staffRole?.toLowerCase();
+
+      if (isPortalRoleMismatch || isStaffRoleMismatch) {
+        try {
+          await logoutAction();
+        } catch {
+          // Non-blocking cleanup
+        }
+
+        return NextResponse.json(
+          {
+            active: false,
+            status: "RoleUpdated",
+            reason: "role_updated",
+          },
+          { status: 200, headers: NO_STORE_HEADERS }
+        );
+      }
     }
 
     return NextResponse.json(

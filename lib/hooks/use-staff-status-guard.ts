@@ -38,6 +38,10 @@ export function shouldTriggerAutoLogout(payload: SessionStatusResponse | null | 
     return { shouldLogout: false, notice: "inactive" };
   }
 
+  if (payload.reason === "role_updated") {
+    return { shouldLogout: true, notice: "role_updated" };
+  }
+
   if (payload.reason === "inactive" || isDeactivatedStatus(payload.status)) {
     return { shouldLogout: true, notice: "inactive" };
   }
@@ -131,6 +135,9 @@ export function useStaffStatusGuard({
           .on("broadcast", { event: "ACCOUNT_DEACTIVATED" }, () => {
             void triggerForcedLogout("inactive");
           })
+          .on("broadcast", { event: "ROLE_UPDATED" }, () => {
+            void triggerForcedLogout("role_updated");
+          })
           .on(
             "postgres_changes",
             {
@@ -140,9 +147,19 @@ export function useStaffStatusGuard({
               filter: `id=eq.${userId}`,
             } as const,
             (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-              const nextStatus = (payload.new as Record<string, unknown> | undefined)?.status;
+              const nextRecord = payload.new as Record<string, unknown> | undefined;
+              const prevRecord = payload.old as Record<string, unknown> | undefined;
+              const nextStatus = nextRecord?.status;
               if (isDeactivatedStatus(nextStatus)) {
                 void triggerForcedLogout("inactive");
+                return;
+              }
+              if (
+                nextRecord?.role &&
+                prevRecord?.role &&
+                nextRecord.role !== prevRecord.role
+              ) {
+                void triggerForcedLogout("role_updated");
               }
             }
           )
