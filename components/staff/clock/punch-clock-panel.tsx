@@ -457,6 +457,10 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
               terminalId: DEFAULT_STAFF_SHIFT.terminalId,
               shiftId: currentShiftId,
             });
+            showNotification(
+              "Break toggled locally, but server sync failed. Queued for retry.",
+              "warning"
+            );
           }
         }).catch((err) => {
           console.warn("[PunchClockPanel] toggleShiftBreakAction error, enqueuing offline punch:", err);
@@ -467,6 +471,10 @@ export function PunchClockPanel({ className = "" }: PunchClockPanelProps) {
             terminalId: DEFAULT_STAFF_SHIFT.terminalId,
             shiftId: currentShiftId,
           });
+          showNotification(
+            "Break toggled locally, but server sync failed. Queued for retry.",
+            "warning"
+          );
         });
       }
     } catch {
