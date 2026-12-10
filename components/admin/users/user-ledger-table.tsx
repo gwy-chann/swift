@@ -17,7 +17,10 @@ import {
   X,
 } from "lucide-react";
 import type { DbUserRole } from "@/lib/types/auth";
-import type { StaffUserSummary } from "@/lib/contracts/user-management";
+import {
+  isMainAdminAccount,
+  type StaffUserSummary,
+} from "@/lib/contracts/user-management";
 import { toggleUserStatusAction } from "@/lib/admin/user-actions";
 import { AddStaffModal } from "./add-staff-modal";
 import { EditStaffModal } from "./edit-staff-modal";
@@ -26,6 +29,7 @@ import { TablePagination, usePagination } from "@/components/common/table-pagina
 
 interface UserLedgerTableProps {
   initialUsers: StaffUserSummary[];
+  currentUserId?: string;
 }
 
 function parseEmpNumber(empId?: string): number {
@@ -45,7 +49,7 @@ function sortStaffUsers(staffList: StaffUserSummary[]): StaffUserSummary[] {
   });
 }
 
-export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>) {
+export function UserLedgerTable({ initialUsers, currentUserId }: Readonly<UserLedgerTableProps>) {
   const [users, setUsers] = useState<StaffUserSummary[]>(() => sortStaffUsers(initialUsers));
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -145,8 +149,17 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
     );
   };
 
+  const isDeactivationProtected = (user: StaffUserSummary): boolean => {
+    const isSelfAdmin = Boolean(currentUserId) && user.id === currentUserId && user.role === "admin";
+    return user.status === "Active" && (isMainAdminAccount(user) || isSelfAdmin);
+  };
+
   const handleToggleStatus = async (user: StaffUserSummary) => {
     setActionError(null);
+    if (isDeactivationProtected(user)) {
+      setActionError("Main admin and current admin accounts cannot be set inactive.");
+      return;
+    }
     setTogglingId(user.id);
 
     const targetStatus = user.status === "Active" ? "Inactive" : "Active";
@@ -359,6 +372,13 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
                   const isActive = user.status === "Active";
                   const initial = user.fullName.charAt(0).toUpperCase() || "S";
                   const isBusy = togglingId === user.id;
+                  const deactivationLocked = isDeactivationProtected(user);
+                  let toggleTitle = "Activate account";
+                  if (deactivationLocked) {
+                    toggleTitle = "Main admin and current admin accounts cannot be set inactive";
+                  } else if (isActive) {
+                    toggleTitle = "Deactivate account";
+                  }
 
                   return (
                     <tr
@@ -450,13 +470,14 @@ export function UserLedgerTable({ initialUsers }: Readonly<UserLedgerTableProps>
                             id={`btnToggleStatus-${user.id}`}
                             data-testid={`btn-toggle-status-${user.id}`}
                             onClick={() => handleToggleStatus(user)}
-                            disabled={isBusy}
+                            disabled={isBusy || deactivationLocked}
+                            title={toggleTitle}
                             aria-label={`Toggle status for ${user.fullName}`}
                             className={`p-1.5 rounded-lg border transition-colors ${
                               isActive
                                 ? "text-danger border-border hover:bg-danger-light"
                                 : "text-success border-border hover:bg-success-light"
-                            } disabled:opacity-50`}
+                            } disabled:opacity-40 disabled:cursor-not-allowed`}
                           >
                             <Power className="w-4 h-4" />
                           </button>
