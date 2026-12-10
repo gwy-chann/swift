@@ -1,6 +1,7 @@
 import type { PunchLog } from '../types/logs.ts';
 import { normalizeProfileId } from './constants.ts';
 import { MOCK_STAFF_PROFILES } from '../mock-data/users.ts';
+import { formatManilaWallClockTime, formatManilaYmd } from '../ai/manila-time.ts';
 
 export interface DailyAttendanceShift {
   log: PunchLog;
@@ -28,7 +29,7 @@ export interface DailyAttendanceGroup {
 
 export function formatDisplayDate(dateStr: string, referenceDate: Date = new Date()): string {
   if (!dateStr) return '—';
-  const todayIso = referenceDate.toISOString().split('T')[0];
+  const todayIso = formatManilaYmd(referenceDate) ?? referenceDate.toISOString().split('T')[0];
   if (dateStr === todayIso) {
     return `${dateStr} (Today)`;
   }
@@ -131,13 +132,9 @@ export function formatDisplayTime(timeStr?: string, dateStr?: string): string {
       const mm = match24[2];
       const ss = match24[3] || '00';
       const d = new Date(`${baseDate}T${hh}:${mm}:${ss}Z`);
-      if (!Number.isNaN(d.getTime())) {
-        return d.toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true,
-        });
+      const formatted = formatManilaWallClockTime(d);
+      if (formatted) {
+        return formatted;
       }
     } catch {
       // Fallback below
@@ -145,13 +142,9 @@ export function formatDisplayTime(timeStr?: string, dateStr?: string): string {
   }
 
   const parsedDate = new Date(timeStr);
-  if (!Number.isNaN(parsedDate.getTime())) {
-    return parsedDate.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    });
+  const formattedParsed = formatManilaWallClockTime(parsedDate);
+  if (formattedParsed) {
+    return formattedParsed;
   }
 
   return timeStr;

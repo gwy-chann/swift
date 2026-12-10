@@ -122,6 +122,16 @@ describe('attendance-utils', () => {
       assert.equal(typeof timeStr, 'string');
       assert.notEqual(timeStr, '—');
     });
+
+    it('formats UTC timestamps in Asia/Manila (UTC+8) across midnight boundaries', () => {
+      // 2026-12-10T17:54:45Z is 2026-12-11 01:54:45 AM in Asia/Manila (UTC+8)
+      const utcIso = '2026-12-10T17:54:45.000Z';
+      const refNow = new Date('2026-12-10T18:05:57.000Z'); // 2026-12-11 02:05:57 AM Manila
+      const dateRes = formatShiftDate(utcIso, refNow);
+      assert.equal(dateRes.dateStr, '2026-12-11');
+      assert.equal(dateRes.isToday, true);
+      assert.equal(formatWallClockTime(utcIso), '01:54:45 AM');
+    });
   });
 
   describe('isDateWithinPreset', () => {

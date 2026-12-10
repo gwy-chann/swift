@@ -4,6 +4,7 @@ import type {
   AttendanceSummaryMetrics,
   DatePreset,
 } from '../types/logs.ts';
+import { formatManilaWallClockTime, formatManilaYmd } from '../ai/manila-time.ts';
 
 /**
  * Formats a duration in seconds to "HHh MMm" (e.g., 28800 -> "08h 00m").
@@ -81,42 +82,25 @@ export function computeElapsedShiftSeconds(
 }
 
 /**
- * Formats an ISO UTC timestamp to 12-hour local time format with AM/PM (e.g. "08:30:00 AM").
+ * Formats an ISO UTC timestamp to 12-hour Asia/Manila (UTC+8) time format with AM/PM (e.g. "08:30:00 AM").
  */
 export function formatWallClockTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-
-  return d.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+  return formatManilaWallClockTime(iso) ?? '—';
 }
 
 /**
- * Formats an ISO UTC timestamp to YYYY-MM-DD and checks if it matches today.
+ * Formats an ISO UTC timestamp to YYYY-MM-DD in Asia/Manila (UTC+8) and checks if it matches today.
  */
 export function formatShiftDate(
   iso: string,
   referenceDate: Date = new Date()
 ): { dateStr: string; isToday: boolean } {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
+  const dateStr = formatManilaYmd(iso);
+  if (!dateStr) {
     return { dateStr: '—', isToday: false };
   }
 
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const dateStr = `${year}-${month}-${day}`;
-
-  const todayYear = referenceDate.getFullYear();
-  const todayMonth = String(referenceDate.getMonth() + 1).padStart(2, '0');
-  const todayDay = String(referenceDate.getDate()).padStart(2, '0');
-  const todayStr = `${todayYear}-${todayMonth}-${todayDay}`;
+  const todayStr = formatManilaYmd(referenceDate) ?? '';
 
   return {
     dateStr,
@@ -163,10 +147,11 @@ export function isDateWithinPreset(
     return isWithinCustomDateRange(shiftDateStr, customStart, customEnd);
   }
 
-  const shiftDate = new Date(`${shiftDateStr}T00:00:00`);
+  const shiftDate = new Date(`${shiftDateStr}T00:00:00Z`);
   if (Number.isNaN(shiftDate.getTime())) return false;
 
-  const today = new Date(referenceNow.getFullYear(), referenceNow.getMonth(), referenceNow.getDate());
+  const todayYmd = formatManilaYmd(referenceNow) ?? referenceNow.toISOString().slice(0, 10);
+  const today = new Date(`${todayYmd}T00:00:00Z`);
   const todayTime = today.getTime();
   const shiftTime = shiftDate.getTime();
 
@@ -246,7 +231,7 @@ export function computeAttendanceMetrics(
   let shiftsCompletedToday = 0;
   let totalTodaySeconds = 0;
 
-  const todayPart = referenceDate.toISOString().slice(0, 10);
+  const todayPart = formatManilaYmd(referenceDate) ?? referenceDate.toISOString().slice(0, 10);
 
   for (const shift of shifts) {
     if (shift.status === 'on_shift') {

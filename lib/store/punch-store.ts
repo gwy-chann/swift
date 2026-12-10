@@ -6,6 +6,7 @@ import { MOCK_PUNCH_LOGS } from '../mock-data/index.ts';
 import { MOCK_STAFF_PROFILES } from '../mock-data/users.ts';
 import { normalizeProfileId } from '../staff/constants.ts';
 import { ShiftRpcError, SHIFT_RPC_ERROR_CODES, formatDurationToHoursMinutes } from '../contracts/punch-clock-rpcs.ts';
+import { formatManilaWallClockTime, formatManilaYmd } from '../ai/manila-time.ts';
 import {
   SWIFT_STORAGE_KEYS,
   type QueuedPunchAction,
@@ -1086,13 +1087,8 @@ export class PunchStore {
     }
 
     const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const timeStr = now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    });
+    const dateStr = formatManilaYmd(now) ?? now.toISOString().split('T')[0];
+    const timeStr = formatManilaWallClockTime(now) ?? '';
     const shiftId = `PUNCH-${Date.now()}`;
 
     const newLog: PunchLog = {
@@ -1295,12 +1291,7 @@ export class PunchStore {
 
     const staffName = staff ?? currentSession.staffName;
     const now = new Date();
-    const timeStr = now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    });
+    const timeStr = formatManilaWallClockTime(now) ?? '';
     const durationStr = formatDurationToHoursMinutes(currentSession.shiftSeconds);
     const targetId = this.state.activeShiftId || currentSession.shiftId;
 
