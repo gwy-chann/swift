@@ -22,9 +22,61 @@ async function safeRevalidatePaths(): Promise<void> {
     const { revalidatePath } = await import('next/cache');
     revalidatePath('/admin/rates');
     revalidatePath('/staff/pos');
+    revalidatePath('/admin/pos');
     revalidatePath('/admin/inventory');
+    revalidatePath('/admin/motomatcher');
+    revalidatePath('/staff/compat');
   } catch {
     // Suppressed when executing in unit testing or environments without Next.js cache context
+  }
+}
+
+async function syncProductWholesalePrices(wholesaleMarkup: number): Promise<void> {
+  const computeWholesale = (cost: number) =>
+    Math.round(cost * (1 + wholesaleMarkup / 100) * 100) / 100;
+
+  try {
+    const { createAdminClient } = await import('../supabase/server.ts');
+    const adminClient = createAdminClient();
+    const { data: products, error } = await adminClient
+      .from('products')
+      .select('id, cost');
+
+    if (!error && products && products.length > 0) {
+      await Promise.all(
+        products
+          .filter((p) => Number(p.cost) > 0)
+          .map((p) =>
+            adminClient
+              .from('products')
+              .update({ wholesale: computeWholesale(Number(p.cost)) })
+              .eq('id', p.id)
+          )
+      );
+      return;
+    }
+  } catch {
+    // Fall back to Prisma or skip in offline/test mode
+  }
+
+  try {
+    const { getPrismaClient } = await import('../prisma.ts');
+    const prisma = getPrismaClient();
+    if (prisma) {
+      const products = await prisma.product.findMany({ select: { id: true, cost: true } });
+      await Promise.all(
+        products
+          .filter((p: { id: string; cost: unknown }) => Number(p.cost) > 0)
+          .map((p: { id: string; cost: unknown }) =>
+            prisma.product.update({
+              where: { id: p.id },
+              data: { wholesale: computeWholesale(Number(p.cost)) }
+            })
+          )
+      );
+    }
+  } catch {
+    // Non-blocking in offline/test mode
   }
 }
 
@@ -283,6 +335,13 @@ export async function updatePricingRulesAction(
 
   memoryPricingRules = { ...newRules };
   SWIFT_SEED_DATABASE.pricingRules = { ...newRules };
+
+  if (
+    updates.wholesaleMarkup !== undefined &&
+    updates.wholesaleMarkup !== previousRules.wholesaleMarkup
+  ) {
+    await syncProductWholesalePrices(newRules.wholesaleMarkup);
+  }
 
   const actionDescription = buildAuditActionDescription(previousRules, newRules, updates);
 

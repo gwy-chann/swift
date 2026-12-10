@@ -4,6 +4,7 @@ import { getPrismaClient } from '../prisma.ts';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DbProduct = Record<string, any>;
 import type { Product, ProductCategory } from '../types/product.ts';
+import type { PricingRules } from '../types/pricing.ts';
 import type {
   StockAdjustmentPayload,
   StockAdjustmentResult
@@ -12,6 +13,19 @@ import {
   normalizeSku,
   calculateMarkupPrices
 } from '../inventory/product-registration.ts';
+import { getPricingRulesAction } from './pricing-actions.ts';
+
+function resolveGovernedWholesale(
+  cost: number,
+  storedWholesale: number,
+  isOem: boolean,
+  pricingRules?: PricingRules
+): number {
+  if (cost > 0) {
+    return calculateMarkupPrices(cost, isOem, pricingRules).wholesale;
+  }
+  return storedWholesale;
+}
 
 interface RpcStockAdjustmentResult {
   sku?: string;
@@ -54,6 +68,8 @@ async function fetchProductsViaAdminFallback(): Promise<DbProduct[] | null> {
 }
 
 export async function getProductsAction(): Promise<Product[]> {
+  const pricingRules = await getPricingRulesAction().catch(() => undefined);
+
   try {
     const { createClient } = await import('../supabase/server.ts');
     const supabase = await createClient();
@@ -71,25 +87,29 @@ export async function getProductsAction(): Promise<Product[]> {
     }
 
     if (!error && dbProducts && dbProducts.length > 0) {
-      return dbProducts.map((p) => ({
-        id: p.id,
-        sku: p.sku,
-        name: p.name,
-        category: p.category as ProductCategory,
-        brand: p.brand,
-        model: p.model,
-        cost: Number(p.cost),
-        wholesale: Number(p.wholesale),
-        retail: Number(p.retail),
-        stock: Number(p.stock),
-        minThreshold: Number(p.min_threshold),
-        location: p.location || '',
-        oem: Boolean(p.oem),
-        description: p.description || undefined,
-        imageUrl: p.image_url || undefined,
-        createdAt: p.created_at,
-        updatedAt: p.updated_at
-      }));
+      return dbProducts.map((p) => {
+        const cost = Number(p.cost);
+        const oem = Boolean(p.oem);
+        return {
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          category: p.category as ProductCategory,
+          brand: p.brand,
+          model: p.model,
+          cost,
+          wholesale: resolveGovernedWholesale(cost, Number(p.wholesale), oem, pricingRules),
+          retail: Number(p.retail),
+          stock: Number(p.stock),
+          minThreshold: Number(p.min_threshold),
+          location: p.location || '',
+          oem,
+          description: p.description || undefined,
+          imageUrl: p.image_url || undefined,
+          createdAt: p.created_at,
+          updatedAt: p.updated_at
+        };
+      });
     }
   } catch (error) {
     console.warn(
@@ -106,25 +126,29 @@ export async function getProductsAction(): Promise<Product[]> {
       });
 
       if (dbProducts && dbProducts.length > 0) {
-        return dbProducts.map((p: DbProduct) => ({
-          id: p.id,
-          sku: p.sku,
-          name: p.name,
-          category: p.category as ProductCategory,
-          brand: p.brand,
-          model: p.model,
-          cost: Number(p.cost),
-          wholesale: Number(p.wholesale),
-          retail: Number(p.retail),
-          stock: p.stock,
-          minThreshold: p.minThreshold,
-          location: p.location || '',
-          oem: p.oem,
-          description: p.description || undefined,
-          imageUrl: p.imageUrl || undefined,
-          createdAt: p.createdAt.toISOString(),
-          updatedAt: p.updatedAt.toISOString()
-        }));
+        return dbProducts.map((p: DbProduct) => {
+          const cost = Number(p.cost);
+          const oem = Boolean(p.oem);
+          return {
+            id: p.id,
+            sku: p.sku,
+            name: p.name,
+            category: p.category as ProductCategory,
+            brand: p.brand,
+            model: p.model,
+            cost,
+            wholesale: resolveGovernedWholesale(cost, Number(p.wholesale), oem, pricingRules),
+            retail: Number(p.retail),
+            stock: p.stock,
+            minThreshold: p.minThreshold,
+            location: p.location || '',
+            oem,
+            description: p.description || undefined,
+            imageUrl: p.imageUrl || undefined,
+            createdAt: p.createdAt.toISOString(),
+            updatedAt: p.updatedAt.toISOString()
+          };
+        });
       }
     }
   } catch (error) {
@@ -755,7 +779,8 @@ export async function createProductAction(
 
   const normalizedSku = normalizeSku(payload.sku);
   const isOem = Boolean(payload.oem);
-  const markups = calculateMarkupPrices(payload.cost, isOem);
+  const pricingRules = await getPricingRulesAction().catch(() => undefined);
+  const markups = calculateMarkupPrices(payload.cost, isOem, pricingRules);
 
   const wholesalePrice =
     typeof payload.wholesale === 'number' && payload.wholesale > 0
@@ -1110,7 +1135,8 @@ export async function updateProductAction(
 
   const normalizedSku = normalizeSku(payload.sku);
   const isOem = Boolean(payload.oem);
-  const markups = calculateMarkupPrices(payload.cost, isOem);
+  const pricingRules = await getPricingRulesAction().catch(() => undefined);
+  const markups = calculateMarkupPrices(payload.cost, isOem, pricingRules);
   const wholesalePrice = markups.wholesale;
 
   const supabaseResult = await executeSupabaseUpdateProduct(
