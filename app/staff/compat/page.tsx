@@ -6,6 +6,7 @@ import { useInventoryStore } from "@/lib/store/inventory-store";
 import { getProductsAction } from "@/lib/admin/product-actions";
 import { getMotorcycleModelsAction } from "@/lib/motomatcher/actions";
 import { useMotoMatcherRealtime } from "@/lib/hooks/use-motomatcher-realtime";
+import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
 import type { MotorcycleModelRecord } from "@/lib/types/product";
 import { MOCK_MOTORCYCLE_MODEL_RECORDS } from "@/lib/mock-data/motorcycles";
 import { MotorcycleSelector } from "@/components/motomatcher/motorcycle-selector";
@@ -61,7 +62,7 @@ export default function StaffCompatPage() {
         const storedToast = sessionStorage.getItem("swift_staff_redirect_toast");
         if (storedToast) {
           sessionStorage.removeItem("swift_staff_redirect_toast");
-          setToastMessage(storedToast);
+          queueMicrotask(() => setToastMessage(storedToast));
         }
       }
     } catch {}
@@ -116,6 +117,11 @@ export default function StaffCompatPage() {
   // Supabase Realtime multi-terminal fitment updates & stock broadcast
   const { isConnected, status } = useMotoMatcherRealtime(selectedModel?.id, {
     onFitmentChange: refreshProducts,
+  });
+
+  // Refresh products when global /admin/rates wholesale markup rules change
+  usePricingRulesRealtime({
+    onUpdate: refreshProducts,
   });
 
   const handleSelectModel = (model: MotorcycleModelRecord | null) => {

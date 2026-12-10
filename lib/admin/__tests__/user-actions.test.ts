@@ -62,6 +62,16 @@ describe('Role-Based Staff Account Provisioning & Management (Admin & Cashier)',
       assert.match(result.error || '', /self-lockout or deactivation is prohibited/i);
     });
 
+    it('prevents any admin from setting the main admin (EMP-001) inactive', async () => {
+      const mainAdminId = '00000000-0000-0000-0000-000000000001';
+      const anotherAdminId = '00000000-0000-0000-0000-000000000099';
+      const result = await toggleUserStatusAction(mainAdminId, 'Inactive', anotherAdminId, 'admin');
+
+      assert.equal(result.success, false);
+      assert.equal(result.code, 'SELF_LOCKOUT_PREVENTED');
+      assert.match(result.error || '', /main admin account cannot be set inactive/i);
+    });
+
     it('permits an administrator to toggle status for another staff member', async () => {
       const adminId = '00000000-0000-0000-0000-000000000001';
       const cashierId = '00000000-0000-0000-0000-000000000002';

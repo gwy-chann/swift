@@ -71,6 +71,25 @@ export interface StaffUserSummary {
   updatedAt: string;
 }
 
+export const PRIMARY_ADMIN_ID = '00000000-0000-0000-0000-000000000001';
+export const PRIMARY_ADMIN_EMAIL = 'admin@swift.local';
+export const PRIMARY_ADMIN_EMPLOYEE_ID = 'EMP-001';
+
+/**
+ * Identifies the primary/main administrator account (EMP-001 / admin@swift.local)
+ * which must remain protected against deactivation and role demotion.
+ */
+export function isMainAdminAccount(user: {
+  id?: string | null;
+  email?: string | null;
+  employeeId?: string | null;
+}): boolean {
+  if (user.id === PRIMARY_ADMIN_ID) return true;
+  if (user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL) return true;
+  if (user.employeeId?.toUpperCase() === PRIMARY_ADMIN_EMPLOYEE_ID) return true;
+  return false;
+}
+
 export interface UserActionResult<T = unknown> {
   success: boolean;
   data?: T;

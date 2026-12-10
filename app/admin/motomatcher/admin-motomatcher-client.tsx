@@ -13,6 +13,8 @@ import { SubsystemFilterBar } from "@/components/motomatcher/subsystem-filter-ba
 import { getMotoMatcherFilteredSet } from "@/lib/motomatcher/subsystem-filter";
 import type { ComparisonPartItem } from "@/lib/motomatcher/comparison-matrix-contracts";
 import { dispatchMotoMatcherCartInsertion } from "@/lib/motomatcher/cart-dispatch";
+import { usePricingRulesRealtime } from "@/lib/hooks/use-pricing-rules-realtime";
+import { calculateMarkupPrices } from "@/lib/inventory/product-registration";
 
 export interface AdminMotoMatcherClientProps {
   initialModels: MotorcycleModelRecord[];
@@ -23,6 +25,7 @@ export function AdminMotoMatcherClient({
   initialModels,
   initialProducts,
 }: Readonly<AdminMotoMatcherClientProps>) {
+  const [products, setProducts] = useState<Product[]>(initialProducts);
   const [selectedModel, setSelectedModel] = useState<MotorcycleModelRecord | null>(
     initialModels.length > 0 ? initialModels[0] : null
   );
@@ -32,6 +35,21 @@ export function AdminMotoMatcherClient({
   const [addedSku, setAddedSku] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<"success" | "warning">("success");
+
+  usePricingRulesRealtime({
+    onUpdate: (updatedRules) => {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.cost > 0
+            ? {
+                ...p,
+                wholesale: calculateMarkupPrices(p.cost, Boolean(p.oem), updatedRules).wholesale,
+              }
+            : p
+        )
+      );
+    },
+  });
 
   const handleSelectModel = (model: MotorcycleModelRecord | null) => {
     setIsUniversal(false);
@@ -44,13 +62,13 @@ export function AdminMotoMatcherClient({
   };
 
   const filteredSet = useMemo(() => {
-    return getMotoMatcherFilteredSet(initialProducts, {
+    return getMotoMatcherFilteredSet(products, {
       selectedModel,
       isUniversalPlatform: isUniversal,
       systemCategory,
       includeUniversal,
     });
-  }, [initialProducts, selectedModel, isUniversal, systemCategory, includeUniversal]);
+  }, [products, selectedModel, isUniversal, systemCategory, includeUniversal]);
 
   const handleAddToCart = (item: ComparisonPartItem) => {
     const result = dispatchMotoMatcherCartInsertion({ part: item });
