@@ -1,3 +1,5 @@
+import { formatManilaWallClockTime, formatManilaYmd } from '../ai/manila-time.ts';
+
 export interface StockAdjustmentLog {
   id: string;
   timestamp: string;
@@ -52,23 +54,14 @@ const STATUS_LABELS: Record<DbStaffShift['status'], string> = {
 
 const ACTIVE_PLACEHOLDER = '—';
 
-/** Formats an ISO 8601 timestamp as a YYYY-MM-DD date (UTC). */
+/** Formats an ISO 8601 timestamp as a YYYY-MM-DD date in Asia/Manila (UTC+8). */
 function formatShiftDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return ACTIVE_PLACEHOLDER;
-  return date.toISOString().slice(0, 10);
+  return formatManilaYmd(iso) ?? ACTIVE_PLACEHOLDER;
 }
 
-/** Formats an ISO 8601 timestamp as 12-hour wall-clock time with AM/PM (e.g. "09:30:00 PM"). */
+/** Formats an ISO 8601 timestamp as 12-hour wall-clock time with AM/PM in Asia/Manila (e.g. "09:30:00 PM"). */
 function formatClockTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return ACTIVE_PLACEHOLDER;
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+  return formatManilaWallClockTime(iso) ?? ACTIVE_PLACEHOLDER;
 }
 
 /** Formats a shift duration in seconds as "HHh MMm"; null or zero renders the placeholder. */

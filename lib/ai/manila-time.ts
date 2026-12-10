@@ -208,12 +208,14 @@ export function resolveManilaDateRange(params?: {
   };
 }
 
+export type ManilaTimestampInput = Date | string | null | undefined;
+
 /**
  * Formats a Date or ISO timestamp string into an unambiguous ISO-8601 +08:00
  * Manila timestamp string (e.g., "2026-12-07T08:15:00+08:00").
  */
 export function formatManilaTimestamp(
-  value: Date | string | null | undefined
+  value: ManilaTimestampInput
 ): string | null {
   if (!value) {
     return null;
@@ -230,4 +232,45 @@ export function formatManilaTimestamp(
   const mm = pad2(shifted.getUTCMinutes());
   const ss = pad2(shifted.getUTCSeconds());
   return `${y}-${m}-${d}T${hh}:${mm}:${ss}+08:00`;
+}
+
+/**
+ * Formats a Date or ISO timestamp string as a YYYY-MM-DD calendar date in
+ * Asia/Manila (UTC+8), regardless of the host server's or browser's timezone.
+ */
+export function formatManilaYmd(
+  value: ManilaTimestampInput
+): string | null {
+  if (!value) {
+    return null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const { year, month, day } = getManilaCalendarParts(date);
+  return formatYmd(year, month, day);
+}
+
+/**
+ * Formats a Date or ISO timestamp string as 12-hour wall-clock time with AM/PM
+ * in Asia/Manila (UTC+8) (e.g., "01:54:45 AM"), regardless of server timezone.
+ */
+export function formatManilaWallClockTime(
+  value: ManilaTimestampInput
+): string | null {
+  if (!value) {
+    return null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const shifted = new Date(date.getTime() + MANILA_UTC_OFFSET_MS);
+  const hours24 = shifted.getUTCHours();
+  const period = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const mm = pad2(shifted.getUTCMinutes());
+  const ss = pad2(shifted.getUTCSeconds());
+  return `${pad2(hours12)}:${mm}:${ss} ${period}`;
 }
