@@ -238,11 +238,6 @@ export function HybridCartPane({
                             <span>Workshop Service</span>
                           </span>
                           <span className="text-[10px] text-text-muted font-mono">{item.code}</span>
-                          {item.bay && (
-                            <span className="text-[10px] text-text-muted font-medium bg-bg-muted px-1.5 py-0.5 rounded">
-                              {item.bay}
-                            </span>
-                          )}
                         </>
                       ) : (
                         <>

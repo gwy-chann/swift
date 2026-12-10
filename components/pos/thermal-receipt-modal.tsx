@@ -159,7 +159,6 @@ export function ThermalReceiptModal({
                             <div className="text-[9px] text-text-muted print:text-black/80 space-y-0.5">
                               <div>
                                 <span className="font-semibold">Code:</span> {item.skuOrCode}
-                                {item.bay ? ` • ${item.bay}` : ''}
                               </div>
                               <div>
                                 <span className="font-semibold">Rate:</span>{' '}

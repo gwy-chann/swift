@@ -30,7 +30,6 @@ export default function AdminRatesPage() {
   const [services, setServices] = useState<LaborService[]>([]);
   const [pricingRules, setPricingRules] = useState<PricingRules | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedBayFilter, setSelectedBayFilter] = useState("ALL");
   const [editingService, setEditingService] = useState<LaborService | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
@@ -106,26 +105,19 @@ export default function AdminRatesPage() {
   const filteredServices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return services.filter((s) => {
-      const matchesBay =
-        selectedBayFilter === "ALL" ||
-        s.bay.toLowerCase().includes(selectedBayFilter.toLowerCase());
-
-      const matchesQuery =
+      return (
         !q ||
         s.code.toLowerCase().includes(q) ||
-        s.name.toLowerCase().includes(q) ||
-        s.bay.toLowerCase().includes(q);
-
-      return matchesBay && matchesQuery;
+        s.name.toLowerCase().includes(q)
+      );
     });
-  }, [services, selectedBayFilter, searchQuery]);
+  }, [services, searchQuery]);
 
   // Handlers
   const handleSaveServiceUpdate = async (
     serviceId: string,
     updates: {
       name?: string;
-      bay?: string;
       description?: string;
       reason: string;
     }
@@ -267,37 +259,8 @@ export default function AdminRatesPage() {
               Workshop Labor Services Catalog
             </h3>
             <p className="text-xs text-text-secondary">
-              Available repair bay services. Final labor pricing (Free or manual input) is set at POS checkout.
+              Available workshop labor services. Final labor pricing (Free or manual input) is set at POS checkout.
             </p>
-          </div>
-
-          {/* Bay Filter Buttons */}
-          <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
-            <button
-              type="button"
-              onClick={() => setSelectedBayFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                selectedBayFilter === "ALL"
-                  ? "bg-primary text-text-light shadow-xs"
-                  : "bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-              }`}
-            >
-              All Repair Bays
-            </button>
-            {["Bay 1", "Bay 2", "Bay 3", "Bay 4"].map((b) => (
-              <button
-                key={b}
-                type="button"
-                onClick={() => setSelectedBayFilter(b)}
-                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  selectedBayFilter === b
-                    ? "bg-primary text-text-light shadow-xs"
-                    : "bg-bg-base text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-                }`}
-              >
-                {b}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -309,7 +272,7 @@ export default function AdminRatesPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search code, title, or repair bay..."
+              placeholder="Search code or service title..."
               className="w-full pl-9 pr-3 py-1.5 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
             />
           </div>

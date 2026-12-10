@@ -16,19 +16,11 @@ interface EditServiceModalProps {
     serviceId: string,
     updates: {
       name?: string;
-      bay?: string;
       description?: string;
       reason: string;
     }
   ) => Promise<boolean>;
 }
-
-const STANDARD_BAYS = [
-  "Bay 1 / Quick Bay",
-  "Bay 2 / Scooter Bay",
-  "Bay 3 / Mechanical Bay",
-  "Bay 4 / Heavy Repair"
-];
 
 function EditServiceModalContent({
   service,
@@ -39,11 +31,7 @@ function EditServiceModalContent({
   onClose: () => void;
   onSave: EditServiceModalProps["onSave"];
 }>) {
-  const isStandardBay = STANDARD_BAYS.includes(service.bay);
   const [name, setName] = useState(service.name);
-  const [bay, setBay] = useState(isStandardBay ? service.bay : "CUSTOM");
-  const [isCustomBay, setIsCustomBay] = useState(!isStandardBay);
-  const [customBayText, setCustomBayText] = useState(isStandardBay ? "" : service.bay);
   const [description, setDescription] = useState(service.description || "");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,12 +43,6 @@ function EditServiceModalContent({
 
     if (!name.trim()) {
       setError("Please specify a service title.");
-      return;
-    }
-
-    const selectedBay = isCustomBay ? customBayText.trim() : bay;
-    if (!selectedBay) {
-      setError("Please specify a repair bay allocation.");
       return;
     }
 
@@ -76,7 +58,6 @@ function EditServiceModalContent({
     try {
       const success = await onSave(service.id || service.code, {
         name: name.trim(),
-        bay: selectedBay,
         description: description.trim() || undefined,
         reason: reason.trim() || "Workshop service details update"
       });
@@ -127,38 +108,6 @@ function EditServiceModalContent({
 
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">
-            Repair Bay Assignment
-          </label>
-          <select
-            value={bay}
-            onChange={(e) => {
-              const val = e.target.value;
-              setBay(val);
-              setIsCustomBay(val === "CUSTOM");
-            }}
-            className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-          >
-            {STANDARD_BAYS.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-            <option value="CUSTOM">Custom Repair Bay...</option>
-          </select>
-
-          {isCustomBay && (
-            <input
-              type="text"
-              value={customBayText}
-              onChange={(e) => setCustomBayText(e.target.value)}
-              placeholder="Enter custom bay designation..."
-              className="w-full mt-2 px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-            />
-          )}
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-text-secondary mb-1">
             Adjustment Reason (Optional)
           </label>
           <input
@@ -174,7 +123,7 @@ function EditServiceModalContent({
                 setError(null);
               }
             }}
-            placeholder="e.g. Updated repair bay allocation or service scope"
+            placeholder="e.g. Updated service title or scope"
             className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary outline-hidden"
           />
         </div>

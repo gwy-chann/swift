@@ -220,11 +220,6 @@ export function LaborPricingModal({
                       </div>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap text-[10px] text-text-muted">
                         <span className="font-mono font-semibold">{item.code}</span>
-                        {item.bay && (
-                          <span className="px-1.5 py-0.5 rounded bg-bg-muted font-medium">
-                            {item.bay}
-                          </span>
-                        )}
                         {item.qty > 1 && (
                           <span className="font-mono font-bold text-text-secondary">
                             Qty: {item.qty}

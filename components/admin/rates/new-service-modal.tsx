@@ -16,13 +16,6 @@ interface NewServiceModalProps {
   existingCodes?: string[];
 }
 
-const STANDARD_BAYS = [
-  "Bay 1 / Quick Bay",
-  "Bay 2 / Scooter Bay",
-  "Bay 3 / Mechanical Bay",
-  "Bay 4 / Heavy Repair"
-];
-
 export function NewServiceModal({
   isOpen,
   onClose,
@@ -30,9 +23,6 @@ export function NewServiceModal({
   existingCodes = []
 }: Readonly<NewServiceModalProps>) {
   const [name, setName] = useState("");
-  const [bay, setBay] = useState(STANDARD_BAYS[0]);
-  const [isCustomBay, setIsCustomBay] = useState(false);
-  const [customBayText, setCustomBayText] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,12 +54,6 @@ export function NewServiceModal({
       return;
     }
 
-    const selectedBay = isCustomBay ? customBayText.trim() : bay;
-    if (!selectedBay) {
-      setError("Please specify a repair bay assignment.");
-      return;
-    }
-
     if (hasDisallowedDescriptionChars(description.trim())) {
       setError("Description must not contain special characters.");
       return;
@@ -80,7 +64,6 @@ export function NewServiceModal({
       const success = await onCreate({
         code: autoCode,
         name: name.trim(),
-        bay: selectedBay,
         rate: 0,
         duration: "",
         description: description.trim() || undefined,
@@ -137,66 +120,28 @@ export function NewServiceModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-text-muted" />
-                  <span>Service Code</span>
-                </label>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20">
-                  Auto-Generated
-                </span>
-              </div>
-              <input
-                type="text"
-                value={autoCode}
-                readOnly
-                tabIndex={-1}
-                aria-readonly="true"
-                title="Service code is automatically assigned by the system and cannot be edited."
-                className="w-full px-3 py-2 text-xs font-mono font-bold uppercase bg-bg-surface/50 border border-border rounded-lg text-text-primary cursor-not-allowed select-none outline-hidden opacity-90"
-              />
-              <p className="text-[10px] text-text-muted mt-1">
-                Assigned by system based on title and catalog sequence.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                Repair Bay Allocation
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-text-muted" />
+                <span>Service Code</span>
               </label>
-              <select
-                value={isCustomBay ? "CUSTOM" : bay}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === "CUSTOM") {
-                    setIsCustomBay(true);
-                  } else {
-                    setIsCustomBay(false);
-                    setBay(val);
-                  }
-                }}
-                className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-              >
-                {STANDARD_BAYS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-                <option value="CUSTOM">Custom Repair Bay...</option>
-              </select>
-
-              {isCustomBay && (
-                <input
-                  type="text"
-                  value={customBayText}
-                  onChange={(e) => setCustomBayText(e.target.value)}
-                  placeholder="Enter custom bay..."
-                  className="w-full mt-2 px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-                />
-              )}
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary/20">
+                Auto-Generated
+              </span>
             </div>
+            <input
+              type="text"
+              value={autoCode}
+              readOnly
+              tabIndex={-1}
+              aria-readonly="true"
+              title="Service code is automatically assigned by the system and cannot be edited."
+              className="w-full px-3 py-2 text-xs font-mono font-bold uppercase bg-bg-surface/50 border border-border rounded-lg text-text-primary cursor-not-allowed select-none outline-hidden opacity-90"
+            />
+            <p className="text-[10px] text-text-muted mt-1">
+              Assigned by system based on title and catalog sequence.
+            </p>
           </div>
 
           <div>

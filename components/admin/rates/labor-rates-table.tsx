@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Edit2, Power, Trash2, MapPin, CheckCircle, XCircle } from "lucide-react";
+import { Edit2, Power, Trash2, CheckCircle, XCircle } from "lucide-react";
 import type { LaborService } from "@/lib/types/service";
 import { TablePagination, usePagination } from "@/components/common/table-pagination";
 
@@ -38,7 +38,6 @@ export function LaborRatesTable({
             <tr className="border-b border-border bg-bg-surface/50 text-[11px] font-bold text-text-secondary uppercase tracking-wider">
               <th className="py-3 px-4">Service Code</th>
               <th className="py-3 px-4">Service Title & Scope</th>
-              <th className="py-3 px-4">Repair Bay</th>
               <th className="py-3 px-4 text-center">Status</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
@@ -71,14 +70,6 @@ export function LaborRatesTable({
                     )}
                   </td>
 
-                  {/* Repair Bay */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-light text-primary text-[11px] font-medium border border-primary/20">
-                      <MapPin className="w-3 h-3" />
-                      <span>{service.bay}</span>
-                    </span>
-                  </td>
-
                   {/* Status Badge */}
                   <td className="py-3.5 px-4 text-center whitespace-nowrap">
                     {isActive ? (
@@ -100,7 +91,7 @@ export function LaborRatesTable({
                       <button
                         type="button"
                         onClick={() => onEdit(service)}
-                        title="Edit rate & bay details"
+                        title="Edit service details"
                         className="p-1.5 rounded-lg bg-bg-base hover:bg-bg-hover text-text-secondary hover:text-primary border border-border transition-colors cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />

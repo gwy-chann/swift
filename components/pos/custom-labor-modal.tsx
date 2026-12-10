@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
-import {
-  CUSTOM_LABOR_BAYS,
-  buildCustomLaborService
-} from "@/lib/pos/custom-labor";
+import { buildCustomLaborService } from "@/lib/pos/custom-labor";
 import { sanitizeDescriptionInput } from "@/lib/utils/input-sanitization";
 import type { LaborService } from "@/lib/types/service";
 
@@ -21,7 +18,6 @@ export function CustomLaborModal({
   onAddService
 }: Readonly<CustomLaborModalProps>) {
   const [description, setDescription] = useState("");
-  const [bay, setBay] = useState<string>(CUSTOM_LABOR_BAYS[2]);
   const [isFree, setIsFree] = useState<boolean>(false);
   const [priceInput, setPriceInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +50,6 @@ export function CustomLaborModal({
 
     const result = buildCustomLaborService({
       description,
-      bay,
       isFree,
       price: manualPrice
     });
@@ -130,28 +125,6 @@ export function CustomLaborModal({
             <span className="text-[10px] text-text-muted mt-0.5 block">
               Letters, numbers, spaces, commas, and periods only (no special characters)
             </span>
-          </div>
-
-          {/* Repair Bay Allocation */}
-          <div>
-            <label
-              htmlFor="custom-labor-bay"
-              className="block text-xs font-semibold text-text-secondary mb-1"
-            >
-              Repair Bay Allocation
-            </label>
-            <select
-              id="custom-labor-bay"
-              value={bay}
-              onChange={(e) => setBay(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg text-text-primary focus:border-primary outline-hidden"
-            >
-              {CUSTOM_LABOR_BAYS.map((bayOption) => (
-                <option key={bayOption} value={bayOption}>
-                  {bayOption}
-                </option>
-              ))}
-            </select>
           </div>
 
           {/* Free vs Paid Selection */}

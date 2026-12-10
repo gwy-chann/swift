@@ -41,7 +41,7 @@ export function HybridCatalogPane({
       category: 'SERVICES',
       stock: 999,
       minThreshold: 0,
-      location: srv.bay,
+      location: srv.bay ?? 'Workshop',
       cost: srv.rate * 0.5,
       wholesale: srv.rate,
       retail: srv.rate,
@@ -117,7 +117,6 @@ export function HybridCatalogPane({
         onSelectService({
           code: item.sku,
           name: item.name,
-          bay: item.location ?? 'Bay 1',
           rate: 0,
           duration: '',
           description: item.description
