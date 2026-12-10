@@ -28,6 +28,9 @@ function getInitialErrorMessage(notice?: string | null): string | null {
   if (notice === "inactive") {
     return "Account is inactive. Please contact your workshop administrator.";
   }
+  if (notice === "role_updated") {
+    return "Your account role was updated. Please sign in again.";
+  }
   return null;
 }
 
