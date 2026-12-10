@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { CheckCircle2, AlertCircle, Smartphone, RefreshCw } from "lucide-react";
 import { useInventoryStore } from "@/lib/store/inventory-store";
 import { useCartStore } from "@/lib/store/cart-store";
-import { ManagerOverrideModal } from "@/components/staff/pos/manager-override-modal";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
 import { LaborPricingModal } from "@/components/pos/labor-pricing-modal";
@@ -122,10 +121,6 @@ export default function AdminPosPage() {
       setToastMessage((prev) => (prev?.text === text ? null : prev));
     }, 5000);
   }, []);
-
-  // Manager override modal state
-  const [pendingOverrideProduct, setPendingOverrideProduct] = useState<Product | null>(null);
-  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -292,15 +287,6 @@ export default function AdminPosPage() {
     [addService]
   );
 
-  const handleAuthorizedOverride = useCallback(
-    (product: Product) => {
-      addPart(product, 1, true);
-      setIsOverrideModalOpen(false);
-      setPendingOverrideProduct(null);
-    },
-    [addPart]
-  );
-
   const handleRequireOverride = useCallback(
     (product: Product) => {
       showToast("error", `Cannot increase quantity for ${product.name}: Exceeds available stock.`);
@@ -438,7 +424,6 @@ export default function AdminPosPage() {
         !isPaymentModalOpen &&
         !isLaborPricingModalOpen &&
         !isReceiptModalOpen &&
-        !isOverrideModalOpen &&
         !isPairingModalOpen
       ) {
         e.preventDefault();
@@ -447,7 +432,7 @@ export default function AdminPosPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isPaymentModalOpen, isLaborPricingModalOpen, isReceiptModalOpen, isOverrideModalOpen, isPairingModalOpen, handleOpenPayment]);
+  }, [isPaymentModalOpen, isLaborPricingModalOpen, isReceiptModalOpen, isPairingModalOpen, handleOpenPayment]);
 
   return (
     <div className="flex flex-col gap-3 h-[calc(100vh-8.5rem)] animate-in fade-in duration-200">
@@ -558,17 +543,6 @@ export default function AdminPosPage() {
         isOpen={isCustomLaborModalOpen}
         onClose={() => setIsCustomLaborModalOpen(false)}
         onAddService={handleSelectService}
-      />
-
-      {/* Manager Override Modal */}
-      <ManagerOverrideModal
-        isOpen={isOverrideModalOpen}
-        product={pendingOverrideProduct}
-        onClose={() => {
-          setIsOverrideModalOpen(false);
-          setPendingOverrideProduct(null);
-        }}
-        onAuthorize={handleAuthorizedOverride}
       />
 
       {/* Labor Service Pricing Modal (Free or Manual Price) */}

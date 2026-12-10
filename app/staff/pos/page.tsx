@@ -8,7 +8,6 @@ import { useInventoryStore } from "@/lib/store/inventory-store";
 import { useCartStore } from "@/lib/store/cart-store";
 import { usePunchStore } from "@/lib/store/punch-store";
 import { getRolePrimaryRoute } from "@/lib/staff/navigation";
-import { ManagerOverrideModal } from "@/components/staff/pos/manager-override-modal";
 import { UnauthorizedRoleModal } from "@/components/pos/unauthorized-role-modal";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt-modal";
 import { CashTenderModal } from "@/components/pos/cash-tender-modal";
@@ -181,10 +180,6 @@ export default function StaffPosPage() {
     }
   }, [isUnauthorizedRole, currentStaffRole, router]);
 
-  // Manager override modal state
-  const [pendingOverrideProduct, setPendingOverrideProduct] = useState<Product | null>(null);
-  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
-
   useEffect(() => {
     let isMounted = true;
     getProductsAction()
@@ -356,15 +351,6 @@ export default function StaffPosPage() {
       addService(service, 1);
     },
     [addService]
-  );
-
-  const handleAuthorizedOverride = useCallback(
-    (product: Product) => {
-      addPart(product, 1, true);
-      setIsOverrideModalOpen(false);
-      setPendingOverrideProduct(null);
-    },
-    [addPart]
   );
 
   const handleRequireOverride = useCallback(
@@ -571,10 +557,6 @@ export default function StaffPosPage() {
     if (isShiftGuardModalOpen) setIsShiftGuardModalOpen(false);
     if (isUnauthorizedRoleModalOpen) setIsUnauthorizedRoleModalOpen(false);
     if (isPairingModalOpen) setIsPairingModalOpen(false);
-    if (isOverrideModalOpen) {
-      setIsOverrideModalOpen(false);
-      setPendingOverrideProduct(null);
-    }
   }, [
     isPaymentModalOpen,
     isReceiptModalOpen,
@@ -582,7 +564,6 @@ export default function StaffPosPage() {
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
     isPairingModalOpen,
-    isOverrideModalOpen,
     closePaymentModal,
     closeReceiptModal
   ]);
@@ -594,7 +575,6 @@ export default function StaffPosPage() {
         isPaymentModalOpen ||
         isReceiptModalOpen ||
         isLaborPricingModalOpen ||
-        isOverrideModalOpen ||
         isShiftGuardModalOpen ||
         isUnauthorizedRoleModalOpen ||
         isPairingModalOpen;
@@ -637,7 +617,6 @@ export default function StaffPosPage() {
     items.length,
     isPaymentModalOpen,
     isReceiptModalOpen,
-    isOverrideModalOpen,
     isShiftGuardModalOpen,
     isUnauthorizedRoleModalOpen,
     isPairingModalOpen,
@@ -819,17 +798,6 @@ export default function StaffPosPage() {
         currentStaff={currentStaff}
         currentStaffRole={currentStaffRole}
         onClose={() => setIsUnauthorizedRoleModalOpen(false)}
-      />
-
-      {/* Stock Depletion Manager Override Modal */}
-      <ManagerOverrideModal
-        isOpen={isOverrideModalOpen}
-        product={pendingOverrideProduct}
-        onClose={() => {
-          setIsOverrideModalOpen(false);
-          setPendingOverrideProduct(null);
-        }}
-        onAuthorize={handleAuthorizedOverride}
       />
 
       {/* Labor Service Pricing Modal (Free or Manual Price) */}

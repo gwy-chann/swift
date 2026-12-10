@@ -6,7 +6,6 @@ import { ShoppingCart, Plus, Minus, Trash2, CheckCircle2, Wrench, Tag, Clock } f
 import { useCartStore } from '@/lib/store/cart-store';
 import { usePunchStore, type ShiftStateStatus } from '@/lib/store/punch-store';
 import { DISCOUNT_TIERS, type DiscountTierId } from '@/lib/pos/discount-matrix';
-import { ManagerOverrideModal } from './manager-override-modal';
 import type { CartItem, Product } from '@/lib/types';
 
 export interface HybridCartPaneProps {
@@ -124,29 +123,14 @@ export function HybridCartPane({
     removeItem
   } = useCartStore();
 
-  const [pendingDiscountTier, setPendingDiscountTier] = React.useState<DiscountTierId | null>(null);
-  const [isDiscountOverrideOpen, setIsDiscountOverrideOpen] = React.useState(false);
-
   const handleSelectDiscountTier = (tierId: DiscountTierId) => {
     if (tierId === 'none') {
       setDiscountTier('none');
       return;
     }
 
-    if (isAdmin) {
-      setDiscountTier(tierId);
-    } else {
-      setPendingDiscountTier(tierId);
-      setIsDiscountOverrideOpen(true);
-    }
-  };
-
-  const handleDiscountOverrideSuccess = () => {
-    if (pendingDiscountTier) {
-      setDiscountTier(pendingDiscountTier);
-    }
-    setIsDiscountOverrideOpen(false);
-    setPendingDiscountTier(null);
+    if (!isAdmin) return;
+    setDiscountTier(tierId);
   };
 
   const handleStepQuantity = (item: CartItem, delta: number) => {
@@ -348,29 +332,31 @@ export function HybridCartPane({
           <span className="font-mono font-bold">-₱{totals.discountAmount.toFixed(2)}</span>
         </div>
 
-        {/* Standardized Customer Discount Matrix Chips (SIAA-20) */}
-        <div className="flex items-center gap-1.5 pt-1">
-          {DISCOUNT_TIERS.map((tier) => {
-            const isActive = isDiscountTierActive(tier.id, tier.rate, discountRate, discountType);
+        {/* Standardized Customer Discount Matrix Chips (SIAA-20) — Admin only */}
+        {isAdmin && (
+          <div className="flex items-center gap-1.5 pt-1">
+            {DISCOUNT_TIERS.map((tier) => {
+              const isActive = isDiscountTierActive(tier.id, tier.rate, discountRate, discountType);
 
-            return (
-              <button
-                key={tier.id}
-                type="button"
-                onClick={() => handleSelectDiscountTier(tier.id)}
-                title={tier.description}
-                aria-pressed={isActive}
-                className={`flex-1 py-1 px-1 rounded text-[10px] font-bold text-center border transition-all cursor-pointer select-none ${
-                  isActive
-                    ? 'border-accent text-accent bg-accent-light shadow-2xs'
-                    : 'bg-bg-base hover:bg-bg-hover text-text-secondary border-border'
-                }`}
-              >
-                {tier.label}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() => handleSelectDiscountTier(tier.id)}
+                  title={tier.description}
+                  aria-pressed={isActive}
+                  className={`flex-1 py-1 px-1 rounded text-[10px] font-bold text-center border transition-all cursor-pointer select-none ${
+                    isActive
+                      ? 'border-accent text-accent bg-accent-light shadow-2xs'
+                      : 'bg-bg-base hover:bg-bg-hover text-text-secondary border-border'
+                  }`}
+                >
+                  {tier.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Total Due */}
         <div className="flex items-center justify-between pt-2 border-t border-border">
@@ -458,15 +444,6 @@ export function HybridCartPane({
           <span>{checkoutLabel}</span>
         </button>
       </div>
-
-      <ManagerOverrideModal
-        isOpen={isDiscountOverrideOpen}
-        onClose={() => {
-          setIsDiscountOverrideOpen(false);
-          setPendingDiscountTier(null);
-        }}
-        onOverrideSuccess={handleDiscountOverrideSuccess}
-      />
     </div>
   );
 }
