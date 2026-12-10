@@ -97,7 +97,7 @@ model LaborService {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code        String   @unique
   name        String
-  bay         String
+  bay         String?
   rate        Decimal  @db.Decimal(10, 2)
   duration    String
   description String?
