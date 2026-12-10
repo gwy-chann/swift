@@ -1,13 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCustomLaborService, CUSTOM_LABOR_BAYS } from '../custom-labor.ts';
+import { buildCustomLaborService } from '../custom-labor.ts';
 import { CartStore } from '../../store/cart-store.ts';
 
 describe('POS Custom Labor Billing (Client-Decided Free or Manual Price)', () => {
-  it('builds a manually priced custom LaborService', () => {
+  it('builds a manually priced custom LaborService without repair bay', () => {
     const res = buildCustomLaborService({
       description: 'Electrical Wiring Trace',
-      bay: 'Bay 3 / Mechanical Bay',
       isFree: false,
       price: 350
     });
@@ -16,7 +15,6 @@ describe('POS Custom Labor Billing (Client-Decided Free or Manual Price)', () =>
     assert.ok(res.service, 'Service payload should be present');
     assert.ok(res.service.code.startsWith('CUST-LAB-'), 'Custom labor code must use CUST-LAB- prefix');
     assert.equal(res.service.rate, 350);
-    assert.equal(res.service.bay, 'Bay 3 / Mechanical Bay');
     assert.equal(res.service.name, 'Electrical Wiring Trace');
   });
 
@@ -51,7 +49,7 @@ describe('POS Custom Labor Billing (Client-Decided Free or Manual Price)', () =>
     assert.notEqual(first.service?.code, second.service?.code);
   });
 
-  it('rejects invalid description, missing bay, special characters, or paid labor without positive price', () => {
+  it('rejects invalid description, special characters, or paid labor without positive price', () => {
     const emptyDesc = buildCustomLaborService({
       description: ' ',
       bay: 'Bay 1 / Quick Bay',
@@ -83,10 +81,6 @@ describe('POS Custom Labor Billing (Client-Decided Free or Manual Price)', () =>
     });
     assert.equal(specialCharDesc.success, false);
     assert.ok(specialCharDesc.error?.toLowerCase().includes('special characters'));
-  });
-
-  it('exposes standard repair bay options', () => {
-    assert.ok(CUSTOM_LABOR_BAYS.length >= 4);
   });
 
   it('updates service item prices in CartStore for Free (₱0.00) and manual overrides', () => {

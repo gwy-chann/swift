@@ -15,7 +15,6 @@ public record CreateLaborServiceRequest(
     @NotBlank(message = "Service title is required.")
     String name,
 
-    @NotBlank(message = "Repair bay allocation is required.")
     String bay,
 
     @NotNull(message = "Flat labor rate is required.")

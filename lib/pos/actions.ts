@@ -29,7 +29,7 @@ export async function getLaborServicesAction(): Promise<LaborService[]> {
         id: s.id,
         code: s.code,
         name: s.name,
-        bay: s.bay,
+        bay: s.bay || undefined,
         rate: Number(s.rate),
         duration: s.duration,
         description: s.description || undefined,
@@ -51,7 +51,7 @@ export async function getLaborServicesAction(): Promise<LaborService[]> {
       id: string;
       code: string;
       name: string;
-      bay: string;
+      bay: string | null;
       rate: { toString(): string } | number;
       duration: string;
       description: string | null;
@@ -80,7 +80,7 @@ export async function getLaborServicesAction(): Promise<LaborService[]> {
           id: s.id,
           code: s.code,
           name: s.name,
-          bay: s.bay,
+          bay: s.bay || undefined,
           rate: Number(s.rate),
           duration: s.duration,
           description: s.description || undefined,

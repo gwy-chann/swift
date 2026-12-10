@@ -31,7 +31,7 @@ function mapDbServiceToDomain(record: Record<string, any>): LaborService {
     id: record.id,
     code: record.code,
     name: record.name,
-    bay: record.bay,
+    bay: record.bay || undefined,
     rate: Number(record.rate),
     duration: record.duration,
     description: record.description || undefined,
@@ -95,10 +95,6 @@ function validateCreateServiceInput(payload: CreateLaborServicePayload): Record<
     errors.name = 'Service title is required.';
   }
 
-  if (!payload.bay?.trim()) {
-    errors.bay = 'Repair bay allocation is required.';
-  }
-
   if (
     payload.rate !== undefined &&
     (typeof payload.rate !== 'number' || Number.isNaN(payload.rate) || payload.rate < 0)
@@ -134,7 +130,7 @@ async function executeSupabaseCreateService(
     const insertData = {
       code: normalizedCode,
       name: payload.name.trim(),
-      bay: payload.bay.trim(),
+      bay: payload.bay?.trim() ?? '',
       rate: Number((payload.rate ?? 0).toFixed(2)),
       duration: payload.duration?.trim() ?? '',
       description: payload.description?.trim() || null,
@@ -196,7 +192,7 @@ async function executePrismaCreateService(
         data: {
           code: normalizedCode,
           name: payload.name.trim(),
-          bay: payload.bay.trim(),
+          bay: payload.bay?.trim() ?? '',
           rate: Number((payload.rate ?? 0).toFixed(2)),
           duration: payload.duration?.trim() ?? '',
           description: payload.description?.trim() || null,
@@ -275,7 +271,7 @@ export async function createLaborServiceAction(
     id: `srv-${Date.now()}`,
     code: normalizedCode,
     name: payload.name.trim(),
-    bay: payload.bay.trim(),
+    ...(payload.bay?.trim() ? { bay: payload.bay.trim() } : {}),
     rate: Number((payload.rate ?? 0).toFixed(2)),
     duration: payload.duration?.trim() ?? '',
     description: payload.description?.trim(),

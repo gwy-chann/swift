@@ -47,7 +47,6 @@ describe('Workshop Labor Services Engine (SIAA-49)', () => {
       const match = MOCK_SERVICES.find((s) => s.code === code);
       assert.ok(match, `Expected code ${code} must exist in baseline catalog`);
       assert.ok(match.rate >= 0, `Rate for ${code} must be non-negative`);
-      assert.ok(match.bay.length > 0, `Bay for ${code} must not be empty`);
       assert.ok(match.duration.length > 0, `Duration for ${code} must not be empty`);
     }
   });

@@ -2,13 +2,6 @@ import { z } from 'zod';
 import { SAFE_DESCRIPTION_REGEX } from '../utils/input-sanitization.ts';
 import type { LaborService } from '../types/service.ts';
 
-export const CUSTOM_LABOR_BAYS = [
-  'Bay 1 / Quick Bay',
-  'Bay 2 / Scooter Bay',
-  'Bay 3 / Mechanical Bay',
-  'Bay 4 / Heavy Repair'
-] as const;
-
 export const customLaborInputSchema = z
   .object({
     description: z
@@ -20,7 +13,7 @@ export const customLaborInputSchema = z
         SAFE_DESCRIPTION_REGEX,
         'Job description must not contain special characters.'
       ),
-    bay: z.string().trim().min(1, 'Please select a repair bay.'),
+    bay: z.string().trim().optional(),
     isFree: z.boolean(),
     price: z.number().min(0, 'Price must be ₱0.00 or greater.').optional()
   })
@@ -78,7 +71,7 @@ export function buildCustomLaborService(
   const service: LaborService = {
     code: generateCustomLaborCode(),
     name: description,
-    bay,
+    ...(bay ? { bay } : {}),
     rate: finalRate,
     duration: 'Custom',
     description: isFree

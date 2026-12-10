@@ -2,7 +2,7 @@ export interface LaborService {
   id?: string;
   code: string;
   name: string;
-  bay: string; // e.g. "Bay 1 / Quick Bay"
+  bay?: string; // Optional legacy field
   rate: number; // Flat labor rate in PHP
   duration: string; // e.g. "15 mins", "45 mins"
   description?: string;
@@ -25,7 +25,7 @@ export interface ServiceRateAuditLog {
 export interface CreateLaborServicePayload {
   code?: string;
   name: string;
-  bay: string;
+  bay?: string;
   rate?: number;
   duration?: string;
   description?: string;

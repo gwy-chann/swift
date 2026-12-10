@@ -276,7 +276,7 @@ export class CartStore {
           code: item.code,
           name: item.name.replace(/^Labor:\s*/, ''),
           rate: item.price,
-          bay: item.bay || 'General',
+          bay: item.bay,
           duration: formatServiceDuration(item.duration)
         },
         qty

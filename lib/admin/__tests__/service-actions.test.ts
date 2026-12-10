@@ -32,12 +32,11 @@ describe('Admin Workshop Labor Services Server Actions (SIAA-59)', () => {
     assert.ok(result.fieldErrors?.rate, 'Should flag negative rate');
   });
 
-  it('successfully creates a new workshop labor service', async () => {
+  it('successfully creates a new workshop labor service without a repair bay', async () => {
     const uniqueCode = `SRV-TEST-${Date.now()}`;
     const result = await createLaborServiceAction({
       code: uniqueCode,
       name: 'Test Dyno Diagnostic Run',
-      bay: 'Bay 4 / Heavy Repair',
       rate: 550,
       duration: '40 mins',
       description: 'Full dyno throttle curve check'
@@ -47,7 +46,6 @@ describe('Admin Workshop Labor Services Server Actions (SIAA-59)', () => {
     assert.ok(result.data, 'Created service should be returned');
     assert.equal(result.data?.code, uniqueCode);
     assert.equal(result.data?.rate, 550);
-    assert.equal(result.data?.bay, 'Bay 4 / Heavy Repair');
 
     // Teardown: Clean up created test service so database remains clean
     await deleteLaborServiceAction(uniqueCode);

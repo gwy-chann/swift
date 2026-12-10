@@ -71,7 +71,7 @@ public class LaborServiceManagerImpl implements LaborServiceManager {
         LaborServiceEntity entity = new LaborServiceEntity();
         entity.setCode(normalizedCode);
         entity.setName(request.name().trim());
-        entity.setBay(request.bay().trim());
+        entity.setBay(request.bay() != null ? request.bay().trim() : "");
         entity.setRate(request.rate());
         entity.setDuration(request.duration().trim());
         entity.setDescription(request.description() != null ? request.description().trim() : null);

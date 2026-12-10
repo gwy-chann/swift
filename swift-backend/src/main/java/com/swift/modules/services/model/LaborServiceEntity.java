@@ -22,7 +22,7 @@ public class LaborServiceEntity {
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = true, length = 100)
     private String bay;
 
     @Column(nullable = false, precision = 10, scale = 2)
